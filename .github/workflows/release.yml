@@ -1,0 +1,77 @@
+name: 发布简中补丁
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 55
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+      - name: 构建并校验补丁
+        env:
+          PYTHONUTF8: '1'
+        run: |
+          set -euo pipefail
+          mkdir dist
+          cat > notes.md <<'EOF'
+          Windows x64 简中差分补丁，需自备[原版 v3 SWF](https://github.com/JesseppiM/CoC-Xianxia-Streamline/releases/download/v3/CoC_all_changes_v3.swf)。不含完整游戏。部分支线和动态文本仍为英文。
+
+          - pure 为纯汉化，extras 含附加修改。选一个解压到独立新目录。
+          - 双击 Install.exe，选择原版 SWF。允许从 GitHub 获取配套资源，或手动选择[上游源码 ZIP](https://github.com/JesseppiM/CoC-Xianxia-Streamline/archive/5740010896c83dd5cf49f280d516d290e3edcdc5.zip)。将两个原版文件按原名放在 Install.exe 旁也可离线安装。
+          - 完成后用 Edge 或 Chrome 打开 CoCX/Start.html。更换目录或版本前请先导出存档备份。
+          EOF
+          curl -fsSL --retry 3 https://github.com/JesseppiM/CoC-Xianxia-Streamline/archive/5740010896c83dd5cf49f280d516d290e3edcdc5.zip -o source.zip
+          curl -fsSL --retry 3 https://github.com/JesseppiM/CoC-Xianxia-Streamline/releases/download/v3/CoC_all_changes_v3.swf -o original.swf
+          echo '9f36ecb5da3bf867a13f3787708df9a67a4e6ca90b18e157bdbaecbfee9c2346  original.swf' | sha256sum -c -
+          curl -fsSL --retry 3 https://github.com/ruffle-rs/ruffle/releases/download/v0.8.0/ruffle-0.8.0-web-selfhosted.zip -o runtime.zip
+          echo '9c08a0220a79dbe410435499d576d7ce6d0f146b4691ceb1e4e4d46ed2cf0bc4  runtime.zip' | sha256sum -c -
+          python -m zipfile -e runtime.zip runtime
+          python -m zipfile -e source.zip upstream
+          src=$(find upstream -mindepth 1 -maxdepth 1 -type d -print -quit)
+          runtime=$(dirname "$(find runtime -name ruffle.js -print -quit)")
+          npm pack --silent --ignore-scripts flex-sdk@4.6.0-0
+          tar -xzf flex-sdk-4.6.0-0.tgz
+          flex=$(dirname "$(dirname "$(find package -name mxmlc.jar -print -quit)")")
+          test -f "$flex/lib/mxmlc.jar"
+          python -m pip install --disable-pip-version-check pyinstaller==6.16.0 bsdiff4==1.2.6
+          python -m PyInstaller --clean --onefile --distpath installer --name Install --log-level WARN workstats/install.py
+          python CoCX/zh/bind.py "$src"
+          python CoCX/zh/update.py check
+          for edition in pure extras; do
+            python CoCX/zh/update.py build "$src" --flex "$flex" --runtime "$runtime" --variant "$edition" --out ".local/$edition"
+            python workstats/patch.py "$edition"
+          done
+
+      - name: 上传并校验 Release 附件
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="zh-CN-$(date -u +%Y%m%d)-${GITHUB_RUN_NUMBER}"
+          cd dist
+          sha256sum *.zip > SHA256SUMS.txt
+          cp ../notes.md .
+          gh release create "$tag" *.zip SHA256SUMS.txt --draft --target "$GITHUB_SHA" \
+            --title "CoCX Streamline v3 简中差分补丁（测试版） · r${GITHUB_RUN_NUMBER}" --notes-file notes.md
+          gh release download "$tag" --dir verify
+          cmp SHA256SUMS.txt verify/SHA256SUMS.txt
+          (cd verify && sha256sum -c SHA256SUMS.txt)
+          gh release edit "$tag" --draft=false --latest
