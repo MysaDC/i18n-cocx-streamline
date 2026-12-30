@@ -1,0 +1,95 @@
+        private static function bodyChoice(label:String, item:*):String {
+            if (item is Number) return label == "Beard length" ? Han.dimension(item) : String(item);
+            if (item is String) {
+                if (label == "Wing desc") {
+                    if (item == "(none)" || !item) return "不加描述";
+                    if (item == "non-existent") return "无翼";
+                    if (item == "huge") return "巨翼";
+                    if (item == "imp") return "小恶魔翼";
+                    return Han.wings(item);
+                }
+                if (label == "Base adj" || label == "Coat adj") return Han.skinTexture(item);
+                return Han.swatch(item);
+            }
+            return item.data is EnumValue ? BodyData.bodyPartTitle(item.data) : Han.tr(item.label, "bodyedit");
+        }
+
+        private var choosingBodyPart:Boolean = false;
+        private function reflectBodyChoice(box:ComboBox, items:Array, value:*, label:String = ""):void {
+            var index:int = -1;
+            for (var i:int = 0; i < items.length; i++) {
+                var item:* = items[i];
+                var raw:* = item is Number || item is String ? item : item.data;
+                if (raw === value || (raw === "(none)" && value === "")) {
+                    index = i;
+                    break;
+                }
+            }
+            // Characters may have a custom color, wing description or length
+            // that isn't among the editor's presets.
+            if (index < 0 && label == "Coat type" && value == Skin.SkinTypes[Skin.PLAIN]) {
+                // setBaseOnly clears the coat to PLAIN, which is not a coat option.
+                box.defaultLabel = "无外层";
+            } else if (index < 0 && value != null) {
+                box.defaultLabel = value is EnumValue ? BodyData.bodyPartTitle(value) : bodyChoice(label, value);
+            }
+            // This ComboBox dispatches SELECT even for programmatic changes.
+            if (index == box.selectedIndex) return;
+            choosingBodyPart = true;
+            try { box.selectedIndex = index; }
+            finally { choosingBodyPart = false; }
+        }
+
+        private function addBeComboBox(label:String, items:Array, selectedItem:*, callback:Function):ComboBox {
+            var cb:ComboBox = new ComboBox();
+            var captions:Array = [];
+            for each (var entry:* in items) captions.push(bodyChoice(label, entry));
+            cb.items = captions;
+            reflectBodyChoice(cb, items, selectedItem, label);
+            cb.addEventListener(Event.SELECT, function(event:Event):void {
+                event.preventDefault();
+                if (!choosingBodyPart && cb.selectedIndex >= 0) callback(items[cb.selectedIndex]);
+            });
+            addBeControl(label, cb);
+            return cb;
+        }
+
+        private function addSkinLayer(layer:SkinLayer, key:String, title:String):void {
+            var types:Array = mapForComboBox(filterByProp(Skin.SkinTypes, key, true), "id");
+            var patterns:Array = mapForComboBox(filterByProp(Skin.PatternTypes, key, true), "id");
+            var pattern:ComboBox, texture:ComboBox;
+            addBeComboBox(title + " type", types, Skin.SkinTypes[layer.type], function(item:*):void {
+                layer.type = item.data.value;
+                // The type setter resets the pattern and can supply a default adjective.
+                reflectBodyChoice(pattern, patterns, Skin.PatternTypes[layer.pattern]);
+                reflectBodyChoice(texture, SKIN_ADJ_CONSTANTS, layer.adj, title + " adj");
+                dumpPlayerData(true);
+            });
+            pattern = addBeComboBox(title + " pattern", patterns, Skin.PatternTypes[layer.pattern], function(item:*):void {
+                layer.pattern = item.data.value;
+                dumpPlayerData(true);
+            });
+            texture = addBeComboBox(title + " adj", SKIN_ADJ_CONSTANTS, layer.adj, function(item:*):void {
+                layer.adj = item == "(none)" ? "" : item;
+                dumpPlayerData(true);
+            });
+        }
+
+        private function addMaterialColors(type:EnumValue):void {
+            var id:int = type.value;
+            var title:String = Han.tr(type.name, "bodyedit");
+            var first:ComboBox, second:ComboBox;
+            first = addBeComboBox(title + "主色", COLOR_CONSTANTS, player.bodyMaterialColor1(id), function(item:String):void {
+                player.setBodyMaterialColor1(id, item);
+                // On single-color material this changes both colors. A named
+                // two-tone preset, on the other hand, splits into two names.
+                reflectBodyChoice(first, COLOR_CONSTANTS, player.bodyMaterialColor1(id));
+                reflectBodyChoice(second, COLOR_CONSTANTS, player.bodyMaterialColor2(id));
+                dumpPlayerData(true);
+            });
+            second = addBeComboBox(title + "副色", COLOR_CONSTANTS, player.bodyMaterialColor2(id), function(item:String):void {
+                player.setBodyMaterialColor2(id, item);
+                dumpPlayerData(true);
+            });
+        }
+

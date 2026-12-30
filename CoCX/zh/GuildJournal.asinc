@@ -1,0 +1,33 @@
+    // Yang's two gathering commissions use 4 for "accepted again" and
+    // 5 for "turned in today". The ordinary three-stage hunts use 6/7.
+    // Project that distinction only in the journal, not in quest state.
+    override public function get journalStatus():int {
+        if (_numbers.length == 2 && status != STATUS_UNKNOWN) {
+            if (statusValue == 4) return STATUS_IN_PROGRESS;
+            if (statusValue == 5) return STATUS_COMPLETED;
+        }
+        return status;
+    }
+
+    private function get journalStage():int {
+        if (statusValue <= SE_T1_STARTED) return 1;
+        if (statusValue <= SE_T2_STARTED) return 2;
+        return _numbers.length;
+    }
+
+    private function journalReward(stage:int):String {
+        if (stage == _numbers.length) {
+            if (item == useables.GREENGL) return "3 块灵石";
+            if (item == useables.B_CHITN) return "4 块灵石";
+            if (item == useables.IMPSKLL || item == useables.FIMPSKL) return "7 块灵石";
+            return "8 块灵石";
+        }
+        if (stage == 1) {
+            if (item == useables.IMPSKLL) return "猎魔人护符和特质「感知腐化」";
+            if (item == useables.DEMSKLL) return "特质「恶魔杀手」";
+            if (item == useables.FIMPSKL) return "特质「野性猎人」";
+            if (item == useables.SEVTENT) return "特质「感知怒气」";
+            if (item == useables.MINOHOR) return "《顺劈》秘籍";
+        }
+        return "特质点 +1";
+    }

@@ -1,0 +1,79 @@
+    // rand(100) is an integer from 0 to 99. Apply the running penalty
+    // before clamping: a surplus above 100 still helps later shots.
+    private static function volleyRates(start:Number, loss:Number, count:int):String {
+        var spans:Array = [];
+        var previous:int = -1;
+        var length:int = 0;
+        for (var i:int = 0; i < count; i++) {
+            var rate:int = Math.min(100, Math.max(0, Math.ceil(start - i * loss)));
+            if (rate != previous) {
+                if (length) spans.push(previous + "%" + (length > 1 ? " ×" + length : ""));
+                previous = rate;
+                length = 0;
+            }
+            length++;
+        }
+        if (length) spans.push(previous + "%" + (length > 1 ? " ×" + length : ""));
+        return spans.join(" → ");
+    }
+
+    // The count is the planned number of attacks, before random extra
+    // hits, ammunition limits or an enemy being defeated mid-volley.
+    public function rangedPlan(mode:int, fighting:Boolean = false, showRates:Boolean = false):String {
+        var archery:Boolean = player.isBowTypeWeapon() || player.isCrossbowTypeWeapon();
+        var thrower:Boolean = player.isThrownTypeWeapon();
+        if (!archery && !thrower && !player.isFirearmTypeWeapon())
+            return "当前没有可连射的远程武器。已选次数会保留到换装后。";
+
+        var shots:int = 0;
+        // VOLLEY_COUNT
+
+        var text:String = (archery ? "普通射击" : thrower ? "普通投掷" : "枪械射击") +
+            "：预计 " + shots + " 次。";
+        if (!fighting) text = Han.tr(player.weaponRangeName, "item") + "　" + text;
+        var penalty:Number;
+        if (archery) {
+            var guided:Boolean = player.weaponRange == weaponsrange.BOWGUID || player.vehicles == vehicles.HB_MECH;
+            penalty = guided ? 0 : arrowsAccuracyPenalty();
+            if (!fighting) {
+                if (player.vehicles == vehicles.HB_MECH && player.hasKeyItem("HB Rapid Reload") >= 0)
+                    text += "已计入机甲快速装填。";
+                if (player.weaponRange == weaponsrange.AVELYNN) text += "弩箭数 ×3。";
+                if (player.weaponRange == weaponsrange.FAILNAU) text += "箭数 ×2。";
+                if (player.isBowTypeWeapon() && player.isWoodElf() && player.hasPerk(PerkLib.ELFTwinShot) &&
+                    flags[kFLAGS.ELVEN_TWINSHOT_ENABLED]) text += "精灵双箭使箭数翻倍。";
+            }
+            if (flags[kFLAGS.PHANTOM_ARROWS] == 1) text += "\n幻影箭另计，每次触发消耗 5 点法力。";
+            if (flags[kFLAGS.ELVEN_THORNSHOT_ENABLED] == 1 && player.isWoodElf())
+                text += "\n精灵荆棘箭每次触发消耗 10 点法力。";
+        } else if (thrower) {
+            penalty = 15;
+            var waves:int = (player.hasPerk(PerkLib.Telekinesis) ? 1 : 0) + (player.hasPerk(PerkLib.JobEsper) ? 1 : 0);
+            if (waves) text += "\n另有念动力投掷 " + waves + " 轮，每轮 " +
+                Math.max(2, Math.round(player.level / 15)) + " 次。";
+            if (!player.hasPerk(PerkLib.PhantomShooting) && player.weaponRange != weaponsrange.SHUNHAR &&
+                player.weaponRange != weaponsrange.KSLHARP && player.weaponRange != weaponsrange.LEVHARP)
+                text += "可用次数不足时会提前耗尽。";
+        } else {
+            penalty = firearmsAccuracyPenalty();
+            if (player.weaponRange == weaponsrange.GOODSAM || player.weaponRange == weaponsrange.TGOODSAM ||
+                player.weaponRange == weaponsrange.BADOMEN || player.weaponRange == weaponsrange.BADOMENS)
+                text += "\n基础次数由力量决定，达到 50、100、200 时各增加 1 次，忽略所选档位。";
+            if (player.isDualWieldRanged()) text += "已计入双持。";
+            if (player.hasPerk(PerkLib.PhantomShooting)) {
+                var damage:int = player.weaponRange == weaponsrange.TM1CERB ? 300 :
+                    player.weaponRange == weaponsrange.M1CERBE ? 150 : 25;
+                text += "\n幻影射击：每次应耗弹时改为承受 " + damage + " 点基础物理伤害。";
+            } else if (!fighting || player.ammo < shots) text += "实际射击次数还受弹药和装填影响。";
+            if (player.hasPerk(PerkLib.PrimedClipWarp)) text += "\n弹匣预传送：每发有 25% 的几率免除消耗。";
+        }
+        if (player.hasStatusEffect(StatusEffects.SanguineHaste)) text += "已计入鲜血加速的额外 1 次攻击。";
+        if (shots > 1) text += penalty > 0 ? "\n从第 2 次起，命中值每次再减 " + penalty + " 点。" :
+            "\n连续攻击不额外降低命中。";
+        if (showRates && shots > 0) {
+            var threshold:Number = archery ? (guided ? 100 : arrowsAccuracy() / 2) :
+                (thrower ? throwingAccuracy() : firearmsAccuracy()) / 2;
+            text += "\n每发命中判定：" + volleyRates(threshold, penalty, shots) + "。";
+        }
+        return text;
+    }

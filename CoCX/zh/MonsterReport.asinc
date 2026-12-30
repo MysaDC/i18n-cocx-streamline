@@ -1,0 +1,104 @@
+		public function generateDebugDescription():String {
+			function field(value:*):String {
+				if (value == null || value == "") return "无";
+				return Han.tr(String(value)).replace(/的$/, "");
+			}
+			function label(type:*):String {
+				return type ? BodyData.bodyPartTitle(type) : "未定义";
+			}
+			function layerInfo(layer:*):String {
+				var type:* = Skin.SkinTypes[layer.type];
+				if (!type) return "未定义";
+				var names:Array = [label(type)];
+				if (layer.descRaw && layer.descRaw != type.name) names.push(field(layer.descRaw));
+				if (layer.adj) names.push(Han.skinTexture(layer.adj));
+				names.push(Han.swatch(layer.color1));
+				if (layer.color2 && layer.color2 != layer.color1) names.push("副色：" + Han.swatch(layer.color2));
+				if (layer.pattern != Skin.PATTERN_NONE) names.push(label(Skin.PatternTypes[layer.pattern]));
+				return names.join("，");
+			}
+			function size(inches:Number):String {
+				if (CoC.instance.settings.useMetrics == 2) return (Math.round(inches * 100) / 100) + "\"";
+				return Han.units(Measurements.inchesOrCentimetres(inches, 2));
+			}
+			function scale(value:Number, ranges:Array):String {
+				var text:String = Appearance.describeByScale(value, ranges);
+				var middle:Array = /^between (.+) and (.+)$/.exec(text);
+				if (middle) return field(middle[1]) + "至" + field(middle[2]);
+				if (text.indexOf("less than ") == 0) return "低于" + field(text.substr(10));
+				if (text.indexOf("more than ") == 0) return "高于" + field(text.substr(10));
+				if (text == "boyish") return "窄";
+				if (text == "virgin") return "未经开发";
+				if (text == "normal") return "正常";
+				return field(text);
+			}
+
+			var result:String = "<b>敌情详查：" + Han.enemy(this,short) + "</b>\n";
+			result += "图像键：" + imageName + "　类：" + getQualifiedClassName(this) + "\n";
+			result += "性别：" + field(Appearance.DEFAULT_GENDER_NAMES[gender] || ("性别 #" + gender))
+				+ "　阴茎：" + cocks.length + " 根　阴道：" + vaginas.length + " 个　乳房：" + breastRows.length + " 排\n";
+			result += "身高：" + Measurements.footInchOrMetres(tallness) + "　胯宽：" + scale(hips.type, Appearance.DEFAULT_HIP_RATING_SCALES)
+				+ "　臀型：" + scale(butt.type, Appearance.DEFAULT_BUTT_RATING_SCALES) + "\n";
+			result += "下身：" + label(LowerBody.Types[lowerBody]) + "　手臂：" + label(Arms.Types[arms.type]);
+			result += "　指爪：" + label(Claws.Types[clawType]) + (clawTone ? "（" + Han.swatch(clawTone) + "）" : "") + "\n";
+			result += "底层皮肤：" + layerInfo(skin.base) + "\n";
+			if (skin.hasCoat()) result += "外层：" + layerInfo(skin.coat) + "\n";
+			result += "头发：" + (hairLength > 0 ? Han.swatch(hairColor) + "，" + label(Hair.Types[hairType]) + "，长 " + size(hairLength) : "无") + "\n";
+			result += "胡须：" + (beardLength > 0 ? Han.swatch(hairColor) + "，" + label(Beard.Types[beardStyle]) + "，长 " + size(beardLength) : "无") + "\n";
+			result += "面部：" + label(Face.Types[faceType]) + "　耳朵：" + label(Ears.Types[ears.type])
+				+ "　舌头：" + label(Tongue.Types[tongue.type]) + "　眼睛：" + label(Eyes.Types[eyes.type])
+				+ (eyes.colour ? "（" + Han.swatch(eyes.colour) + "）" : "") + "\n";
+			result += "尾巴：" + (tailType == Tail.NONE ? "无" : label(Tail.Types[tailType]) + " × " + tailCount + "（毒液：" + tailVenom + "，充能：" + tailRecharge + "）");
+			result += "　角：" + (horns.type == Horns.NONE ? "无" : label(Horns.Types[horns.type]) + "（角数或大小：" + horns.count + "）") + "\n";
+			var wingType:String = wings.type == Wings.NONE ? "无" : label(Wings.Types[wings.type]);
+			var wingNote:String = wings.type == Wings.NONE ? "" : Han.wings(wings.desc);
+			result += "翅膀：" + wingType + (wingNote && wingNote != wingType ? "（" + wingNote + "）" : "");
+			result += "　触角：" + (antennae.type == Antennae.NONE ? "无" : label(Antennae.Types[antennae.type])) + "\n\n";
+			for (var i:int = 0; i < cocks.length; i++) {
+				var cock:Cock = cocks[i] as Cock;
+				result += "阴茎 " + (i+1) + "：" + Han.tr(cock.cockType.DisplayName,"raceui") + "，长 " + size(cock.cockLength) + "，粗 " + size(cock.cockThickness);
+				if (cock.isPierced) result += "，穿刺：" + Han.piercing(cock.pLongDesc);
+				if (cock.knotMultiplier != 1) result += "，肉结倍率：" + cock.knotMultiplier;
+				result += "\n";
+			}
+			if (balls > 0 || ballSize > 0) result += "睾丸：" + balls + " 颗，大小 " + size(ballSize) + "\n";
+			if (cumMultiplier != 1 || cocks.length > 0) result += "精液倍率：" + cumMultiplier + "　";
+			if (hoursSinceCum > 0 || cocks.length > 0) result += "距上次射精：" + hoursSinceCum + " 小时\n";
+			for (i = 0; i < vaginas.length; i++) {
+				var vagina:VaginaClass = vaginas[i] as VaginaClass;
+				result += "阴道 " + (i+1) + "：" + field(Appearance.DEFAULT_VAGINA_TYPE_NAMES[vagina.type] || ("类型 #" + vagina.type))
+					+ (vagina.virgin ? "，处女" : "，非处女") + "，" + scale(vagina.vaginalLooseness, Appearance.DEFAULT_VAGINA_LOOSENESS_SCALES)
+					+ "，" + scale(vagina.vaginalWetness, Appearance.DEFAULT_VAGINA_WETNESS_SCALES);
+				if (vagina.labiaPierced) result += "，阴唇穿刺：" + Han.piercing(vagina.labiaPLong);
+				if (vagina.clitPierced) result += "，阴蒂穿刺：" + Han.piercing(vagina.clitPLong);
+				if (statusEffectv1(StatusEffects.BonusVCapacity) > 0) result += "，容量 +" + statusEffectv1(StatusEffects.BonusVCapacity);
+				result += "\n";
+			}
+			for (i = 0; i < breastRows.length; i++) {
+				var row:BreastRowClass = breastRows[i] as BreastRowClass;
+				result += "第 " + (i+1) + " 排乳房：" + row.breasts + " 只，大小 " + row.breastRating.toFixed(2)
+					+ "（" + field(Appearance.breastCup(row.breastRating)) + "），每侧乳头 " + row.nipplesPerBreast + " 个，长 " + size(nippleLength)
+					+ "，" + (row.fuckable ? "可插入" : "不可插入");
+				if (nipplesPierced) result += "，穿刺：" + Han.piercing(nipplesPLong);
+				result += "\n";
+			}
+			result += "后穴：" + scale(ass.analLooseness, Appearance.DEFAULT_ANAL_LOOSENESS_SCALES) + "，" + scale(ass.analWetness, Appearance.DEFAULT_ANAL_WETNESS_SCALES);
+			if (statusEffectv1(StatusEffects.BonusACapacity) > 0) result += "，容量 +" + statusEffectv1(StatusEffects.BonusACapacity);
+			result += "\n\n<b>战斗数据</b>\n";
+			result += "力量 " + strStat.core.value + "　体质 " + touStat.core.value + "　速度 " + speStat.core.value + "　智力 " + intStat.core.value
+				+ "　智慧 " + wisStat.core.value + "　性欲 " + libStat.core.value + "　敏感度 " + sens + "　腐化值 " + cor + "\n";
+			result += "武器：" + Han.enemy(this,weaponName) + "（" + Han.enemy(this,weaponVerb) + "）　攻击 " + weaponAttack + "　价值 " + weaponValue + "\n";
+			if (weaponRangeName && weaponRangeName != "nothing") {
+				result += "远程武器：" + Han.enemy(this,weaponRangeName);
+				if (weaponRangeVerb) result += "（" + Han.enemy(this,weaponRangeVerb) + "）";
+				result += "　攻击 " + weaponRangeAttack + "　价值 " + weaponRangeValue + "\n";
+			}
+			result += "护甲：" + (armorPerk ? Han.tr(armorPerk,"perk") + " " : "") + Han.enemy(this,armorName)
+				+ "　物防 " + armorDef + "　魔防 " + armorMDef + "　价值 " + armorValue + "\n";
+			result += "生命值 " + HP + "/" + maxHP() + "　欲望 " + lust + "/" + maxLust() + "　疲劳 " + fatigue + "/" + maxFatigue() + "\n";
+			result += "怒气 " + wrath + "/" + maxWrath() + "　魂力 " + soulforce + "/" + maxSoulforce() + "　法力 " + mana + "/" + maxMana() + "\n";
+			result += "额外上限：生命 " + bonusHP + "　欲望 " + bonusLust + "　怒气 " + bonusWrath + "　法力 " + bonusMana + "　魂力 " + bonusSoulforce + "\n";
+			result += "欲望易感倍率：" + lustVuln + "　等级：" + level + "　宝石：" + gems + "　经验奖励：" + XP + "\n";
+			var numSpec:int = (special1 != null ? 1 : 0) + (special2 != null ? 1 : 0) + (special3 != null ? 1 : 0);
+			return result + "特殊攻击：" + numSpec + " 种\n";
+		}

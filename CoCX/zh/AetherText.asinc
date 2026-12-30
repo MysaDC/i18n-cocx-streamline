@@ -1,0 +1,51 @@
+    private function feedHint(item:ItemType):String {
+        var count:int = player.itemCount(item);
+        var ore:int = SceneLib.crafting.hasMaterial(item);
+        var text:String = "每次喂食消耗 1 件，耗时 15 分钟。";
+        if (ore > 0) text += "先用矿袋里的材料，剩余 " + (ore - 1) + " 份。";
+        else text += "背包：" + count + " → " + (count - 1) + "。";
+        return text + "\n" + item.description;
+    }
+
+    private function evolutionHint(stage:int):String {
+        var needs:Array;
+        switch (stage) {
+            // EVOLUTION_REQUIREMENTS
+            default: return "";
+        }
+        var gear:Array = [];
+        var materials:Array = [];
+        for each (var row:Array in needs) {
+            var item:ItemType = row[0];
+            var label:String = Han.tr(item.shortName,"item");
+            if (row.length == 2) {
+                if (!row[1]) gear.push(label);
+            } else if (row[1] != row[2]) {
+                materials.push(label + " " + row[1] + "/" + row[2]);
+            }
+        }
+        var text:String = "第 " + stage + " 次进化。";
+        if (!AetherTwinsFoodMenu) text += "集齐以太双子后，先选「聊天 → 双子自己」，解锁喂食。";
+        if (gear.length) text += "\n还须喂食：" + gear.join("、") + "。";
+        if (materials.length) text += "\n材料进度（已喂／需要）：" + materials.join("、") + "。";
+        if (!gear.length && !materials.length) text += "条件已满足。点击立即进化，耗时 10 分钟。";
+        if (stage == 5) text += "\n原版不检查月长石和乌金锭，进化时仍会从已喂数量中各扣 4 份。";
+        return text;
+    }
+
+    public static function formName():String {
+        if (!AetherTwinsShape) return "尚未进化";
+        var name:String = Han.tr(AetherTwinsShape,"item");
+        // Switching to a heavy weapon writes "and Shield", while the
+        // evolution and weapon-type checks expect "and Large Shield".
+        if (name == AetherTwinsShape && / and Shield$/.test(name))
+            return Han.tr(name.replace(/ and Shield$/, " and Large Shield"),"item") + "（按拳套判定）";
+        return name;
+    }
+
+    private function formHint(attack:int, block:int, largeShield:Boolean, dual:Boolean):String {
+        var text:String = "变形耗时 10 分钟。以太·右攻击 " + attack + "，以太·左格挡 " + block + "。";
+        if (dual) text += "\n双持形态的左手武器仍占用盾牌栏。";
+        if (largeShield) text += "\n原版用「变形」切到此形态时，武器类型按拳套判定。";
+        return text;
+    }

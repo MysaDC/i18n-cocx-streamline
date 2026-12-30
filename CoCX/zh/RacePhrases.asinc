@@ -1,0 +1,119 @@
+    // Labels are view data. EnumValue objects, raw color strings and
+    // numbers must reach the original callbacks without a round trip.
+    public static function bodyPartTitle(part:EnumValue):String {
+        // Several v3 parts share a name, and HUMAN is also the ID of
+        // the arm with silver chains. Use the enum list and actual value.
+        if (part.list == Arms.Types && part.value == Arms.HUMANCHAINED) return "锁链人臂";
+        // Prose descriptions such as "otherworldly silky and almost
+        // translucent" are too long for a selector. Use a noun here.
+        var family:String;
+        if (part.list == Hair.Types) family = "hair.";
+        else if (part.list == Skin.SkinTypes) family = "skin.";
+        else if (part.list == Skin.PatternTypes) family = "pattern.";
+        else if (part.list == Tail.Types) family = "tail.";
+        else if (part.list == Horns.Types) family = "horn.";
+        else if (part.list == Ears.Types) family = "ear.";
+        else if (part.list == Eyes.Types) family = "eye.";
+        else if (part.list == Claws.Types) family = "claw.";
+        else if (part.list == Wings.Types) family = "wing.";
+        else if (part.list == RearBody.Types) family = "rear.";
+        else if (part.list == Antennae.Types) family = "antenna.";
+        else if (part.list == Gills.Types) family = "gill.";
+        else if (part.list == Arms.Types) family = "arm.";
+        else if (part.list == LowerBody.Types) family = "leg.";
+        else if (part.list == Face.Types) family = "face.";
+        else if (part.list == Tongue.Types) family = "tongue.";
+        if (family) {
+            var code:String = family + part.id;
+            var text:String = Han.tr(code, "bodyedit");
+            if (text != code) return text;
+        }
+        if (part.list == Beard.Types && part.id == "NORMAL") return "普通胡须";
+        return Han.tr(part.name, "raceui").replace(/的$/, "");
+    }
+
+    // Names used by the score sheet only. The requirement's operator and
+    // comparison value still refer to the original BodyData slot.
+    public static function scoreColors(colors:Array):String {
+        var names:Array = [];
+        for each (var color:String in colors) names.push(Han.swatch(color));
+        return names.join("、");
+    }
+
+    // Looking up .name first loses the difference between horse and kirin
+    // tails, the two orca ears, and the two gargoyle limb types.
+    private static function scorePart(slot:int, value:*):EnumValue {
+        switch (slot) {
+            case SLOT_ANTENNAE_TYPE: return Antennae.Types[value];
+            case SLOT_ARM_TYPE: return Arms.Types[value];
+            case SLOT_EAR_TYPE: return Ears.Types[value];
+            case SLOT_EYE_TYPE: return Eyes.Types[value];
+            case SLOT_FACE_TYPE: return Face.Types[value];
+            case SLOT_GILLS_TYPE: return Gills.Types[value];
+            case SLOT_HAIR_TYPE: return Hair.Types[value];
+            case SLOT_HORN_TYPE: return Horns.Types[value];
+            case SLOT_LEG_TYPE: return LowerBody.Types[value];
+            case SLOT_REAR_TYPE: return RearBody.Types[value];
+            case SLOT_SKIN_TYPE:
+            case SLOT_SKIN_BASE_TYPE:
+            case SLOT_SKIN_COAT_TYPE: return Skin.SkinTypes[value];
+            case SLOT_SKIN_BASE_PATTERN:
+            case SLOT_SKIN_COAT_PATTERN: return Skin.PatternTypes[value];
+            case SLOT_TAIL_TYPE: return Tail.Types[value];
+            case SLOT_TONGUE_TYPE: return Tongue.Types[value];
+            case SLOT_WING_TYPE: return Wings.Types[value];
+        }
+        return null;
+    }
+
+    private static function scoreValue(slot:int, value:*):String {
+        if (slot >= 0 && Slots[slot].id.indexOf("_COLOR") >= 0) return Han.swatch(String(value));
+        var part:EnumValue = scorePart(slot, value);
+        if (part) return part.id == "NONE" ? "无" : bodyPartTitle(part);
+        switch (slot) {
+            case SLOT_SKIN_BASE_ADJ: return Han.skinTexture(String(value));
+            case SLOT_HEIGHT:
+                return Measurements.footInchOrMetres(value);
+            case SLOT_BALL_SIZE:
+            case SLOT_BIGGEST_COCK_LENGTH:
+                return Han.units(Measurements.inchesOrCentimetres(value));
+            case SLOT_TAIL_COUNT:
+            case SLOT_HORN_COUNT:
+                return String(value);
+            case SLOT_BIGGEST_TIT_SIZE:
+                return value == 0 ? "平胸" : Han.tr(Appearance.breastCup(value));
+            case SLOT_SKIN_COVERAGE:
+                return ["无覆盖", "局部覆盖", "混合覆盖", "全身不含脸", "全身含脸"][value];
+        }
+        var nameFn:Function = slot >= 0 ? Slots[slot].nameFn : null;
+        var raw:String = nameFn == null ? String(value) : nameFn(value);
+        if (slot == SLOT_FEMININITY || slot == SLOT_TONE || slot == SLOT_THICKNESS) {
+            var note:String = raw.substring(raw.indexOf("(") + 1, raw.length - 1);
+            return value + "（" + Han.tr(note,"raceui") + "）";
+        }
+        raw = raw.replace(/^\s+|\s+$/g, "");
+        var term:String = Han.tr(raw,"raceui");
+        if (term == raw) term = Han.tr(raw,"body");
+        return term.replace(/的$/, "");
+    }
+
+    public static function scorePhraseFn(slot:int, label:String = null):Function {
+        if (label == null) {
+            label = Han.tr(Slots[slot].name,"raceui");
+            if (slot == SLOT_SKIN_BASE_TYPE) label = "底层皮肤";
+            if (slot == SLOT_SKIN_BASE_ADJ) label = "皮肤质感";
+            if (slot == SLOT_SKIN_BASE_COLORS) label = "底层肤色";
+        }
+        return function(op:String, value:*):String {
+            if (op == "any" || op == "none") {
+                var options:Array = [];
+                for each (var option:* in value) options.push(scoreValue(slot, option));
+                return label + (op == "any" ? "：" : "不能为：") + options.join("、");
+            }
+            var term:String = scoreValue(slot, value);
+            if (op == "ne" && term == "无") return "须有" + label;
+            var relation:String = {eq:"：", ne:"不能为：", ge:"至少 ", le:"不超过 ", gt:"超过 ", lt:"低于 "}[op];
+            return label + relation + term;
+        };
+    }
+

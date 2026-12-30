@@ -1,0 +1,55 @@
+    // In v3 the final "else" in these attacks belongs to the last
+    // mutation check. That branch alone applies Stunned to the target.
+    private function impactHint(move:String, turns:int):String {
+        var note:String = "\n";
+        var prefix:String = "命中后";
+        var lower:Boolean = player.perkv1(IMutationsLib.MightyLowerHalfIM) >= 3;
+        var reset:Boolean = move == "feintBash" || move == "thunderGoreAttack";
+        var blocked:String = lower ? "强健下身" : "";
+        switch (move) {
+            case "tailSmackAttack":
+                if (lower) turns++;
+                blocked = player.perkv1(IMutationsLib.LivingWeaponIM) >= 4 ? "活体武器" : "";
+                break;
+            case "kick":
+                blocked = player.perkv1(IMutationsLib.MightyLegsIM) >= 3 ? "强健双腿" : "";
+                break;
+            case "PCWebAttack":
+                if (player.perkv1(IMutationsLib.ArachnidBookLungIM) < 3)
+                    return note + "「蛛类书肺」达到第 3 阶，蛛网才有机会击晕对手。";
+                if (monster is LizanRogue) return note + "对手能斩断蛛丝。";
+                if (monster.spe < 1) return note + "对手已被蛛丝裹住，无法再次减速或击晕。";
+                prefix = "命中后有 49% 的几率";
+                break;
+            case "inkSpray":
+                turns = 2 * Math.max(1, player.perkv1(IMutationsLib.ScyllaInkGlandsIM));
+                if (player.hasPerk(PerkLib.KrakenBlackDress)) turns *= 1.5;
+                note += "墨汁致盲 " + turns + " 回合。";
+                break;
+            case "bodySlam":
+                prefix = "命中后有 10% 的几率";
+                break;
+            case "milkBlast":
+                note += "自身欲望 −" + (player.perkv1(IMutationsLib.LactaBovinaOvariesIM) >= 3 ? 200 : 100) + "。";
+                break;
+            case "cumCannon":
+                note += "自身欲望 −" + (player.perkv1(IMutationsLib.MinotaurTesticlesIM) >= 3 ? 200 : 100) + "。";
+                break;
+            case "TornadoStrike":
+                note += "初始冷却 " + (player.hasPerk(PerkLib.NaturalInstincts) ? 7 : 8) + " 回合。";
+                break;
+        }
+        if (blocked) {
+            note += "受「" + blocked + "」影响，原版此招不会附加眩晕。";
+            if (reset && monster.hasStatusEffect(StatusEffects.Stunned)) note += "命中还会解除已有的眩晕。";
+            return note;
+        }
+        var respectsResolute:Boolean = move == "tailSmackAttack" || move == "milkBlast" || move == "cumCannon" ||
+            move == "bodySlam" || move == "TornadoStrike" || move == "buzzingTone";
+        if (respectsResolute && monster.hasPerk(PerkLib.Resolute)) return note + "对方有「坚毅」，不会被此招击晕。";
+        if (!reset && monster.hasStatusEffect(StatusEffects.Stunned)) return note + "对方已经眩晕，此招不能延长或刷新眩晕。";
+        if (player.perkv1(IMutationsLib.EquineMuscleIM) >= 3) turns++;
+        if (reset && monster.hasStatusEffect(StatusEffects.Stunned))
+            return note + "命中后将现有眩晕重置为 " + turns + " 回合。";
+        return note + prefix + "击晕对手 " + turns + " 回合。";
+    }

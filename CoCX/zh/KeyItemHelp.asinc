@@ -1,0 +1,81 @@
+// Key items are held separately from ItemType. Keep their original names
+// for inventory queries, and link only entries with a description.
+private function showKeyItems():void {
+    if (!player.keyItems.length) return;
+    outputText("\n<b>关键物品（" + player.keyItems.length + "）</b>\n");
+    for (var i:int = 0; i < player.keyItems.length; i++) {
+        var entry:KeyItemClass = player.keyItems[i];
+        var label:String = Han.tr(entry.keyName, "keyname");
+        var link:String = Han.keyHint(entry.keyName) ? mkLink(label, "zhkey" + i) : label;
+        outputText(link + keyItemState(entry) + "\n");
+    }
+}
+
+// Only interpret fields whose meaning is defined by this particular item.
+private function keyItemState(entry:KeyItemClass):String {
+    var n:Number = entry.value1;
+    switch (entry.keyName) {
+        case "Radiant shard": return "　×" + n;
+        case "Marae's Lethicite": return "　剩余 " + n + " 份";
+        case "Rathazul's Purity Elixir": return "　剩余 " + n + " 剂";
+        case "Adventurer Guild: Copper plate":
+        case "Adventurer Guild: Iron plate": return "　晋升进度 " + Math.min(2,n) + "/2";
+        case "Backpack": return "　基础容量 +" + n + " 格";
+        case "Sky Poison Pearl":
+        case "Dimensional Pocket": return "　" + storageUse(pearlStorage, 0, pearlStorageSize());
+        case "Bag of Cosmos": return "　" + storageUse(gearStorage, GEAR_BOC_FROM, GEAR_BOC_TO);
+        case "Alchemical Alembic":
+        case "Pill Furnace": return "　" + (["", "简易", "优质", "远古"][n] || "");
+        case "Cum Reservoir": return "　" + n + "/4";
+        case "Kitsune Star Sphere":
+            return player.hasPerk(PerkLib.StarSphereMastery) ? "　" + player.perkv1(PerkLib.StarSphereMastery) + " 阶" : "";
+        case "HB Agility":
+        case "HB Rapid Reload": return "　" + (n + 1) + " 级";
+        case "HB Stealth System": return n ? "　隐形 " + n + " 级" : "　伪装";
+        case "HB Armor Plating":
+        case "HB Dragon's Breath Flamer":
+        case "HB Internal Systems":
+        case "HB Leather Insulation":
+        case "HB Scatter Laser": return "　" + n + " 级";
+    }
+    return "";
+}
+
+private function showInventoryLink(id:String):void {
+    var link:Array = /^zhkey(\d+)$/.exec(id);
+    if (!link) {
+        showItemTooltipLinkHandler(id);
+        return;
+    }
+    var entry:KeyItemClass = player.keyItems[int(link[1])];
+    if (!entry) return;
+    var note:String = Han.keyHint(entry.keyName);
+    if (entry.keyName == "Sky Poison Pearl" || entry.keyName == "Dimensional Pocket") note += "\n" + pearlHint();
+    if (entry.keyName == "Tamani's Satchel") {
+        note += "\n粉色染发剂 ×" + entry.value1 + "，缩小膏 ×" + entry.value2 +
+                "，催情饮剂 ×" + entry.value3 + "，宝石 ×" + entry.value4 + "。";
+    }
+    mainView.toolTipView.header = Han.tr(entry.keyName, "keyname");
+    mainView.toolTipView.text = note;
+    mainView.toolTipView.show(mainView.mouseX, mainView.mouseY, 0, 0);
+}
+
+private function storageUse(slots:Array, first:int, end:int):String {
+    var count:int = 0;
+    for (var i:int = first; i < end; i++) if (!slots[i].isEmpty()) count++;
+    return "已用 " + count + "/" + (end-first) + " 格";
+}
+
+private function pearlHint():String {
+    var capacity:int = pearlStorageSize();
+    var text:String = storageUse(pearlStorage, 0, capacity) + "。";
+    if (capacity < 98) {
+        var mastery:int = player.hasKeyItem("Sky Poison Pearl") < 0 ? 0 :
+            player.perkv1(PerkLib.AscensionSkyPoisonPearlMasteryStageX);
+        text += "升至 " + ((capacity/14 - mastery)*6) + " 级时开放至 " + (capacity+14) + " 格。";
+        var hidden:int = 0;
+        for (var i:int = capacity; i < pearlStorage.length; i++) if (!pearlStorage[i].isEmpty()) hidden++;
+        if (hidden > 0) text += "\n另有 " + hidden + " 格物品暂时锁定，随容量恢复即可取回。";
+    } else text += "已解锁全部储物格。";
+    return text;
+}

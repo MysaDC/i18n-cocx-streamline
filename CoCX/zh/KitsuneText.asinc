@@ -1,0 +1,61 @@
+    // Direct use and shrine meditation check the same basic thresholds
+    // but opposite late-game perks. Neither preview rolls for a mutation.
+    public function tailItemHint(id:String):String {
+        var fennec:Boolean = id == "DesertB";
+        var cinder:Boolean = id == "RubyCry";
+        if (player.tailType != (cinder ? Tail.KITSHOO : Tail.FOX) || player.tailCount < 1 ||
+            player.ears.type != (fennec ? Ears.FENNEC_FOX : Ears.FOX)) {
+            return fennec ? "增尾需要耳廓狐耳和普通狐尾。" : "增尾需要狐耳和" + (cinder ? "烬狐尾。" : "普通狐尾。");
+        }
+        return foxTailStep(false, fennec, cinder);
+    }
+
+    private function foxTailStep(shrine:Boolean, fennec:Boolean, cinder:Boolean, otherwise:String = ""):String {
+        var n:int = player.tailCount;
+        if (n >= 9) return otherwise + "已有 " + n + " 条尾巴，不能再用这种方式增尾。";
+        var name:String = "第 " + (n+1) + " 条" + (cinder ? "烬狐尾" : "狐尾");
+        var required:int = n * (fennec ? 30 : 15);
+        var level:int = (n - 1) * 6;
+        var needs:Array = [];
+        if (level && player.level < level) needs.push("等级 " + level + "（当前 " + player.level + "）");
+        if (!fennec && player.inte < required) needs.push("智力 " + required + "（当前 " + Math.floor(player.inte) + "）");
+        if (player.wis < required) needs.push("智慧 " + required + "（当前 " + Math.floor(player.wis) + "）");
+        var barrier:String = "";
+        if (!cinder && !fennec && n >= 6) {
+            var nine:PerkType = shrine ? PerkLib.CorruptedNinetails : PerkLib.EnlightenedNinetails;
+            var fox:PerkType = shrine ? PerkLib.CorruptedKitsune : PerkLib.EnlightenedKitsune;
+            if (player.hasPerk(nine) && player.perkv4(nine) <= 0) barrier = Han.tr(nine.name(),"perk");
+            else if (n < 8 && player.hasPerk(fox) && player.perkv4(fox) <= 0) barrier = Han.tr(fox.name(),"perk");
+        }
+        if (barrier) return otherwise + "受「" + barrier + "」限制，" + (shrine ? "冥想" : "直接服用") + "无法长出" + name + "。";
+        if (needs.length) return otherwise + name + "还需：" + needs.join("、") + "。";
+        if (!shrine) return "已满足长出" + name + "的条件。使用时仍需通过变异判定。";
+        var result:String = "消耗一颗狐珠，长出" + name + "。";
+        if (n == 6 && !player.hasPerk(PerkLib.EnlightenedKitsune)) result += "获得「悟道妖狐」。";
+        if (n == 8 && !player.hasPerk(PerkLib.EnlightenedNinetails)) result += "获得「悟道九尾」。";
+        return result;
+    }
+
+    public function shrineMeditationHint():String {
+        var base:String = "普通冥想：智力和智慧倍率各 +10%，持续 7 天，重复冥想刷新时长。";
+        var fox:Boolean = player.tailType == Tail.FOX;
+        var cinder:Boolean = player.tailType == Tail.KITSHOO;
+        if (player.ears.type != Ears.FOX || (!fox && !cinder) || player.tailCount < 1)
+            return base + "\n凝成星珠需要狐耳和至少两条普通狐尾或烬狐尾。";
+        var crystal:String = fox ? "狐珠" : "红宝石晶体";
+        var carrying:Boolean = player.hasItem(fox ? consumables.FOXJEWL : consumables.RUBYCRY);
+        if (flags[kFLAGS.KITSUNE_SHRINE_UNLOCKED] > 0 && player.tailCount >= 2 && !player.hasPerk(PerkLib.StarSphereMastery)) {
+            if (!carrying) return base + "\n下次带一颗" + crystal + "来，可凝成自己的星珠。";
+            return "优先消耗一颗" + crystal + "凝成星珠，习得「星珠精通」。本次不会增尾。";
+        }
+        if (cinder) return base + "\n冥想不能增加烬狐尾数。想增尾可直接使用红宝石晶体。";
+        if (!carrying && player.tailCount < 9) return base + "\n想增尾，需带一颗普通狐珠。秘宝珠不能代替。";
+        return foxTailStep(true, false, false, base + "\n");
+    }
+
+    private function starOfferingHint(limit:int):String {
+        var level:int = player.perkv1(PerkLib.StarSphereMastery);
+        return "立即供奉 1,000 颗宝石。「星珠精通」 " + level + " → " + (level + 1) + " 阶，上限 " + limit +
+            " 阶。\n每阶使狐火伤害倍率 +0.05，每回合多恢复 1 点基础耐力。" +
+            (limit > 10 ? "每阶还多恢复 4 点魂力和 3 点法力。" : "「妖狐甲状旁腺」达到第 3 阶可提高上限。");
+    }

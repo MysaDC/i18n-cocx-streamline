@@ -1,0 +1,117 @@
+		// One save flag encodes three states: off (0), hunger (0.5), realistic (1).
+		// Remember which state each switch interrupted while this page is open.
+		private var hungerBeforeRealism:Number = 0;
+		private var hungerBeforeOff:Number = 0.5;
+
+		private function setOpeningRule(key:int, value:Number):void {
+			flags[key] = value;
+			chooseGameModes();
+		}
+
+		private function toggleHunger():void {
+			var previous:Number = flags[kFLAGS.HUNGER_ENABLED];
+			if (previous > 0) hungerBeforeOff = previous;
+			setOpeningRule(kFLAGS.HUNGER_ENABLED, previous > 0 ? 0 : hungerBeforeOff);
+		}
+
+		private function toggleRealism():void {
+			var previous:Number = flags[kFLAGS.HUNGER_ENABLED];
+			if (previous < 1) hungerBeforeRealism = previous;
+			hungerBeforeOff = 0.5;
+			setOpeningRule(kFLAGS.HUNGER_ENABLED, previous == 1 ? hungerBeforeRealism : 1);
+		}
+
+		private function resetOpeningRules():void {
+			flags[kFLAGS.PRIMARY_DIFFICULTY] = 0;
+			flags[kFLAGS.SECONDARY_STATS_SCALING] = 0;
+			flags[kFLAGS.BOSS_CHAMPION_ELITE_SCALING] = 0;
+			flags[kFLAGS.HARDCORE_MODE] = 0;
+			flags[kFLAGS.HUNGER_ENABLED] = 0;
+			flags[kFLAGS.EXP_BANKING] = 0;
+			hungerBeforeRealism = 0;
+			hungerBeforeOff = 0.5;
+			chooseGameModes();
+		}
+
+		private function openingRuleNames(key:int):Array {
+			if (key == kFLAGS.PRIMARY_DIFFICULTY) return ["简单", "普通", "困难", "噩梦", "极限", "炼狱"];
+			if (key == kFLAGS.SECONDARY_STATS_SCALING) return ["关闭", "1 档", "2 档", "3 档", "4 档", "5 档", "6 档"];
+			return ["关闭", "奇幻", "折磨", "狱火", "地狱"];
+		}
+
+		private function openingRuleEffect(key:int, level:int):String {
+			if (!level) return "不作调整。";
+			if (key == kFLAGS.PRIMARY_DIFFICULTY) {
+				var resistance:Array = [1, 5, 10, 25, 75, 300];
+				var beginner:Array = [1, 1.25, 1.5, 2.25, 4.75, 16];
+				var damage:Array = [0, 100, 200, 500, 1500, 6000];
+				var xp:Array = [0, 20, 40, 100, 300, 1200];
+				level = Math.min(level, 5);
+				return "敌人承伤 ÷" + resistance[level] + "（新手敌人 ÷" + beginner[level] +
+					"），你承伤 +" + damage[level] + "%，基础经验 +" + xp[level] + "%。";
+			}
+			if (key == kFLAGS.SECONDARY_STATS_SCALING)
+				return "新手敌人 ×" + (1 + level / 4) + "，一般敌人 ×" + (1 + level / 2) + "，首领 ×" + (level + 1) + "。";
+			return "精英 ×" + (1.25 * level) + "，勇士 ×" + (2.5 * level) + "，首领 ×" + (5 * level) + "。";
+		}
+
+		private function openingRuleLine(key:int, title:String):String {
+			var level:int = flags[key];
+			var name:String = openingRuleNames(key)[level] || (level + " 档");
+			return "<b>" + title + "：</b>" + name + (level ? "　" + openingRuleEffect(key, level) : "") + "\n";
+		}
+
+		private function chooseGameModes():void {
+			setTheFuckingDifficultyForFuckingGood();
+			var hardcore:Boolean = flags[kFLAGS.HARDCORE_MODE] > 0;
+			var hunger:Number = flags[kFLAGS.HUNGER_ENABLED];
+			var banking:Boolean = flags[kFLAGS.EXP_BANKING] == 0;
+			clearOutput();
+			outputText("<b>游戏规则</b>　点击「开始」前，所有选项都可以反复调整。\n\n");
+			outputText(openingRuleLine(kFLAGS.PRIMARY_DIFFICULTY, "主难度"));
+			outputText(openingRuleLine(kFLAGS.SECONDARY_STATS_SCALING, "次要属性"));
+			outputText(openingRuleLine(kFLAGS.BOSS_CHAMPION_ELITE_SCALING, "强敌生命"));
+			outputText("\n<b>硬核模式：</b>" + (hardcore ? "[font-red]开启　坏结局会删除存档！[/font]" : "关闭") + "\n");
+			outputText("<b>饥饿模式：</b>" + (hunger > 0 ? "开启　必须进食，否则可能饿死。" : "关闭") + "\n");
+			outputText("<b>写实模式：</b>" + (hunger == 1 ? "开启　包含饥饿，限制产精量，过大的身体部位会增加负担。" : "关闭") + "\n");
+			outputText("<b>经验储存：</b>" + (banking ? "开启　战斗经验可持续累积。" : "关闭　战斗结算时，超出单级所需经验 3 倍的部分会被扣除。") + "\n\n");
+			player.displayFinalGameDifficulty();
+			menu();
+			addButton(0, "主难度", chooseOpeningLevel, kFLAGS.PRIMARY_DIFFICULTY, "主难度");
+			addButton(1, "次要属性", chooseOpeningLevel, kFLAGS.SECONDARY_STATS_SCALING, "次要属性");
+			addButton(2, "强敌生命", chooseOpeningLevel, kFLAGS.BOSS_CHAMPION_ELITE_SCALING, "强敌生命");
+			addButton(4, hardcore ? "关闭硬核" : "开启硬核", setOpeningRule, kFLAGS.HARDCORE_MODE, hardcore ? 0 : 1)
+				.hint("硬核模式下，坏结局会删除存档。开始游戏后不能关闭。");
+			addButton(5, hunger > 0 ? "关闭饥饿" : "开启饥饿", toggleHunger)
+				.hint(hunger == 1 ? "同时关闭写实。再开饥饿会恢复这两项。" :
+					hunger == 0 && hungerBeforeOff == 1 ? "重新开启饥饿和写实。" : "饥饿模式下必须进食。");
+			addButton(6, hunger == 1 ? "关闭写实" : "开启写实", toggleRealism)
+				.hint(hunger == 1 ? (hungerBeforeRealism > 0 ? "关闭写实，保留饥饿。" : "写实和饥饿都会关闭。") :
+					"写实包含饥饿，还会限制产精量，过大的身体部位会增加负担。");
+			addButton(9, banking ? "关闭经验储存" : "开启经验储存", setOpeningRule, kFLAGS.EXP_BANKING, banking ? 1 : 0);
+			addButton(10, "调整历法", chooseTimescale);
+			addButton(12, "恢复默认", resetOpeningRules).hint("关闭所有难度修正，开启经验储存。历法不变。");
+			addButton(14, "Start", startTheGame);
+		}
+
+		private function chooseOpeningLevel(key:int, title:String):void {
+			var names:Array = openingRuleNames(key);
+			clearOutput();
+			outputText("<b>" + title + "</b>　选择一档即可返回游戏规则。\n\n");
+			if (key == kFLAGS.PRIMARY_DIFFICULTY) {
+				outputText("敌人承伤倍率影响生命和欲望伤害。主难度只占综合难度的一项，普通至炼狱都只加 1 级。\n");
+				outputText("简单难度下，内在突变评分达到 11 点才会出现负面效果；普通为 6 点。两者均无高怒气惩罚。\n");
+				outputText("困难及以上难度下，内在突变的负面效果立即生效，怒气过高还会妨碍施法。\n\n");
+			} else if (key == kFLAGS.SECONDARY_STATS_SCALING) {
+				outputText("调整敌人的生命、欲望、怒气、疲劳、法力和魂力上限。\n\n");
+			} else outputText("单独提高精英、勇士和首领的生命上限。\n\n");
+			menu();
+			for (var i:int = 0; i < names.length; ++i) {
+				var active:Boolean = flags[key] == i;
+				var info:String = openingRuleEffect(key, i);
+				outputText((active ? "<b>当前　" : "　　　") + names[i] + "　" + info + (active ? "</b>" : "") + "\n");
+				if (active) addButtonDisabled(i, "当前·" + names[i], info);
+				else addButton(i, names[i], setOpeningRule, key, i).hint(info);
+			}
+			addButton(14, "Back", chooseGameModes);
+		}

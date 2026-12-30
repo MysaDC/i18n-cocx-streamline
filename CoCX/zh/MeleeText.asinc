@@ -1,0 +1,84 @@
+    // The initial dodge check precedes the individual accuracy rolls.
+    // Number only actual swings, not that check or extra martial arts hits.
+    private function showMeleeSwing(off:Boolean, ordinal:int = 0):void {
+        if (MSGControll) return;
+        var label:String = off ? "副手" : (player.weaponOff.isNothing ? "" : "主手");
+        var swings:Number = flags[off ? kFLAGS.MULTIPLE_ATTACKS_STYLE_OFF_HAND : kFLAGS.MULTIPLE_ATTACKS_STYLE_MAIN_HAND];
+        if (ordinal > 0 && swings >= 2) label += "第 " + ordinal + " 击";
+        if (label) outputText(label + "：");
+    }
+
+    // Use the same order of bonuses as basemeleeattacks. These are local
+    // counters; asking for a tooltip must not spend a turn or set a flag.
+    public function meleePlan(off:Boolean, mode:int, compact:Boolean = false):String {
+        var hand:String = off ? "副手" : "主手";
+        var selected:int = Math.max(1, mode + 1);
+        if (off && player.weaponOff.isNothing)
+            return "副手空着，不参与攻击。已预设 " + selected + " 次。";
+        var limit:int = off ? maxCurrentAttacksOff() : maxCurrentAttacksMain();
+        var base:int = Math.min(selected, limit);
+        var swings:Number = 1;
+        // DUAL_WIELD
+        if (off) {
+            // OFF_HAND
+        } else {
+            // MAIN_HAND
+        }
+        // A non-integer Asura multiplier is bounded by the attack loop's
+        // integer i <= swings. First Attack and natural follow-ups are extra.
+        var count:int = int(swings);
+        var weaponLabel:String = Han.tr(off ? player.weaponOffhandName : player.weaponName, "item");
+        var result:String = hand + "·" + weaponLabel + "　";
+        if (!compact) {
+            result += "基础 " + base + " / " + limit + " 次";
+            if (selected > limit) result += "（已选 " + selected + " 次，受上限限制）";
+            result += "　";
+        }
+        result += "预计出手 " + count + " 次";
+        if (count > 1 && mode > 0) {
+            // Both hands use the main weapon's size to decide the resource.
+            if (player.weapon.isLarge() || player.weapon.isMassive()) {
+                result += player.checkTempestTrance() ? "，风暴冥想免除连击消耗" : "，从第 2 击起每击消耗 5 点怒气";
+            } else result += "，从第 2 击起每击基础疲劳 +5";
+        }
+        return result + "。";
+    }
+
+    public function meleeAttackHint():String {
+        var text:String = meleePlan(false, flags[kFLAGS.MULTIATTACK_STYLE_MAIN], true);
+        if (!player.weaponOff.isNothing) text += "\n" + meleePlan(true, flags[kFLAGS.MULTIATTACK_STYLE_OFF], true);
+        return text + "\n追击另计。资源不足或目标被击败时，连击可能提前结束。";
+    }
+
+    public function meleeCastingHint(choice:int, spell:String):String {
+        if (choice == 0) return "关闭追施。近战命中后不会自动施法。";
+        var text:String = "追施「" + spell + "」：";
+        if (player.isFeralCombat()) return text + "野性战斗中无法追施。";
+        if (player.statStore.hasBuff("Supercharged")) return text + "过载充能期间无法追施。";
+        // CASTING_RULES
+        var main:int = (boolSwiftCast ? 1 : 0) +
+            (boolFiendishConcentration1 ? (boolFiendishConcentration1a ? 2 : 1) : 0);
+        var other:int = !player.weaponOff.isNothing && boolFiendishConcentration2 ?
+            (boolFiendishConcentration2a ? 2 : 1) : 0;
+        var notes:Array = [];
+        if (main) notes.push("主手每次命中最多追施 " + main + " 次");
+        if (other) notes.push("副手每次命中最多追施 " + other + " 次");
+        if (notes.length) return text + notes.join("，") + "。每次追施前都会检查法术能否使用。";
+        if (player.hasPerk(PerkLib.SwiftCasting)) {
+            if (!player.isHavingFreeOffHand()) notes.push("「迅捷施法」需要腾出副手");
+            else notes.push("当前武器不符合「迅捷施法」的单手要求");
+        }
+        if (player.hasPerk(PerkLib.FiendishConcentration))
+            notes.push(player.hasFourArms() ? "当前持武方式无法触发「魔性专注」" : "「魔性专注」需要四臂");
+        return text + notes.join("；") + "。";
+    }
+
+    public function meleePoisonHint():String {
+        var main:Boolean = player.weapon.isSmall() || player.weapon.hasTag(ItemConstants.W_ENVENOM_POSSIBLE);
+        var off:Boolean = !player.weaponOff.isNothing && player.weaponOff.isSmall();
+        var hand:String = main ? (off ? "主手和副手" : "主手") : (off ? "副手" : "");
+        return (hand ? hand + "普通攻击可用毒。" : "当前武器不能在普通攻击中用毒。") +
+            "每次用毒消耗 " + player.VenomWebCost() + " 点，现有 " + Math.floor(player.tailVenom) +
+            " 点。多种毒源可同时触发，分别消耗储量。";
+    }
+

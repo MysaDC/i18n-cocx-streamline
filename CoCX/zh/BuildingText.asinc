@@ -1,0 +1,101 @@
+    private function constructionStock(name:String, need:int, have:Number):String {
+        if (need == 0) return "";
+        return name + " " + need + (have < need ? "（缺 " + (need-have) + "）" : "") + "　";
+    }
+
+    // usedFatigue is the threshold on the planning menu, not the
+    // final fatigue charged by useFatigue after all adjustments.
+    private function siteHint(title:String, award:int, nails:int, wood:int, stone:int,
+                              base:int, solo:int, pair:int, team:int):String {
+        var count:int = getHelpers().count;
+        var time:int = count >= 2 ? team : count == 1 ? pair : solo;
+        var required:int = usedFatigue(base, true);
+        var cost:String = constructionStock("钉子", nails, CampStatsAndResources.NailsResc) +
+            constructionStock("木材", wood, CampStatsAndResources.WoodResc) +
+            constructionStock("石料", stone, CampStatsAndResources.StonesResc);
+        return title + "\n" + cost + "\n耗时 " + time + " 小时，" + fatigueGate(required) +
+            (award ? "\n完工后计入 " + award + " 点飞升特质点。" : "");
+    }
+
+    private function fatigueGate(required:int):String {
+        var room:Number = player.maxOverFatigue() - player.fatigue;
+        return "开工需预留 " + required + " 点疲劳额度。" +
+            (room < required ? "还差 " + Math.ceil(required-room) + " 点。" : "");
+    }
+
+    private function materialStoreHint():String {
+        switch (flags[kFLAGS.MATERIALS_STORAGE_UPGRADES]) {
+            case 2: return siteHint("建造木材库。木材上限：500 → 2,000。", 2, @doWoodStorageWork@);
+            case 3: return siteHint("建造石料库。石料上限：500 → 2,000。", 2, @doStoneStorageWork@);
+            case 4: return siteHint("建造钉子库。钉子上限：1,000 → 5,000。建成后，木匠开始出售《石造建筑指南》。", 2, @doNailsStorageWork@);
+        }
+        return "先到特尔阿德雷的木匠铺花 50 颗宝石买个钉子盒，再回来建木材库。";
+    }
+
+    private function warehouseHint():String {
+        var stage:int = flags[kFLAGS.CAMP_UPGRADES_WAREHOUSE_GRANARY];
+        if (stage == 2) return siteHint("搭建粮仓的框架和墙壁，下一步铺地板、盖屋顶。", 0, @doGranary1Work@);
+        if (stage == 3) return siteHint("完成粮仓，增加 9 格消耗品储物空间。", 2, @doGranary2Work@);
+        var label:String = stage < 2 ? "一号仓库" : "二号仓库";
+        if (stage % 2) return siteHint("完成" + label + "，增加 12 格储物空间。", 2, @doWarehouse2Work@);
+        var title:String = "搭建" + label + "的框架和墙壁。";
+        if (stage == 4) title += "开工需备齐钉子 250、木材 150、石料 40。实际消耗如下：";
+        return siteHint(title, 0, @doWarehouse1Work@);
+    }
+
+    private function springHint():String {
+        if (flags[kFLAGS.CAMP_UPGRADES_HOT_SPRINGS] == 2)
+            return siteHint("挖好浴池，铺上石料。下一步围上木墙。", 0, @doDigAPoolWork@);
+        return siteHint("用木墙围住浴池。建成后白天可在营地泡温泉。", 2, @doAddAWoodenWallsWork@);
+    }
+
+    private function damHint():String {
+        switch (flags[kFLAGS.CAMP_UPGRADES_DAM]) {
+            case 1: return siteHint("扩建木坝。完成后可扩建渔场。", 2, @buildUpWoodDam2@);
+            case 2: return siteHint("加高、加宽木坝，完成最后一次扩建。", 2, @buildUpMajorWoodDam2@);
+        }
+        return siteHint("拦住溪水，修一座小木坝。完成后可建造渔场。", 2, @buildUpMinorWoodDam2@);
+    }
+
+    private function fisheryHint():String {
+        if (flags[kFLAGS.CAMP_UPGRADES_FISHERY] < 1)
+            return siteHint("建造渔场，安排 1 人捕鱼，每天可捕 5 条鱼。", 2, @buildUpFishery1Yes@);
+        return (flags[kFLAGS.CAMP_UPGRADES_DAM] < 2 ? "需先把水坝扩建到第 2 级。\n" : "") +
+            siteHint("扩建渔场，可安排 2 人捕鱼，每人每天可捕 6 条鱼。", 2, @buildUpFishery2Yes@);
+    }
+
+    private function ringHint():String {
+        switch (flags[kFLAGS.CAMP_UPGRADES_SPARING_RING]) {
+            case 2: return siteHint("扩建成大型擂台。同伴切磋的冷却时间缩短 1/6，用假人练习的武器精通经验增至基础值的 2.5 倍。", 2, @doBuildLargeRing@);
+            case 3: return siteHint("扩建成巨型擂台。同伴切磋的冷却时间再缩短 1/5，用假人练习的武器精通经验增至基础值的 4.5 倍。", 2, @doBuildMassiveRing@);
+            case 4: return siteHint("铺木地板。同伴切磋的冷却时间再缩短 1/4，用假人练习的武器精通经验增至基础值的 7 倍。", 2, @doBuildRingWoodFloor@);
+            case 5: return siteHint("换上石地板。同伴切磋的冷却时间再缩短 1/3，用假人练习的武器精通经验增至基础值的 10 倍。", 2, @doBuildRingStoneFloor@);
+        }
+        return siteHint("搭建切磋擂台，解锁与营地同伴切磋的选项。", 2, @doBuildSmallRing@);
+    }
+
+    private function circleHint():String {
+        var level:int = flags[kFLAGS.CAMP_UPGRADES_ARCANE_CIRCLE] + 1;
+        var need:String = "";
+        if (level > 1 && player.statusEffectv1(StatusEffects.ArcaneCircle) <= level - 2)
+            need = "需先将「元素契约」提升至第 " + (4*(level-1)) + " 阶。\n";
+        return "布设第 " + level + " 重奥术法阵，用于召唤元素和提升元素阶位。\n" + need +
+            constructionStock("石料", level*4, CampStatsAndResources.StonesResc) +
+            constructionStock("生命", level*75, player.HP) + constructionStock("法力", level*100, player.mana) +
+            "\n耗时 4 小时，" + fatigueGate(50) + "\n每重计入 1 点飞升特质点。";
+    }
+
+    private function conduitHint():String {
+        var stage:int = player.statusEffectv3(StatusEffects.ElementalEnergyConduits);
+        var cap:int = player.statusEffectv2(StatusEffects.ElementalEnergyConduits);
+        if (stage >= 10) return "5 条导管均已建成并扩建。元素能量上限：" + cap + "。";
+        var index:int = int(stage / 2);
+        var level:int = index + 1;
+        if (level > flags[kFLAGS.CAMP_UPGRADES_ARCANE_CIRCLE]) return "需先布设第 " + level + " 重奥术法阵。";
+        var mana:int = 150 + index*50;
+        return (stage % 2 ? "扩建" : "铺设") + "第 " + level + " 条导管。元素能量上限：" + cap + " → " +
+            (cap + 900 + 300*index) + "。\n储能可用于元素召唤和升阶。\n" +
+            constructionStock("石料", 3+index, CampStatsAndResources.StonesResc) +
+            "元素碎片 " + (3+index) + "。开工检查 " + mana + " 点法力，实际消耗 " + (2*mana) +
+            " 点。\n耗时 4 小时，" + fatigueGate(50);
+    }

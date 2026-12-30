@@ -1,0 +1,57 @@
+		// Stats and saves use inches. Convert only at the input and display boundaries.
+		private function setHeight():void {
+			var metric:Boolean = settings.useMetrics == 1;
+			var minHeight:int = metric ? 122 : 48;
+			var maxHeight:int = metric ? 244 : 96;
+			var unit:String = metric ? "厘米" : "英寸";
+			var current:int = Math.round(Measurements.inchToCm(player.tallness));
+			clearOutput();
+			outputText("<b>设定身高</b>　当前身高：" + Measurements.footInchOrMetres(player.tallness) + "\n\n");
+			outputText("请输入 " + minHeight + " 至 " + maxHeight + " 之间的整数，单位为" + unit + "。");
+			mainView.nameBox.visible = true;
+			mainView.nameBox.maxChars = 3;
+			mainView.nameBox.restrict = "0-9";
+			mainView.nameBox.text = String(current);
+			menu();
+			addButton(0, "确定", preview);
+			addButton(4, "Back", genericStyleCustomizeMenu);
+			mainView.nameBox.x = mainView.mainText.x + 5;
+			mainView.nameBox.y = mainView.mainText.y + 3 + mainView.mainText.textHeight;
+
+			function preview():void {
+				var value:int = int(mainView.nameBox.text);
+				mainView.nameBox.visible = false;
+				clearOutput();
+				if (value < minHeight || value > maxHeight) {
+					outputText("身高应在 " + minHeight + " 至 " + maxHeight + " " + unit + "之间。请重新输入。");
+					menu();
+					addButton(0, "重新输入", setHeight);
+					addButton(4, "Back", genericStyleCustomizeMenu);
+					return;
+				}
+				// Retain the exact original value on a round trip; 96 inches rounds to 244 cm.
+				var inches:Number = value == current ? player.tallness : metric ? Math.min(96, value / 2.54) : value;
+				outputText("将身高设为 <b>" + Measurements.footInchOrMetres(inches) + "</b>，确定吗？");
+				doYesNo(function ():void {
+					player.tallness = inches;
+					genericStyleCustomizeMenu();
+				}, setHeight);
+			}
+		}
+
+		private function openingLength(inches:Number):String {
+			if (settings.useMetrics == 2) return inches + "\"";
+			return Han.units(Measurements.inchesOrCentimetres(inches, 2));
+		}
+
+		private function menuCockLength():void {
+			clearOutput();
+			outputText("选择初始长度（" + openingLength(4) + " 至 " + openingLength(8)
+				+ "），粗细也会随之改变。\n\n游戏中还可以使用特定物品改变类型和大小。");
+			menu();
+			for (var i:int = 0; i <= 8; ++i) {
+				var length:Number = 4 + i / 2;
+				addButton(i, openingLength(length), chooseCockLength, length);
+			}
+			addButton(14, "Back", genericStyleCustomizeMenu);
+		}

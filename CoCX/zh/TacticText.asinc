@@ -1,0 +1,118 @@
+    // Read the selected gear only. Changing the speed is still handled by
+    // the six original callbacks; the upkeep is charged on the combat tick.
+    private function drillHint(speed:int = -1):String {
+        var current:int = int(player.statusEffectv1(StatusEffects.SoulDrill1));
+        var chosen:int = speed < 0 ? current : speed;
+        var charge:int = @DRAIN@[chosen];
+        var required:int = @LEVELS@[chosen];
+        var text:String = "当前 " + current + " 档";
+        if (chosen != current) text += " → " + chosen + " 档";
+        text += "\n武器攻击：" + (20 + chosen * 20);
+        text += charge ? "　每回合消耗 " + charge + " 点魂力。" : "　停转，不消耗魂力。";
+        if (required > player.level) text += "\n需要 " + required + " 级。当前 " + player.level + " 级。";
+        if (charge) {
+            text += "\n现有魂力：" + Math.floor(player.soulforce) + "。";
+            text += player.soulforce < charge ? "不足以维持这一档，下次扣费时可能停转。" : "魂力不足时自动停转。";
+        }
+        if (speed < 0) text += "\n点击调整转速。每场战斗从 0 档开始。";
+        return text;
+    }
+
+    private function defendHint():String {
+        var reduction:int = 35;
+        if (player.hasPerk(PerkLib.DefenceStance) && player.tou >= 80) {
+            reduction = 50;
+            if (player.hasPerk(PerkLib.MasteredDefenceStance) && player.tou >= 120) {
+                reduction = player.hasPerk(PerkLib.PerfectDefenceStance) && player.tou >= 160 ? 95 : 70;
+            }
+        }
+        return "本回合放弃进攻，物理和魔法承伤倍率各降低 " + reduction + " 个百分点。" +
+            (player.hasPerk(PerkLib.DefenceStance) ? "\n防御姿态：额外结算一次疲劳、法力和魂力恢复。" : "");
+    }
+
+    private function fatigueNotice(amount:Number):String {
+        if (player.hasPerk(PerkLib.Undeath) || player.hasStatusEffect(StatusEffects.AlterBindScroll3) ||
+                player.hasStatusEffect(StatusEffects.AlterBindScroll5)) return "当前状态下不会累积疲劳。";
+        return "本次增加 " + (Math.round(amount * 10) / 10) + " 点疲劳。";
+    }
+
+    // changeStatusValue(TimesBashed, 1, 1) sets the resistance counter
+    // to one, not zero. With a fractional counter it may even lower odds.
+    public function bashHint(refresh:Boolean = false):String {
+        var rolls:int = Math.min(10, Math.floor(monster.statusEffectv1(StatusEffects.TimesBashed) + 1));
+        var chance:String = String(Math.round(1000 / rolls) / 10) + "%";
+        if (refresh) {
+            return "花一回合重置盾击的眩晕衰减。" + fatigueNotice(Math.round(player.maxFatigue() * 0.1)) +
+                "\n若命中且敌人尚未眩晕，判定几率：" + chance + " → 50%。" +
+                (rolls <= 2 ? "现在重置不能提高几率。" : "");
+        }
+        var duration:int = player.perkv1(IMutationsLib.EquineMuscleIM) >= 3 ||
+            player.perkv1(IMutationsLib.LivingWeaponIM) >= 4 ? 2 : 1;
+        return "用盾猛击对手。基础伤害随力量和格挡值提高。命中后才判定眩晕。" +
+            (monster.hasStatusEffect(StatusEffects.Stunned) ? "\n对方已经眩晕，不能追加眩晕。" :
+            "\n眩晕判定：" + chance + "，持续 " + duration + " 回合。成功击晕会使后续判定逐渐变难。");
+    }
+
+    // Both menus call the same grade handlers. v3 deducts HP before
+    // adding grades, even when a duplicate opening status is ignored.
+    public function furyText(lust:Boolean, steps:int, opening:Boolean, receipt:Boolean = false):String {
+        var state:StatusEffectType = lust ? StatusEffects.Lustzerking : StatusEffects.Berzerking;
+        var title:String = lust ? "欲狂" : "狂暴";
+        var current:int = player.hasStatusEffect(state) ? 1 + player.statusEffectv2(state) : 0;
+        var target:int = opening ? (current || 2) : current + steps;
+        var fraction:Number = mspecials.berzerkerandlustzerkerHPdrain() * steps;
+        var loss:Number = Math.round(player.maxOverHP() * fraction);
+        var text:String;
+        if (opening && current) text = title + "已生效。重复发动会消耗资源，但不会升阶。";
+        else text = title + "：" + (current ? current + " 阶 → " : "") + target + " 阶。";
+        text += "\n扣除 " + loss + " 点生命（超额生命上限的 " + (fraction*100) + "%）。";
+        if (receipt) return text + "\n\n";
+        if (opening && !player.checkTempestTrance() && player.checkVitalStrike())
+            text += "先触发回血，再扣除生命。";
+        else if (player.HP <= loss) text += "当前生命不高于消耗量。";
+        if (player.hasPerk(PerkLib.Anger)) {
+            var other:int = player.statusEffectv2(lust ? StatusEffects.Berzerking : StatusEffects.Lustzerking);
+            text += "\n「愤怒」对大型和巨型武器的攻击次数加成：+" + Math.min(3, Math.max(other,target-1)) + "。";
+        }
+        if (player.hasPerk(PerkLib.EndlessRage) && player.statusEffectv3(state) == 0) {
+            var cost:Number = player.hasStatusEffect(StatusEffects.TooAngryTooDie) ?
+                Math.round(player.maxWrath() * (0.1 * target)) : 5 * target;
+            text += "\n「无尽狂怒」每回合需要 " + cost + " 点怒气，怒气不足时结束。" +
+                (player.checkTempestTrance() ? "当前「风暴冥想」免除消耗。" : "");
+        }
+        return text;
+    }
+
+    // Automatic launch checks the resources below. In v3 the upkeep
+    // branch runs only for a negative Flying duration, not normal flight.
+    public function flightHint(mode:int, automatic:Boolean):String {
+        if (!mode) return "开战时留在地面，战斗中仍可自行起飞。";
+        var text:String;
+        switch (mode) {
+            case 1:
+                text = "自行起飞。初始飞行时长 " + flightDurationNatural() + " 回合。";
+                if (automatic) text += "\n需要能飞行，且剩余疲劳额度不少于 " + flyingWithWingsCost() + " 点。";
+                break;
+            case 2:
+                text = "使用机甲喷气背包。初始飞行时长 5 回合。";
+                break;
+            case 5:
+                text = "御剑飞行。";
+                if (automatic) text += "装备飞剑，开战时至少有 " + (Math.round(flyingSwordUseCost()*100)/100) + " 点魂力。";
+                break;
+            case 6:
+                text = "以魂力托起身体，无须翅膀。";
+                if (automatic) text += "开战时至少要有 " + flyingWithSoulforceCost() + " 点魂力。";
+                break;
+            case 7:
+                text = "借狐火腾空。";
+                if (automatic) text += "开战时至少要有 " + Math.round(25*soulskillCost()*soulskillcostmulti()) +
+                    " 点魂力、" + spellCost(50*mspecials.kitsuneskill2Cost()) + " 点法力。";
+                else text += "飞行与「狐火外衣」分开结算。即使不扣飞行费用，外衣仍需逐回合维持。";
+                break;
+        }
+        var evade:int = player.hasPerk(PerkLib.GreaterAerialCombat) ? 20 : player.hasPerk(PerkLib.AdvancedAerialCombat) ? 10 : 5;
+        text += "\n飞行闪避 +" + evade + "，取代地面闪避属性的加成。";
+        if (!automatic && mode >= 5) text += "可用「降落」回到地面。";
+        return text + "\n原版通常不会逐回合扣除飞行时间或维持费用。";
+    }

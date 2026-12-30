@@ -1,0 +1,50 @@
+        private static function isDisplayHelper(method:XML):Boolean {
+            return ["ascensionPointsText", "coinText", "bashHint", "flightHint", "furyText", "towerHint",
+                "canNameReagent", "ingredientHint", "sharedReadingHint", "shrineMeditationHint",
+                "tailItemHint"].indexOf(String(method.@name)) >= 0;
+        }
+
+        // A method name can mean very different things on different scenes.
+        // Look up the full SceneLib path, keeping the actual event key intact.
+        private static function directoryTitle(code:String):String {
+            if (code == "ariaScene") return "Aria";
+            if (code == "forgefatherScene") return "锻造大师";
+            return Han.tr(SceneCategories.friendlyName(code));
+        }
+
+        private static function directoryLink(route:String, code:String, label:String, required:int):String {
+            var text:String = '<u><a href="event:' + route + '">' + label + '</a></u>';
+            if (required > 0) text += "　需 " + required + " 个参数";
+            if (code != label) text += ' <font size="14">(' + code + ')</font>';
+            return text + "\n";
+        }
+
+        private static function directoryMethod(scope:String, fn:String, prefix:String, required:int):String {
+            var key:String = scope + "." + fn;
+            var label:String = Han.tr(key, "debugui");
+            return directoryLink(prefix + fn, fn, label == key ? fn : label, required);
+        }
+
+        private static function sceneReferences(paths:String):String {
+            var entries:Array = [];
+            for each (var key:String in paths.split(", ")) {
+                var title:String = Han.tr(key, "debugui");
+                entries.push(title == key ? key : title + "（" + key + "）");
+            }
+            return entries.join("、");
+        }
+
+        private static function effectLine(key:String, tf:PossibleEffect):String {
+            // Some effects share a source name (e.g. the two fruit warnings).
+            var label:String = Han.tr("tf." + key, "debugui");
+            if (label == "tf." + key) label = Han.tr(tf.name);
+            var link:String = '<a href="event:' + key + '">' + label + '</a>';
+            var possible:Boolean = tf.isPossible();
+            var text:String = possible ? "<u>" + link + "</u>" : link;
+            if (tf is Transformation && Transformation(tf).isPresent()) {
+                text += " [font-green]已有[/font]";
+            } else if (!possible) {
+                text += " [font-red]条件不符[/font]";
+            }
+            return text + ' <font size="14">(' + key + ')</font>\n';
+        }

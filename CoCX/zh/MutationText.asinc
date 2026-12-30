@@ -1,0 +1,53 @@
+        // Both the database and Evangeline use the actual tier's effects.
+        // buffsForTier returns the full bonuses, not the delta since last tier.
+        public function explainBuffs(pTier:int):String {
+            var stats:Object = buffsForTier(pTier, player);
+            // This one getter ignores its tier argument and reads the live
+            // character. Project the selected tier without applying it.
+            if (mName == "Hellhound Fire Balls") stats["lib.mult"] = 0.05 * pTier;
+            var labels:Array = [];
+            for (var stat:String in stats) {
+                if (stats[stat] != 0) labels.push(StatUtils.explainBuff(stat, stats[stat]));
+            }
+            return labels.length ? "\n属性加成：" + labels.join("，") + "。" : "";
+        }
+
+        public function tierText(tier:int):String {
+            var key:String = mName + ":" + tier;
+            var info:String = Han.tr(key, "mutation");
+            if (info == key) info = Han.tr(mDesc(player.getPerk(this), tier), "perk");
+            if (!info || info == "。" || info == ".") info = "";
+            var text:String = info + explainBuffs(tier);
+            return text ? text : "暂无说明。";
+        }
+
+        // Caller loads pReqs for the player's current tier. A first mutation
+        // can require a free slot; ranking up normally reuses that slot.
+        public function mutationConditions(colored:Boolean):String {
+            var parts:Array = [];
+            for each (var cond:Object in requirements) {
+                var label:String = cond.type == "custom" && cond.text is String
+                    ? Han.tr(cond.text, "playerui") : Han.requirement(cond, player);
+                if (colored) label = (cond.fn(player) ? "[font-green]" : "[font-red]") + label + "[/font]";
+                else if (!cond.fn(player)) label = "未满足：" + label;
+                parts.push(label);
+            }
+            return parts.length ? parts.join("；") : "无额外条件";
+        }
+
+        public function treatmentHint(allowed:Boolean, gems:Boolean, doubled:Boolean, stock:int):String {
+            var tier:int = player.perkv1(this);
+            var result:String = Han.tr(Slots[slot].name,"perk") + "　当前 " + tier + " / " + maxLvl + " 阶";
+            if (tier >= maxLvl) return result + "（已满阶）\n" + tierText(tier);
+            if (allowed) {
+                var cost:int = gems ? 500 : Math.min(stock, doubled ? 2 : 1);
+                var unit:String = gems ? " 颗宝石" : " 瓶灵髓";
+                result += "\n点击即注射，耗时 15 分钟。消耗 " + cost + unit + "，剩余 " + (stock-cost) + unit + "。";
+            } else {
+                result += "\n尚不满足注射条件。";
+            }
+            if (settings.mutationsSpoiler) result += "\n常规条件：" + mutationConditions(false);
+            if (allowed || settings.mutationsSpoiler) result += "\n第 " + (tier+1) + " 阶：" + tierText(tier+1);
+            return result;
+        }
+

@@ -1,0 +1,44 @@
+		// These lists are generated from the transfer and reward branches in v3.
+		private function heritageHint(blood:Boolean):String {
+			var pairs:Array = blood ? [/*blood*/] : [/*history*/];
+			var price:int = blood ? 10 : 5;
+			var points:int = player.ascensionPerkPoints;
+			var choices:Array = [];
+			var target:PerkType;
+			for each (var pair:Array in pairs) {
+				if (!player.hasPerk(pair[0])) continue;
+				if (!target) target = pair[1];
+				choices.push(Han.tr(pair[0].name(), "perk"));
+			}
+			if (!target) return (blood ? "没有可转为血脉的后裔特质。" : "没有可转为前世的出身。") + "不会扣点。";
+			var text:String = "本次：" + choices[0] + " → " + Han.tr(target.name(), "perk") + "\n";
+			if (choices.length > 1) text += "后续顺序：" + choices.slice(1).join("、") + "。每次只转换一项。\n";
+			text += points < price ? "需要 " + price + " 点飞升特质点，还差 " + (price-points) + " 点。"
+				: "点击即消耗 " + price + " 点飞升特质点，剩余 " + (points-price) + " 点。";
+			return text + "\n" + target.desc();
+		}
+
+		private function heritageResult(target:PerkType, price:int):void {
+			outputText("已转为「" + Han.tr(target.name(), "perk") + "」。\n" +
+				"消耗 " + price + " 点飞升特质点，剩余 " + player.ascensionPerkPoints + " 点。");
+		}
+
+		private function chooseToPlayHalf():void {
+			clearOutput();
+			var grants:Array = [/*jobs*/];
+			var jobs:Array = [];
+			for each (var pair:Array in grants) {
+				if (player.hasPerk(pair[0])) jobs.push(Han.tr(pair[1].name(), "perk").replace(/^基础职业·/, ""));
+			}
+			if (jobs.length) {
+				outputText("<b>前世奖励</b>\n\n前世带来的职业可以一并保留，也可以全部换成特质点。今生的出身奖励照常发放。\n\n" +
+					"<b>领取职业：</b>" + jobs.join("、") + "。\n<b>改领特质点：</b>每项 1 点，共 " + jobs.length + " 点。\n");
+			} else {
+				outputText("<b>前世奖励</b>\n\n没有可换成特质点的前世职业。这两个选项的结果相同。\n");
+			}
+			if (player.hasPerk(PerkLib.PastLifeCultivator) && !player.hasPerk(PerkLib.Soulless))
+				outputText("\n无论怎么选，「前世·修炼者」都会授予魂修职业、《修炼手册·两仪》和 1 点特质点。");
+			menu();
+			addButton(1, "领取职业", chooseToPlay);
+			addButton(3, "改领特质点", choosePerks);
+		}

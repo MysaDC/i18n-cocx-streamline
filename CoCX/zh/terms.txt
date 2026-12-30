@@ -1,0 +1,40 @@
+简中，第二人称「你」，简洁自然的游戏文案。人名保留拉丁原名，地名和种族译中文。严格保留标签、换行、变量及条件，按钮尽量2-5字。用全角中文标点，注意被拼接的片段。不要改程序标识和存档ID。
+Champion=勇者 Corruption=腐化（属性=腐化值） Lust=欲望 Libido=性欲 Sensitivity=敏感度 Strength=力量 Toughness=体质 Speed=速度 Intelligence=智力 Wisdom=智慧 Fatigue=疲劳 Stamina=耐力 HP=生命值 Mana=法力 Soulforce=魂力 Wrath=怒气 Hunger=饥饿 Gems=宝石 Perk=特质 Trait=特性 Status Effect=状态效果 Buff=增益 Debuff=减益 Stat=属性 Ascension=飞升 Cultivation=修炼 Transformation=变异 Mutation=突变 Internal Mutation=内在突变 Ability=能力 Skill=技能 Spell=法术 Tease=挑逗 Combat=战斗 Armor=护甲 Weapon=武器 Damage=伤害 Physical=物理 Magic=魔法 Resistance=抗性 Critical=暴击 Dodge=闪避 Attack=攻击 Defense=防御 Rank=阶位 Level=等级 Tier=阶 EXP=经验 Camp=营地 Follower=追随者 Companion=同伴 Inventory=背包 Storage=仓库 Equipment=装备 Appearance=外观 Explore=探索 Settings=设置 New Game=新游戏 Save=保存 Load=读取 Back=返回 Next=继续 Leave=离开 Data=存档 Options=选项 Debug=调试 Cheat=作弊 Metamorph=化形
+职业 Basic 基础、Advanced 高级、Prestige 进阶、Hidden 隐藏。魂修境界 Soul Apprentice 魂徒，Personage 魂士，Warrior 魂武，Sprite 魂灵，Scholar 魂师，Grandmaster 魂宗，Elder 魂老，Exalt 魂尊，Overlord 魂主，Tyrant 魂霸，King 魂王，Emperor 魂帝，Ancestor 魂祖，Sage 魂圣。
+Lethicite 魂晶，Manticore 蝎尾狮，Kitsune 妖狐，Gazer 眼魔，Arigean 阿里基人，Melkie 海豹人，Sphinx 狮身人面兽，Drider 蛛人，Salamander 火蜥蜴，Kirin 麒麟，Raiju 雷兽，Wendigo 温迪戈，Oni 鬼族，Exanimation 亡者化，Spiritual Hunger 灵魂饥渴，Empty Vessel 空容器。
+名称可按按钮宽度缩写，叙事中可按性别及语境变通。识别与比较始终使用原文，数值、条件、存档键及脚本路径保持原样。
+地名见 lang/geography.json。Mareth 玛雷斯，Ingnam 英格纳姆，Mount Ilgast 伊尔加斯特山，Tel'Adre 特尔阿德雷，He'Xin'Dao 河心岛，Owca 奥卡村，The Wet Bitch 湿身母犬酒馆，Marae's Island 湖心岛。Marae、Anzu、Lethice 等人名本身不改。
+地点：Lake 湖畔，Boat 小船，Farm 农场，Bazaar 奇异集市，Forest (O)/(I) 森林外围／森林深处，Deepwoods 幽林，Desert (O)/(I) 沙漠外围／沙漠腹地，Battleground 战场边缘／外围／腹地，Hills 丘陵，Low Mountain 低山，Mountain 山地，High Mountain 高山，Plains 平原，Swamp 沼泽，Bog 泥沼。
+地貌：Blight Ridge 枯萎山脊，Defiled Ravine 亵渎峡谷，Beach 海滩，Coastal Waters 近海，Ocean 远洋，Caves 洞穴，Tunnels 隧道，Tundra 冻原，Glacial Rift 冰川裂隙，Ashlands 灰烬荒原，Volcanic Crag 火山峭壁，Lightless Reach 无光之境，Cliffs 断崖。
+地下城与任务：Deep Cave 深邃洞窟，Hidden Cave 隐秘洞窟，Desert Cave／Sand Cave 沙漠洞窟，Twilight Grove 暮光林地，Ebon Labyrinth 漆黑迷宫，Den of Desire 欲望之巢，River Dungeon 河流地下城，Sky Poison Pearl 天毒珠，Soul Sense 魂识。
+炼金：Mutagen 诱变剂，E-Ichor 灵髓，Diluted E-Ichor 稀释灵髓，Bimbo Liqueur 艳娃甜酒，Bro Brew 兄贵啤酒。按钮用「无脑美人」「肌肉男」，特质用「无脑美人的身体」「肌肉男的身体」。
+He'Xin'Dao：Journey to the East 东游客栈，Adventurer Guild 冒险者公会，Copper／Iron／Bronze 赤铜／黑铁／青铜，Soul Arena 灵魂竞技场，Spirit Stones 灵石（块），Gems 宝石（颗）。Feral Imp 野性小恶魔，Feral Imp Skull 野性小恶魔头骨。
+装备：Yogi Uh Panel 召唤决斗盘，Pridwen 神盾，Ring of Ambidexterity 双巧戒。Shield Bash 盾击，Block 格挡，Obsession 执念，Ambition 野心。魔像升级手册统一用《魔像、活化与你》。
+魂修：道修、体修、心修。Early／Middle／Late／Peak 初期／中期／后期／巅峰，Half-Step to 半步（置于境界前）。Dantian 丹田，Qi Condensation 凝气，Foundation Establishment 筑基，Core Formation 结丹，Nascent Soul 元婴。Soul Cohesion 灵魂凝聚度，Flying Sword Path 飞剑之道。
+炼制：Alembic 蒸馏器，Furnace 炼丹炉，Substance 基质，Essence 精华，Residue 残渣，Pigment 色素。Mutagen Pill 变异丹，Stat Pill 属性丹，Faint／Weak／Normal／Potent／Radiant 微弱／弱效／普通／强效／辉耀。
+众神殿（Temple of the Divines）：Gargoyle 石像鬼，Golem 魔像，Soul Gem 灵魂宝石，Black Soul Gem 黑色灵魂宝石，Soul Gem Research 灵魂宝石研究笔记，Gargoyle demonic researches 恶魔的石像鬼研究资料，Pure Pearl 纯净珍珠。Granite 花岗岩，Ebony 乌木，Alabaster 雪花石膏，Marble 大理石，Sandstone 砂岩。
+图鉴：Arch-Imp 高阶小恶魔，Drider 蛛人，Fetish Cult 拜物教，Fetish Zealot 拜物狂信徒，Alraune 曼陀罗花妖，Goo Girl 史莱姆女孩。Project Tyrant 暴君计划、Project Flamespreader 播火者计划、Project Nightwalker 夜行者计划。
+奇异集市：The Black Cock 黑公鸡酒馆，Slippery Squeeze 滑溜溜按摩馆，Fap Arena 自慰擂台，Liquid Diamond 液态钻石，Cock Milker 采精器，Nepenthe 忘忧药。Harpy 鹰身女妖，Satyr 羊人，Echidna 针鼹，Lizan 蜥蜴人。
+石化种族：Basilisk 蛇怪，Cockatrice 鸡蛇兽。Basilisk Womb 蛇怪子宫，Basilisk Resistance 蛇怪抗性。Benoit／Benoite 的 Spectacular Salvage Shop 译「奇珍旧货铺」。
+Owca 村：Sheep-morph 绵羊人，Pit 献祭坑，Sheep Milk 羊奶，Radiant shard 辉光碎片，Demonic Strap-On 恶魔穿戴式假阳具。Omnibus 双性魔，Cerulean Succubus 天蓝魅魔。Izma 的族群称谓 Alpha 阿尔法、Beta 贝塔。
+巨魔村与鼠镇：Troll 巨魔，Jabala's Charm「Jabala 的护身坠」。Mouse Town 鼠镇，Mouse-morph 鼠人，Prosperity 繁荣度，ReaperCheep 收割鼠。木材、钉子、石料、金属片沿用营地的材料名称。
+精灵林地（Elven grove）：木精灵、圣林、圣树、命名仪式、制箭台。Moonstone 月长石，Skymetal 天金，Ebonbloom 乌花，Ebon Ingot 乌金锭。海沟（The Trench）：阿里基人、新兵、精英、女伯爵、公主、共生体。Mindbreaker 摧心魔，Eldritch Caves 诡秘洞窟。
+恶魔巢穴（Demon Lair）：腐化之泉、财富之礼、力量之礼。支配者领地（Dom's Domain）：俏无头骑士、绝欲魔 Nolan、傀儡。Russet Rogue 赤影大盗。
+药园：疗伤草、月光草、驱蛇花、铁草、刃蕨、花妖蜜、人参。草药学制品：药膏、能量饮料、解药、止痛药、兴奋剂、香水。Heavenly Tribulation 天劫，Body Tempering 炼体，Soul Tempering 炼魂。
+仆从：驯兽师、魔像师、元素召唤师、占卜师（Haruspex）、德鲁伊。临时／半临时／永久魔像，改良石魔像、改良钢魔像。普通／史诗／特殊元素；元素契约、元素导管、元素能量。骷髅战士、骷髅弓手、骷髅法师、骷髅巨人、骨弩炮骷髅兵、猛男骷髅法师。
+虚化：Hollow 虚，Pale Hollow 苍白之虚，Vacant 空虚者，Chain of Fate 命运之链，Souldrain 汲魂，Souleater 噬魂。Mimic 拟态怪，Angeloid 人造天使，ArchAngeloid 人造大天使。Incubi Draft 淫魔饮剂，Succubi Milk 魅魔乳，Pure Honey 纯净蜂蜜。
+战后：Wraith 怨灵，Zombie 丧尸，Jiangshi 僵尸，Malikore 马利科兽，Werewolf 狼人，Werefox 狐化人，Wereshark 鲨化人，Werespider 蛛化人。Holy Band 圣环，Reducto 缩小膏，Manaweaver 织魔师。
+种族与精华：Fox-morph 狐人，Shark-morph 鲨人，Werecat 猫化人，Werebear 熊化人，Werebat 蝙蝠化人，Wereraven 渡鸦化人。Cerberus 地狱三头犬，Hellhound 地狱犬，M1 Cerberus 是枪名「M1 地狱犬」。
+Vouivre 翼蛇，Wyvern 双足飞龙，Frost Wyrm 霜龙，Fey Dragon／Faerie Dragon 妖精龙，Stone Rhino 石犀，Cave Stalker 洞窟潜猎者，Displacer Beast 移位兽，Apophis 阿佩普，Oomukade 大百足，Cancer 蟹人，Mobogo 巨蛙妖。化形与种族评分的部位名见 lang/bodyedit.json。
+Yara 穿孔工作室：Lethite 仿魂晶，Fertite 孕石，Furrite 兽缘石，Crimstone 绯石，Icestone 冰石。Ceraph 的饰品用绿宝石耳钉、无缝黑乳钉和钻石饰钉。
+药品：LaBova 牛化乳剂，Pure LaBova 纯净牛化乳剂，ProBova 强效牛化乳剂，Lactaid 催乳剂，Pro Lactaid 强效催乳剂，GroPlus 增大针，MindUp 益智剂。Mara Fruit 玛拉果。飞剑秘籍与特质：Soaring Blades 飞刃，First Attack: Flying Sword 先攻·飞剑。
+材料：Purple Crystal Shard 紫晶碎片，Purple Crystal 完整紫晶，Large Purple Soul Crystal Shard 大块紫魂晶碎片，Amethyst Gem 紫水晶，Flawless Amethyst Necklace 无瑕紫晶项链。E-Ichor 灵髓，Soul Residue 残魂，Soul Gem 灵魂宝石，Lethicite 魂晶。
+装备：Howling Banshee Mech 哀嚎女妖机甲（HB），Ayo Armor Ayo 护甲，Goo Armor 胶质甲，Goo Stuffed 黏液填充，Anty-Dexterity 蚁族巧手，Gigant's Grip 巨人之握。Silver Cross Necklace 银十字项链，Sagittarius Baneful Great Bow 射手座灾厄巨弓。
+妖狐神社：Kitsumori（旧称 Kitshoo）烬狐，Cinder Fox Tail 烬狐尾，Foxflame Pelt 狐火外衣，Fox Jewel 狐珠，Mystic Jewel 秘宝珠，Ruby Crystal 红宝石晶体，Star Sphere Mastery 星珠精通。
+商店与战斗：Crinos Shape necklace 战狼形态项链，Scandalous Succubus Clothing 魅魔艳装，Kratia's Seal Kratia 之印，Hodr's bow Hodr 之弓，Undefeated King's Destroyer 不败王破灭者，Mystical Training 玄秘训练。
+龙息：Dragon Poison 剧毒龙息，Dragon Poisonous Sap 毒汁龙息，Dragon Lust Poison 淫毒龙息，Dragon Regal／Royal 王者龙息，Dragon Faerie 妖精龙息，Quad Element／True Dragon Breath 四象龙息。Azureflame Breath 苍炎吐息。
+冰冻吐息按来源分为「芬里尔冰息」和「雪怪冰息」，喷酸按来源分为「虚化喷酸」和「亚龙喷酸」。Yeti 雪怪，Snowman 雪人，Sand Trap／Sand Tarp 沙陷兽，Anubi 胡狼神族，Dark Slime 黑暗史莱姆。Goblin warriors 哥布林战士群，Goblin adventurers 哥布林冒险队。
+战斗设置：Might 神力，Fortress of Intellect 智识堡垒，Soul Burn 燃魂，Venomancy 毒术，Dark Ritual 黑暗仪式。Will-o'-the-wisp 鬼火精灵（仆从），Ghost Fire 鬼火（法术）。Mindbreak 在诡秘洞窟相关战后菜单中译为「摧心招揽」。
+近战：Swift casting 迅捷施法，Fiendish Concentration 魔性专注，二者在「追施法术」中设置。Blade Dancer 剑舞者，Steel Storm 钢铁风暴，Staff Channeling 法杖引导。Feral 在战斗方式中译「野性」，与出身分开。
+虚化阶段：Vacant 空虚者，Atarxis 阿塔克西斯，Mortarch 冥主，Mori 莫里。Soulforce Scaring 魂力烙痕。Avelynn 弩和 Evelyn 弩是两把不同的弩。Lumi 的机枪、液压系统、改良弹药配方、自动炮塔、强化人工智能以罗马数字标型号，存档中的 MK 编号不变。
+种族评分与选色：fair 白皙色，milky white 奶白色（旧译乳白色），creamy-white 奶油白。Mindbreaker Brain 摧心魔之脑。

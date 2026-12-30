@@ -1,0 +1,59 @@
+    // Read the same caps as the use callbacks. In particular ManaChange
+    // passes the uncapped positive amount to a lich's soulforce pool.
+    private function refillPreview(label:String, current:Number, cap:Number, amount:Number):String {
+        var gain:Number = Math.min(amount, cap - current);
+        if (gain <= 0) return label + "已满";
+        return label + " +" + Math.round(gain * 100) / 100 + (gain < amount ? "（达到上限）" : "");
+    }
+
+    private function soulPillHint(amount:Number, hunger:int):String {
+        if (player.hasPerk(PerkLib.EnergyDependent)) return "\n<b>你有「能量依赖」，服下会消耗药品，但没有效果。</b>";
+        var result:String = refillPreview("魂力", player.soulforce, player.maxOverSoulforce(), amount);
+        if (player.hasPerk(PerkLib.GargoylePure))
+            result += "，" + refillPreview("饱腹度", player.hunger, player.maxHunger(), hunger);
+        return "\n现在服用：" + result + "。";
+    }
+
+    private function manaPotionHint(amount:Number):String {
+        var result:String = refillPreview("法力", player.mana, player.maxOverMana(), amount);
+        if (player.racialScore(Races.LICH) >= 28)
+            result += "，" + refillPreview("魂力", player.soulforce, player.maxOverSoulforce(), amount);
+        return "\n现在饮用：" + result + "。";
+    }
+
+    private function healingPillHint(scale:int):String {
+        var cap:Number = pc.maxOverHPCW();
+        if (player.HP >= cap) return "\n<b>已达当前治疗上限。服药不能再回血，仍会触发副作用判定。</b>";
+        var blood:Boolean = player.hasPerk(PerkLib.GoblinoidBlood);
+        var rank:int = player.perkv1(IMutationsLib.NaturalPunchingBagIM);
+        var amount:Number = (50 + player.tou) * scale * player.postConsumptionMlt();
+        if (blood && rank >= 3) amount = Math.round(amount * 2);
+        else if (rank >= 3 || (blood && rank >= 2)) amount = Math.round(amount * 1.5);
+        // HEALER_BONUSES
+        var result:String = "\n现在服用：" + refillPreview("生命", player.HP, cap, int(amount)) + "。";
+        if (cap < player.maxOverHP()) result += "战伤限制了治疗上限。";
+        return result;
+    }
+
+    private function maskHint(points:int):String {
+        if (!player.hasPerk(PerkLib.ExanimationII)) return "\n还没有「亡者化 II」，尝试使用时会退回碎片。";
+        var current:Number = player.perkv1(PerkLib.ExanimationII);
+        var cap:Number = player.hollowFeedSoulPointsCap();
+        var gain:Number = Math.max(0, Math.min(points, cap - current));
+        if (!gain) return "\n<b>灵魂点数已满。现在吞食仍会消耗碎片。</b>";
+        var text:String = "\n现在吞食：" + current + " → " + (current + gain) + " / " + cap + "。";
+        if (gain < points) text += "超出上限的 " + (points - gain) + " 点会损失。";
+        return text;
+    }
+
+    private function recoveryHint():String {
+        switch (id) {
+            case "HollowMaskFrag": return maskHint(10);
+            case "MortarchMaskFrag": return maskHint(40);
+            case "H. Pill": return healingPillHint(1);
+            case "MH.Pill": return healingPillHint(3);
+            case "BH.Pill": return healingPillHint(9);
+            // POTION_STRENGTHS
+            default: return "";
+        }
+    }

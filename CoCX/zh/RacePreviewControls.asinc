@@ -1,0 +1,49 @@
+    private function previewRace(race:Race):void {
+        var forms:Array = RacePortrait.formsFor(race, player);
+        if (!forms.length) return;
+        var index:int = 0;
+        var original:Boolean = false;
+        var name:String = Han.tr(race.name, "raceui");
+
+        function selectForm(step:int):void {
+            index = (index + forms.length + step) % forms.length;
+            original = false;
+            draw();
+        }
+        function compare():void {
+            original = !original;
+            draw();
+        }
+        function switchLegs():void {
+            var count:int = forms[index].legCount == 4 ? 2 : 4;
+            for each (var look:Object in forms) look.legCount = count;
+            original = false;
+            draw();
+        }
+        function draw():void {
+            var form:Object = forms[index];
+            var caption:String = original ? "当前原貌" :
+                (form.approx ? "近似预览" : "立绘预览") + " · " + (form.title || name);
+            if (!original && form.taurOption) caption += form.legCount == 4 ? " · 四足" : " · 双足";
+            if (!original && forms.length > 2) caption += "　" + (index + 1) + "/" + forms.length;
+            mainView.showRacePortrait(original ? null : RacePortrait.project(player, form), caption);
+            // Update only the bottom buttons: rebuilding the page on a
+            // comparison would jump back to the top of a long score list.
+            EngineCore.button(2).show(original ? "查看预览" : "对照原貌", compare)
+                .hint("切换当前外观与种族立绘。只改变预览，评分仍按角色现状计算。");
+            if (forms.length == 2) {
+                EngineCore.button(3).show("看" + forms[1-index].title, curry(selectForm, 1))
+                    .hint("预览另一种形态，不会改变角色。");
+            } else if (forms.length > 2) {
+                EngineCore.button(3).show("上一形态", curry(selectForm, -1));
+                EngineCore.button(4).show("下一形态", curry(selectForm, 1));
+            }
+            if (form.taurOption) {
+                EngineCore.button(4).show(form.legCount == 4 ? "看双足" : "看四足", switchLegs)
+                    .hint("切换双足和四足立绘，保留所选分支。");
+            }
+        }
+
+        if (CoC.instance.gameSettings.charviewEnabled || mainView.charView.visible) draw();
+        else EngineCore.button(2).show("预览立绘", draw).hint("这次查看时显示立绘，不改变全局设置。");
+    }

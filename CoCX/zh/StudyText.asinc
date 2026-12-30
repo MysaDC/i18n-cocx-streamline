@@ -1,0 +1,61 @@
+    private function manualState():String {
+        switch (id) {
+            // MANUALS
+            default: return "";
+        }
+    }
+
+    private function manualResult(ready:Boolean, known:Boolean, gain:int):String {
+        if (!ready) return "\n<b>条件不足。现在读会消耗秘籍，既学不会，也不恢复魂力。</b>";
+        if (!known) return "\n<b>现在可以学习。</b>阅读后消耗一本。";
+        if (!gain) return "\n已掌握。再读仍消耗一本，不恢复魂力。";
+        var restored:Number = Math.min(gain, player.maxOverSoulforce() - player.soulforce);
+        if (restored <= 0) return "\n已掌握，魂力已满。再读仍消耗一本。";
+        return "\n已掌握。再读消耗一本，按当前储量可恢复 " + (Math.floor(restored*100)/100) +
+            " 点魂力（最多 " + gain + " 点）。";
+    }
+
+    // The five books call KnowledgeBonus even when a technique is
+    // learned. Its numeric argument removes curses, not base stat points.
+    protected function readingText(power:Number):String {
+        var jade:Boolean = id == "Crims.J";
+        var attribute:String = jade ? "智慧" : "智力";
+        var stat:String = jade ? "wis" : "int";
+        var value:Number = jade ? player.wis : player.inte;
+        var text:String = "\n\n<b>" + attribute + "：" + (Math.floor(value*100)/100) + "　" +
+            Han.knowledgeHint(player,stat) + "</b>";
+        text += "\n先减轻「耗竭」，再减轻「虚弱」，本次最多消除 " + power + " 点" + attribute + "损失。";
+        text += "\n选择招式会同时研读并学会该招；「只研读」不学招式。两者都会消耗这件物品，点「返回」则退回。";
+        switch (id) {
+            case "W. Book":
+                text += "\n\n第二页：精神护盾、净化术和火焰风暴。掌握「神圣知识」或成为灰贤者后可学神圣法术，灰贤者还可学绿魔法。";
+                break;
+            case "B. Book":
+                text += "\n\n第二页：死灵法师可学死灵法术，有「咒术学识」可学咒术。灰贤者两类都能学。";
+                break;
+            case "G. Book":
+                if (!player.hasPerk(PerkLib.GreyMagic) && !player.hasPerk(PerkLib.PrestigeJobGreySage))
+                    text += "\n\n你暂时只能研读。掌握「灰魔法」或成为灰贤者后才能选学法术。";
+                break;
+            case "R.Manusc":
+                if (!player.hasPerk(PerkLib.HiddenJobBloodDemon) && !player.hasPerk(PerkLib.PrestigeJobGreySage))
+                    text += "\n\n你暂时只能研读。成为血魔或灰贤者后才能学血魔法。";
+                break;
+            case "Crims.J":
+                text += "\n\n血魔可学基础血魂技和赤灵冲锋。掌握「以血饲犬」后，可为已学的四种基础招式学习注魂版。";
+                break;
+        }
+        return text + "\n";
+    }
+
+    protected function studyHint(lesson:String, threshold:int, learned:Boolean,
+                                 prerequisite:String = "", ready:Boolean = true):String {
+        var jade:Boolean = id == "Crims.J";
+        var value:Number = jade ? player.wis : player.inte;
+        var text:String = Han.tr(lesson, "study");
+        if (learned) return text + "\n<b>已掌握，不能重复学习。</b>";
+        text += "\n" + (jade ? "智慧" : "智力") + "要求：" + threshold + "　当前：" + Math.floor(value);
+        if (prerequisite) text += "\n前置：「" + Han.tr(prerequisite,"combat") + "」" + (ready ? "（已掌握）" : "（未掌握）");
+        if (value < threshold || !ready) return text + "\n条件不足，研读后的加成不计入本次判定。";
+        return text + "\n点击即学会，消耗这件物品。";
+    }

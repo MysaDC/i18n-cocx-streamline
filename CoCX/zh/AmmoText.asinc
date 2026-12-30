@@ -1,0 +1,67 @@
+    // Display only. Never call reloadWeapon, lactationQ or cumQ when
+    // browsing inventory: those methods can change the character.
+    private function mechWeaponHint():String {
+        var wr:WeaponRangeLib = game.weaponsrange;
+        if (perk == ItemConstants.WT_BOW || perk == ItemConstants.WT_CROSSBOW)
+            return "可驾驶哀嚎女妖机甲射击。";
+        switch (this) {
+            // MECH_GUNS
+                return "兼容哥布林机甲和巨人杀手机甲。需安装连发枪或机枪。";
+        }
+        if (perk == ItemConstants.WT_PISTOL || perk == ItemConstants.WT_RIFLE || perk == ItemConstants.WT_2H_FIREARM ||
+            perk == ItemConstants.WT_DUAL_FIREARMS || perk == ItemConstants.WT_DUAL_2H_FIREARMS)
+            return "驾驶机甲时不能用这把火器射击。";
+        return "";
+    }
+
+    public function ammunitionHint(inCombat:Boolean = false):String {
+        var wr:WeaponRangeLib = game.weaponsrange;
+        var capacity:int;
+        var thrown:Boolean = false;
+        var special:String = "";
+        var note:String = "";
+        switch (this) {
+            // FIXED_LOADS
+            case wr.SHUNHAR:
+            case wr.KSLHARP:
+            case wr.LEVHARP:
+                return "这把鱼叉可反复投掷，不消耗投掷次数。";
+            case wr.LBLASTR:
+                special = "按泌乳量装填，每满 100 计 1 发";
+                break;
+            case wr.MBOMBER:
+                special = "按射精量装填，每满 100 计 1 发";
+                break;
+            case wr.NAILGUN:
+            case wr.NAILGUN2:
+                var limit:int = this == wr.NAILGUN2 ? 20 : 10;
+                capacity = Math.min(limit, CampStatsAndResources.NailsResc);
+                note = "按营地钉子库存计算，基础容量上限 " + limit + " 发。\n";
+                break;
+            default:
+                return "";
+        }
+        var pc:Player = game.player;
+        if (thrown) {
+            note = inCombat ? "剩余投掷次数：" + pc.ammo + " / " + capacity + "。" : "每场战斗可投掷 " + capacity + " 次。";
+            if (pc.hasPerk(PerkLib.PhantomShooting)) return note + "幻影射击会让你承受物理伤害，代替消耗投掷次数。";
+            if (this == wr.SHURIKE || this == wr.T_KNIFE) return note + "战斗中不能拾回。";
+            return note + "投出 5 件后可用「拾取」，花一回合收回 5 件。";
+        }
+        var multiplier:int = pc.hasPerk(PerkLib.TaintedMagazine) ? 2 : 1;
+        if (pc.hasPerk(PerkLib.PrimedClipWarp)) multiplier *= 3;
+        var cost:int = SceneLib.combat.oneBulletReloadCost();
+        if (special) {
+            return special + "，基础上限 20 发。" + (multiplier > 1 ? "弹匣容量 ×" + multiplier + "。" : "")
+                + "\n每装填 1 发，基础疲劳 +" + cost + "。装填时还会增加欲望。";
+        }
+        var rounds:int = capacity * multiplier;
+        if (this == wr.NAILGUN2) {
+            return note + "开战时可装 " + rounds + " 发。原版的双钉枪在战斗中重新装填后仍是空匣。";
+        }
+        note += "弹匣：" + rounds + " 发" + (multiplier > 1 ? "（" + capacity + " × " + multiplier + "）" : "") +
+            "。装满一匣的基础疲劳 +" + (cost * rounds) + "。";
+        if (pc.hasPerk(PerkLib.PhantomShooting)) note += "\n幻影射击会让你承受物理伤害，代替消耗弹药。";
+        if (inCombat && pc.hasPerk(PerkLib.RapidReload)) note += "\n快速装填：疲劳未超限时，装填后仍可行动。";
+        return note;
+    }

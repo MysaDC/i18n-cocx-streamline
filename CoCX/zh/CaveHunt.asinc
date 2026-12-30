@@ -1,0 +1,49 @@
+        private function addRecruitHunt():void {
+            if (MindBreakerQuest != QUEST_STAGE_ISMB) return;
+            if (player.level < @LEVEL@) {
+                addButtonDisabled(3, "寻敌·招揽", "解锁「寻敌Ⅰ」后可用。需要角色达到 @LEVEL@ 级，当前 " +
+                    player.level + " 级，探索加成不计入。");
+                return;
+            }
+            var tip:String = "随机遭遇可招揽的哥布林或拜物教众，立即开战。胜利后选「摧心招揽」，每场招揽 1 人。" +
+                "\n想招揽拜物教众，获胜时自己的欲望至少要有 33 点。";
+            if (player.gender == 0) tip += "无性角色不会遇到男教徒。";
+            tip += "\n累计招揽：" + MindBreakerConvert + " 人。达到 " + MindBreakerConvertGoal +
+                " 人时，" + (player.hasPerk(PerkLib.MindbreakerBrain1toX) ? "提升" : "获得") + "「摧心魔之脑」。";
+            tip += "\n洞中现有：哥布林 " + MindBreakerGoblinConvert + "，女教徒 " +
+                MindBreakerFetishFemaleConvert + "，男教徒 " + MindBreakerFetishMaleConvert + "。";
+            addButton(3, "寻敌·招揽", huntRecruit).hint(tip);
+        }
+
+        private function huntRecruit():void {
+            // Only opponents whose ordinary victory menus call one of the
+            // three Mindbreak handlers. Unique goblins have separate endings.
+            var pool:Array = [
+                [Goblin, SpriteDb.s_goblin],
+                [GoblinAdventurers, SpriteDb.s_goblinAssassin],
+                [GoblinQueen, SpriteDb.s_goblin],
+                [GoblinShaman, SpriteDb.s_goblinShaman],
+                [GoblinWarrior, SpriteDb.s_goblinWarrior],
+                [GoblinWarriors, SpriteDb.s_goblinWarrior],
+                [FetishCultist, SpriteDb.s_fetish_cultist, 0],
+                [FetishCultist, SpriteDb.s_fetish_cultist, 3]
+            ];
+            // In the gauntlet this same class routes a victory to the arena.
+            if (!player.hasStatusEffect(StatusEffects.SoulArenaGauntlet))
+                pool.push([GoblinAssassin, SpriteDb.s_goblinAssassin]);
+            if (player.gender > 0) {
+                pool.push([FetishZealot, SpriteDb.s_fetish_zealot, 1],
+                          [FetishZealot, SpriteDb.s_fetish_zealot, 2],
+                          [FetishZealot, SpriteDb.s_fetish_zealot, 4]);
+            }
+            var draw:Array = pool[rand(pool.length)];
+            var enemy:Class = draw[0];
+            clearOutput();
+            spriteSelect(draw[1]);
+            if (draw.length == 3) {
+                // Both the constructor and victory text read the subtype.
+                flags[kFLAGS.FETISH_FOLLOWER_SUBTYPE] = draw[2];
+                camp.codex.unlockEntry(kFLAGS.CODEX_ENTRY_FETISHFOLLOWERS);
+            } else camp.codex.unlockEntry(kFLAGS.CODEX_ENTRY_GOBLINS);
+            startCombatImmediate(new enemy());
+        }

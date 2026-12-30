@@ -1,0 +1,132 @@
+		private function chooseEndowment():void {
+			var gifts:Array = [
+				{name:"力量", gain:setEndowmentStrength, detail:"力量倍率 +50%，肌肉紧实度 +7，丰腴度 +3。近战更有力，也更容易挣脱擒抱。"},
+				{name:"体质", gain:setEndowmentToughness, detail:"体质倍率 +50%，肌肉紧实度与丰腴度各 +5。提高生命上限，选定后补满生命值。"},
+				{name:"速度", gain:setEndowmentSpeed, detail:"速度倍率 +50%，肌肉紧实度 +10。更擅长闪避、追击和逃跑。"},
+				{name:"智力", gain:setEndowmentSmarts, detail:"智力倍率 +50%，丰腴度 −5。增强法术威力，利于操作机械。"},
+				{name:"智慧", gain:setEndowmentWise, detail:"智慧倍率 +50%，丰腴度 −5。更善于驾驭魂力、施展魂技。"},
+				{name:"性欲", gain:setEndowmentLibido, detail:"性欲倍率 +50%。每小时由性欲引起的欲望自然增长量额外提高 25%。"},
+				{name:"敏感", gain:setEndowmentTouch, detail:"敏感度 +50，更容易受到触碰和某些法术的影响。"},
+				{name:"淫荡", gain:setEndowmentPerversion, detail:"腐化值 +5。部分剧情所需的腐化值降低，并非所有腐化增长都会加快。"}
+			];
+			if (player.hasCock()) {
+				gifts.push({name:"巨根", gain:setEndowmentBigCock, useActualEffect:true,
+					detail:"初始长度设为 " + openingLength(8) + "，粗 " + openingLength(1.5) + "。",
+					extra:"女性化程度 −10。变长和变粗的基础增幅提高 50%，缩小时的基础降幅减半。"});
+				gifts.push({name:"精量充沛", gain:setEndowmentMessyOrgasms, detail:"初始射精量倍率设为 2。女性化程度 −5，射精量和储量上限另有翻倍加成。"});
+			}
+			if (player.hasVagina()) {
+				gifts.push({name:"巨乳", gain:setEndowmentBigBreasts, useActualEffect:true, detail:"胸围在当前基础上再增大两个罩杯。", extra:"女性化程度 +10，乳房更容易长大。"});
+				gifts.push({name:"大阴蒂", gain:setEndowmentBigClit, useActualEffect:true, detail:"初始阴蒂长度设为 " + openingLength(1) + "。", extra:"女性化程度 −10。部分变异能让阴蒂长得更大。"});
+				gifts.push({name:"易孕", gain:setEndowmentFertile, useActualEffect:true, detail:"生育力 +50，胯部变宽，更容易怀孕。", extra:"髋部宽度 +3，女性化程度 +10。"});
+				gifts.push({name:"湿润阴道", gain:setEndowmentWetVagina, useActualEffect:true, detail:"初始湿润度设为湿润。", extra:"女性化程度 +15，阴道容量 +50。湿润度降低后会自动恢复到至少「湿润」。"});
+			}
+			chooseOpeningTraits(gifts, false);
+		}
+
+		public function chooseHistory():void {
+			chooseOpeningTraits([
+				{name:"炼金术士", perk:PerkLib.HistoryAlchemist, past:PerkLib.PastLifeAlchemist,
+					detail:"炼金术从 5 级起步，药物反应更强。特质点 +1。"},
+				{name:"修炼者", perk:PerkLib.HistoryCultivator, past:PerkLib.PastLifeCultivator,
+					detail:"成为魂修，获得《修炼手册·两仪》。魂力上限约 +10%，特质点 +1。"},
+				{name:"荒野之子", perk:PerkLib.HistoryFeral, past:PerkLib.PastLifeFeral,
+					detail:"成为野兽战士，野性攻击更强、更准，额外攻击一次。"},
+				{name:"战士", perk:PerkLib.HistoryFighter, past:PerkLib.PastLifeFighter,
+					detail:"成为战士，近战物理伤害 +10%，命中 +20%。宝石 +50。"},
+				{name:"幸运儿", perk:PerkLib.HistoryFortune, past:PerkLib.PastLifeFortune,
+					detail:"穿着行商装，战斗胜利获得的宝石 +15%。特质点 +1。"},
+				{name:"医师", perk:PerkLib.HistoryHealer, past:PerkLib.PastLifeHealer,
+					detail:"治疗效果 +20%。特质点 +1。"},
+				{name:"信徒", perk:PerkLib.HistoryReligious, past:PerkLib.PastLifeReligious,
+					detail:"腐化值不超过 66 时，以冥想代替自慰。特质点 +1。"},
+				{name:"学者", perk:PerkLib.HistoryScholar, past:PerkLib.PastLifeScholar,
+					detail:"成为术士，自选一个基础攻击法术。法力上限 +10%，宝石 +100。"},
+				{name:"斥候", perk:PerkLib.HistoryScout, past:PerkLib.PastLifeScout,
+					detail:"成为游侠，远程物理伤害 +10%，命中 +20%。宝石 +50。"},
+				{name:"懒汉", perk:PerkLib.HistorySlacker, past:PerkLib.PastLifeSlacker,
+					detail:"疲劳恢复速度 +20%。特质点 +1。"},
+				{name:"荡妇", perk:PerkLib.HistorySlut, past:PerkLib.PastLifeSlut,
+					detail:"已有性经验，能容纳更大尺寸，也更不易松弛。特质点 +1。"},
+				{name:"铁匠", perk:PerkLib.HistorySmith, past:PerkLib.PastLifeSmith,
+					detail:"成为守护者，护甲的物理和魔法防御各提高约 5%。"},
+				{name:"战术家", perk:PerkLib.HistoryTactician, past:PerkLib.PastLifeTactician,
+					detail:"成为领袖，仆从和宠物的伤害 +10%。"},
+				{name:"盗贼", perk:PerkLib.HistoryThief, past:PerkLib.PastLifeThief,
+					detail:"成为游荡者，偷袭伤害倍率 +1。"},
+				{name:"娼妓", perk:PerkLib.HistoryWhore, past:PerkLib.PastLifeWhore,
+					detail:"成为诱惑者，已有性经验。挑逗伤害 +15%，宝石 +50。"}
+			], true);
+		}
+
+		// Keep the draft local to this visit. Navigation never runs a perk setter.
+		private function chooseOpeningTraits(options:Array, history:Boolean):void {
+			var legacy:Boolean = history && flags[kFLAGS.HISTORY_PERK_SELECTED] != 0;
+			var limit:int = legacy ? 1 : (history ? 3 : 5);
+			var split:int = history ? 7 : 8;
+			var title:String = history ? "出身" : "天赋";
+			var selected:Array = [];
+			var bonus:int = Math.min(12, int(flags[kFLAGS.NEW_GAME_PLUS_LEVEL]) + 1);
+
+			function draw(page:int = 0):void {
+				clearOutput();
+				var names:Array = [];
+				for each (var picked:Object in selected) names.push(picked.name);
+				outputText("<b>" + title + "　已选 " + selected.length + " / " + limit
+					+ (options.length > split ? "　　　第 " + (page + 1) + " / 2 页" : "") + "</b>\n");
+				if (legacy) outputText("这名角色创建于出身系统推出前，可以在这里补选一项出身。\n");
+				else outputText(history ? "成为勇者之前，你对未来另有打算。你以前是做什么的？\n" : "人人生来都有天赋。你的天赋是什么？\n");
+				outputText("点击选中，再点一次取消。翻页保留选择，确认后生效。\n");
+				outputText("<b>已选：</b>" + (names.length ? names.join("、") : "无") + "\n");
+				if (history && !selected.length) outputText("不选出身可获得 " + bonus + " 点特质点。\n");
+				outputText("\n");
+				menu();
+				var begin:int = page == 0 ? 0 : split;
+				var end:int = page == 0 ? split : options.length;
+				for (var i:int = begin; i < end; ++i) {
+					var option:Object = options[i];
+					if (history && option.perk == PerkLib.HistoryCultivator && player.hasPerk(PerkLib.Soulless)) continue;
+					var chosen:Boolean = selected.indexOf(option) >= 0;
+					var blocked:Boolean = history && player.hasPerk(option.past);
+					var story:String = option.story.replace(/\s+$/, "").replace(/这是你的出身吗？$/, "");
+					// Some v3 parentheticals describe old values, or use fixed inches.
+					if (option.useActualEffect) story = story.replace(/（[^）]*）/, "（" + option.detail.replace(/。$/, "") + "）");
+					var line:String = "<b>【" + option.name + "】</b>" + (blocked ? "（前世已有）" : "") + story;
+					outputText((chosen ? "[font-green]" + line + "[/font]" : line) + "\n");
+					var hint:String = option.detail + (option.extra || "");
+					if (blocked) addButtonDisabled(i - begin, option.name, "前世已有此出身。");
+					else if (!chosen && selected.length >= limit) addButtonDisabled(i - begin, option.name, "已选满，请先取消一项。\n" + hint);
+					else addButton(i - begin, (chosen ? "已选·" : "") + option.name, toggle, option, page)
+						.hint((chosen ? "点击取消。\n" : "") + hint);
+				}
+				if (options.length > split) addButton(13, page ? "上一页" : "下一页", draw, 1 - page);
+				addButton(14, (selected.length ? "确认" : "不选") + title, accept);
+			}
+
+			function toggle(option:Object, page:int):void {
+				var index:int = selected.indexOf(option);
+				if (index >= 0) selected.splice(index, 1);
+				else if (selected.length < limit) selected.push(option);
+				draw(page);
+			}
+
+			function accept():void {
+				var choice:Object;
+				if (!history) {
+					for each (choice in selected) choice.gain();
+					chooseBloodlineorNot();
+					return;
+				}
+				var scholar:Boolean = false;
+				for each (choice in selected) {
+					grantHistory(choice.perk);
+					if (choice.perk == PerkLib.HistoryScholar) scholar = true;
+				}
+				if (!selected.length) player.perkPoints += bonus;
+				flags[kFLAGS.HISTORY_PERK_SELECTED] = 1;
+				if (legacy) playerMenu();
+				else if (scholar) chooseWhiteBlackSpell();
+				else completeCharacterCreation();
+			}
+			draw();
+		}

@@ -1,0 +1,701 @@
+"""Combat-only presentation in the copied AS tree. Run after source.py's UI pass."""
+import json
+import re
+from pathlib import Path
+
+from index import read
+from scenes import TOKENS, read_table
+
+
+_LANG = Path(__file__).parent / "lang"
+_UI = read_table(_LANG / "battleui.json")
+_COMBAT = read_table(_LANG / "combat.json")
+_QUOTED = r'"(?:[^"\\\n]|\\.)*"'
+_WRAPPED = re.compile(r'Han\.tr\((' + _QUOTED + r')(?:,"combat")?\)')
+
+
+def _translate(literal):
+    key = next((t for t, _, _ in read(literal)), "")
+    if key in _UI:
+        return 'Han.tr(' + literal + ',"battleui")'
+    if key in _COMBAT:
+        return 'Han.tr(' + literal + ',"combat")'
+    return literal
+
+
+def _specialize(text):
+    """Use the UI variant of a fragment already identified as display text."""
+    def variant(m):
+        localized = _translate(m[1])
+        return localized if localized.endswith(',"battleui")') else m[0]
+    return _WRAPPED.sub(variant, text)
+
+
+# Legacy skills compose their hints inline. Only the hint and title are
+# display arguments: labels, callbacks and favourite keys must stay verbatim.
+_HINT = re.compile(r'\.(?:hint|disable|disableIf|show|showDisabled|add)\(|\bnew ButtonData\(|\.toolTipText\s*\+=')
+_HINT_VAR = re.compile(
+    r'^\s*(?:var )?(?:challengingShout|blaaaast[12]|(?:fire|stun)Grenade\d?|goonade[124578]|'
+    r'stingername|period|liftWhat|liftWha2|word[123])(?::String)?\s*\+?=\s*'
+)
+
+
+_HINT_ARGS = {
+    "hint": (0, 1), "disable": (0, 1), "disableIf": (1, 2),
+    "show": (2, 3), "showDisabled": (1, 2), "add": (2, 3), "ButtonData": (2, 3),
+}
+
+
+def _tips(line):
+    # Only literals in the tooltip arguments count. In particular, .add()
+    # may have curry(cheatProperty,player,"HP",...) in the callback slot.
+    assignment = _HINT_VAR.search(line) or re.search(r'\.toolTipText\s*\+=', line)
+    stack = []
+    chunks = []
+    cursor = 0
+    for match in TOKENS.finditer(line):
+        token = match[0]
+        before = line[:match.start()].rstrip()
+        if token in ('(', '[', '{'):
+            fn = re.search(r'(\w+)$', before) if token == '(' else None
+            stack.append([fn[1] if fn else '', 0])
+        elif token in (')', ']', '}') and stack:
+            stack.pop()
+        elif token == ',' and stack:
+            stack[-1][1] += 1
+        elif token.startswith('"'):
+            call = next((frame for frame in reversed(stack) if frame[0]), None)
+            if call:
+                if call[1] not in _HINT_ARGS.get(call[0], ()):
+                    continue
+            elif not assignment or match.start() < assignment.end():
+                continue
+            if before.endswith(('==', '!=', '<=', '>=')):
+                continue
+            value = '""' if token in ('"s"', '"S"') else _translate(token)
+            if value != token:
+                chunks.extend((line[cursor:match.start()], value))
+                cursor = match.end()
+    chunks.append(line[cursor:])
+    return _specialize(''.join(chunks))
+
+
+def _venom(text):
+    # Read the threshold from each original button, including the bite
+    # submenu. disable() with no argument keeps the effect and mana lines.
+    text = re.sub(r' \+ player\.tailVenom \+ "/" \+ player\.maxVenom\(\)(?=\);)', '', text)
+    text = re.sub(r'(buttons\.add\("SpiderBite", spiderBiteAttack\)\.hint\()',
+                  r'\1player.lowerBody == LowerBody.ATLACH_NACHA ? '
+                  '"咬住对手，造成欲望伤害并削减体质。免疫欲望伤害的敌人不受影响。" : ', text)
+
+    def preview(m):
+        indent, condition, cost, disabled = m.groups()
+        extra = ', true' if '* 10' in cost else ''
+        return (indent + 'bd.toolTipText += Han.venomCost(player, ' + cost + extra + ');\n' +
+                indent + condition + disabled + 'bd.disable();')
+
+    return re.sub(
+        r'(?m)^([ \t]*)(if \(player\.tailVenom < (25|player\.VenomWebCost\(\) \* (?:10|5))[^\n]*\{)'
+        r'(\n[ \t]*)bd\.disable\([^\n]*You do not have enough (?:venom|webbing|poison)[^\n]*\);',
+        preview, text)
+
+
+def _mech_weapons(text):
+    # v3 checks whether either source can cover the whole attack. The
+    # flamer's payment path, unlike the laser, switches to armor at 100.
+    entry = 'public function mechScatterLaser():void {'
+    text = text.replace(entry, r'''private function hbWeaponHint(cost:int, flamer:Boolean):String {
+        var stored:Number = flags[kFLAGS.SOULFORCE_STORED_IN_AYO_ARMOR];
+        var text:String = flamer ? "喷射龙息，造成 " + Math.min(3, cost / 100) + " 段火焰伤害。"
+                                : "发射 " + (cost / 100) + " 束激光，造成雷电伤害。";
+        if (flamer && cost == 300) text += monster.plural ? "每段威力 ×1.3 ×2.5。" : "每段威力 ×1.3。";
+        if (flamer && cost == 400) text += monster.plural ? "每段威力 ×1.75 ×6。" : "每段威力 ×1.75。";
+        if (flamer && cost == 500) text += "Ⅴ型没有Ⅳ型的伤害倍率。";
+        text += "\n消耗 " + cost + " 点魂力。护甲储量 " + Math.floor(stored) + "，自身 " + Math.floor(player.soulforce) + "。";
+        if (stored < cost && player.soulforce < cost) return text + "两处不能合用，魂力不足。";
+        if (flamer && stored >= 100 && stored < cost)
+            return text + "储量已有 100 点，仍会从护甲扣除全部费用，储量将变为 " + (stored-cost) + "。";
+        return text + (stored >= cost ? "本次从护甲扣除。" : "本次从自身扣除。");
+    }
+
+    ''' + entry)
+    for label, callback, cost, flamer in [('DB Flamer', 'mechWhitefireBeamCannon', 'HBDBFC', 'true'),
+                                          ('Scatter Laser', 'mechScatterLaser', 'LazorC', 'false')]:
+        button = 'buttons.add("' + label + '", ' + callback + ')'
+        text = re.sub(re.escape(button) + r'\.hint\([^\n;]+\);',
+                      f'{button}.hint(hbWeaponHint({cost}, {flamer}));', text)
+        text = re.sub(r'(< ' + cost + r' && player\.soulforce < ' + cost + r'\) bd\.disable\()[^\n;]+\);',
+                      r'\1);', text)
+    return text
+
+
+def _tactics(text):
+    # Use the same level checks and upkeep schedule as the v3 combat loop.
+    # Keep the existing selection, cooldown and favourite handlers intact.
+    start = text.index('public function soul1Drill():void')
+    end = text.index('public function soul1Drill00():void', start)
+    menu = text[start:end]
+    levels = {int(rank): int(level) for level, rank in re.findall(
+        r'if \(player\.level < (\d+)\) addButtonDisabled\(\d+, "(\d)"', menu)}
+    costs = {int(rank): int(cost) for rank, cost in re.findall(
+        r'if \(player\.statusEffectv1\(StatusEffects\.SoulDrill1\) == (\d)\) player\.soulforce -= (\d+);', text)}
+    helper = Path(__file__).with_name('TacticText.asinc').read_text('utf-8')
+    helper = helper.replace('@DRAIN@', json.dumps([0] + [costs[r] for r in range(1, 6)]))
+    helper = helper.replace('@LEVELS@', json.dumps([0, 0] + [levels[r] for r in range(2, 6)]))
+    for r in range(6):
+        label = f'"{r} 档"' if r else '"停转"'
+        menu = re.sub(rf'(addButton\(\d+, )"{r}"(, soul1Drill0{r}\))(?:\.hint\([^\n]*\))?;',
+                      rf'\1{label}\2.hint(drillHint({r}));', menu)
+        menu = re.sub(rf'(addButtonDisabled\(\d+, )"{r}", [^\n]*?;', rf'\1{label}, drillHint({r}));', menu)
+    text = text[:start] + helper + '\n    ' + menu + text[end:]
+    for callback, hint in [
+        ('soul1Drill', 'drillHint()'), ('defendpose', 'defendHint()'), ('refreshbash', 'bashHint(true)'),
+        ('seconwindGo', 'Han.tr("Enter your second wind, recovering from your wounds and fatigue once per battle.","combat")'
+                        ' + "\\n" + fatigueNotice(player.fatigueLeft()/2)'),
+    ]:
+        text = re.sub(r'(buttons\.add\("[^"]+", ' + callback + r'\)\.hint\()[^\n]+?\);',
+                      lambda m: m[1] + hint + ');', text)
+    for method, label, mode in [('Wings', '自行起飞', 1), ('GoblinMech', '喷气背包', 2),
+                                ('ByFlyingSword', '御剑飞行', 5), ('NoWings', '魂力飞行', 6),
+                                ('FoxflamePelt', '狐火飞行', 7)]:
+        text = re.sub(r'buttons\.add\("[^"]+", takeFlight' + method + r'\)\s*\.hint\([^\n]+\)',
+                      f'buttons.add("{label}", takeFlight{method}).hint(flightHint({mode}, false))', text)
+    return text
+
+
+def _impacts(text):
+    # Read the initial stun lengths from the attacks, not their old hints.
+    # Ink spray's initial duration varies with the character.
+    helper = Path(__file__).with_name('ImpactText.asinc').read_text('utf-8')
+    header = 'public function tailSmackAttack():void'
+    durations = {}
+    for block in re.split(r'\bfunction\s+', text):
+        duration = re.search(r'var stunDura:Number = (\d+);', block)
+        if duration:
+            durations[block.split('(', 1)[0]] = duration[1]
+
+    def explain(m):
+        line, callback = m.groups()
+        if callback not in durations:
+            return line
+        return line + '\n            bd.toolTipText += impactHint("' + callback + '", ' + durations[callback] + ');'
+
+    text = re.sub(r'(bd = buttons\.add\("[^"]+", (\w+)\)\.hint\([^\n]*?\);[ \t]*$)', explain, text, flags=re.M)
+    ink = text.index('bd = buttons.add("Ink Spray", inkSpray);')
+    end = text.index('if (monster.hasStatusEffect(StatusEffects.Blind)', ink)
+    text = text[:end] + 'bd.toolTipText += impactHint("inkSpray", 0);\n            ' + text[end:]
+    # Leap shares some disability messages with two unrelated attacks.
+    def leap(m):
+        block = m[0]
+        for old, new in [('You\'re too low on wrath to use Power Shot (below 1%)', '跳跃需要至少 1% 的怒气。'),
+                         ('<b>You need more time before you can perform Kick again.</b>', '跳跃仍在冷却中。'),
+                         ("You can't use it indoor.", '原版在判定为户外的场地会禁用跳跃。')]:
+            block = block.replace(old, new)
+        return block
+    text = re.sub(r'bd = buttons\.add\("Leap", makeLeap\).*?favbd\(bd, "Leap"\);', leap, text, flags=re.S)
+    return text.replace(header, helper + '\n    ' + header)
+
+
+def _channeling(text):
+    # Keep the exact callbacks. Several different skills share the same
+    # "Continue gathering energy" key, but only two pay on the second turn.
+    start = text.index('btnStop.show("Stop", combat.stopChanneledSpecial,')
+    end = text.index('break;/*', start)
+    menu = text[start:end]
+    menu = re.sub(r'btnStop.show\("Stop", combat.stopChanneledSpecial, [^\n]+;',
+                  r'''var stopHint:String = "结束本回合，放弃引导。已消耗的资源不会返还。";
+        if (chtype && (chtype.value1 == 5 || chtype.value1 == 6))
+            stopHint = "结束本回合，放弃施法。尚未扣除施法消耗，也不会进入冷却。";
+        if (isPlayerSilenced()) stopHint = "你已被沉默，无法继续引导。" + stopHint;
+        btnStop.show("Stop", combat.stopChanneledSpecial, stopHint, "停止引导");''', menu)
+    for method, label, prompt in [
+        ('singCompellingAria', '咏叹调', '继续歌唱。'),
+        ('startOniRampage', '鬼族暴走', '完成蓄力，进入暴走状态。'),
+        ('OrgasmicLightningStrike', '高潮雷击', '继续积蓄电能。'),
+        ('quadElementDragonBreath', '四象龙息', '释放凝聚的四种元素之力。'),
+        ('PolarMidnight', '极夜', '本回合完成施法。'),
+        ('MeteorShower', '流星雨', '本回合完成施法。'),
+        ('buzzingTone', '嗡鸣曲', '继续哼唱。'),
+        ('arigeanChargedShot', '蓄力射击', '用额外的巨口射出蓄好的能量。'),
+        ('CeroHollow', '虚闪', '从双角之间射出凝聚的灵能。'),
+        ('makeLeap', '跳跃', '从空中落下，发动强力一击。'),
+    ]:
+        tip = '"' + prompt + '"'
+        if method in ('singCompellingAria', 'OrgasmicLightningStrike', 'buzzingTone'):
+            tip += ' + (chatk.value1 == 1 ? "本回合继续准备，下回合可完成。" : "本回合完成。")'
+        if method in ('PolarMidnight', 'MeteorShower'):
+            spell = 'CombatAbilities.' + method
+            tip += (' + "消耗法力 " + ' + spell + '.manaCost() + "，冷却 " + ' +
+                    spell + '.calcCooldown() + " 回合。"')
+        menu = re.sub(r'(btnContinue\.show\("Continue", [\w.]+\.' + method + r'(?:\.buttonCallback)?, )[^\n]+;',
+                      lambda m: m[1] + tip + ', "继续引导·' + label + '");', menu)
+    return text[:start] + menu + text[end:]
+
+
+def _fury(name, text):
+    # Use the invoked callback, not the printed grade: combination moves
+    # advance by two relative to the current status, not to a fixed tier.
+    for effect in ('berzerk', 'lustzerk'):
+        for move in ('1and2', '2', '2and3', '3', '3and4', '4'):
+            fn = effect + 'G' + move
+            launch = move == '1and2'
+            steps = 2 if 'and' in move and not launch else 1
+            args = ', '.join((str(effect == 'lustzerk').lower(), str(steps), str(launch).lower()))
+            owner = 'combat.' if name == 'MagicSpecials' else ''
+            text = re.sub(r'(buttons\.add\("[^"]+", (?:mspecials\.)?' + fn + r'\));',
+                          r'\1.hint(' + owner + 'furyText(' + args + '));', text)
+            if name != 'MagicSpecials':
+                continue
+            start = text.index('public function ' + fn + '():void')
+            end = text.index('player.HP -= Math.round(player.maxOverHP()', start)
+            before = text[start:end]
+            message = before.rindex('outputText(')
+            text = text[:start+message] + 'outputText(combat.furyText(' + args + ', true));\n\t\t' + text[end:]
+    return text
+
+
+def _combat_ui(text):
+    # The skillId is also the save key. Localize only the preview of the slot.
+    text = text.replace('+favSkills[i]+', '+Han.tr(Han.tr(favSkills[i],"combat"),"battleui")+')
+    text = text.replace('"Claws", combat.clawsRend', '"撕裂爪击", combat.clawsRend')
+    text = text.replace('"Arouse", combat.SingArouse', '"催情曲", combat.SingArouse')
+    text = text.replace('"Poison", combat.baseelementalattacks', '"毒素", combat.baseelementalattacks')
+    text = text.replace('"Corruption", combat.baseelementalattacks', '"腐化", combat.baseelementalattacks')
+    text = text.replace(' + monster.a + " [monster name]."', ' + Han.enemy(monster,monster.short) + "。"')
+    text = text.replace('permanentgolemsendcost()*5));', 'permanentgolemsendcost()*5) + "</b>");')
+    lines = []
+    for line in text.splitlines(keepends=True):
+        if 'outputText(' in line:
+            line = _specialize(line)
+            if 'skillId' in line:
+                line = line.replace('skillId', 'Han.tr(Han.tr(skillId,"combat"),"battleui")').replace('"\'.\\n"', '"”。\\n"')
+        lines.append(line)
+    return ''.join(lines)
+
+
+def _breaths(text):
+    # The button caption and the saved favourite ID differ for most
+    # breaths. Replace only the tooltip text and keep the actual gate:
+    # e.g. the sap button checks DragonFaerieBreathCooldown.
+    start = text.index('bd = buttons.add("Dragon(Acid)",')
+    end = text.index('favbd(bd, "True Dragon Breath");', start)
+    menu = text[start:end]
+    menu = re.sub(
+        r'(buttons\.add\("[^"]+", (?:dragon(\w+)Breath|quadElementDragonBreath)\)(?:;\s*bd)?\.hint\()'
+        r'Han\.tr\(' + _QUOTED + r',"combat"\)',
+        lambda m: m[1] + 'breathHint("' + (m[2] or 'QuadElement') + '")', menu)
+    menu = re.sub(r'(if\(player\.hasStatusEffect\((StatusEffects\.Dragon\w+BreathCooldown)\)\) \{\s*bd\.disable\()'
+                  r'Han\.tr\(' + _QUOTED + r',"combat"\)',
+                  r'\1bd.toolTipText + breathWait(player.statusEffectv1(\2))', menu)
+    text = text[:start] + menu + text[end:]
+    # Keep the callbacks, resource checks, and favourite IDs. The
+    # original advisory cooldowns (2, 5, 8, 10) are not the timers set.
+    for fn, kind, label in (
+        ('fenrirFreezingBreath', 'Fenrir', '芬里尔冰息'),
+        ('yetiFreezingBreath', 'Yeti', '雪怪冰息'),
+        ('hydraAcidBreath', 'Hydra', '九头蛇酸息'),
+        ('ushiOnnaToxicBreath', 'Toxic', '牛女毒息'),
+        ('phoenixfireBreath', 'Phoenix', '凤凰火息'),
+        ('azureflameBreath', 'Azureflame', '苍炎吐息'),
+        ('AcidSpitHollow', 'Hollow', '虚化喷酸'),
+        ('acidSpitCaveWyrm', 'Wyrm', '亚龙喷酸'),
+    ):
+        title = '九头蛇酸液吐息' if kind == 'Hydra' else label
+        text = re.sub(r'bd = buttons\.add\("[^"]+", ' + fn + r'(?=[,)])[^\n;]*\);',
+                      f'bd = buttons.add("{label}", {fn}).hint(otherBreathHint("{kind}"), "{title}");', text)
+    text = re.sub(
+        r'(?m)^([ \t]*if \(player\.hasStatusEffect\((StatusEffects\.Cooldown(?:FreezingBreath(?:Yeti)?|'
+        r'HydraAcidBreath|ToxicBreathUshiOnna|PhoenixFireBreath|AzureflameBreath|AcidSpit))\)\) \{\s*bd\.disable\()'
+        r'Han\.tr\(' + _QUOTED + r',"combat"\)',
+        r'\1bd.toolTipText + breathWait(player.statusEffectv1(\2), false)', text)
+    helper = Path(__file__).with_name('BreathText.asinc').read_text('utf-8')
+    anchor = 'private function dragonBreathsCooldownManagement(type:Number):void {'
+    return text.replace(anchor, helper + '\n    ' + anchor)
+
+
+def _foxflame(text):
+    # The first upkeep is paid after the enemy's response on the same
+    # turn. It takes HP at every ectoplasm tier, unlike the initial cast.
+    anchor = 'public function lightupFoxflamePelt():void {'
+    text = text.replace(anchor, r'''private function foxPeltHint(active:Boolean):String {
+        var nine:Boolean = player.tailCount >= 9;
+        var tier:int = player.perkv1(IMutationsLib.EctoplasmicEssenceIM);
+        var speed:Number = player.speStat.core.value * 0.1 * (player.tailCount - 5);
+        if (nine) speed *= 2;
+        if (tier >= 2) speed *= combat.ectoplasmEsseBon();
+        var soul:int = (nine ? 25 : 50) * soulskillCost() * soulskillcostmulti();
+        var mana:Number = spellCost((nine ? 50 : 100) * kitsuneskill2Cost());
+        var cost:String = soul + " 点魂力、" + mana + " 点法力";
+        var blood:String = "、" + soul + " 点生命值";
+        var text:String = active ? "熄灭狐火，结束加速和攻击附带的火焰效果。消耗一回合。" :
+            "速度 +" + Math.round(speed) + "，部分攻击附带火焰伤害。" + (nine ? "还能借狐火飞行。" : "") +
+            "\n开启消耗：" + cost + (tier >= 4 ? blood : "") + "。";
+        return text + "\n每次敌方行动后维持消耗：" + cost + (tier >= 1 ? blood : "") + "。" +
+            (active ? "熄灭后不再扣除。" : "开启当回合也会扣除。");
+    }
+
+    ''' + anchor)
+    text = re.sub(r'(, lightupFoxflamePelt, )[^\n;]+?\);', r'\1foxPeltHint(false));', text)
+    return re.sub(r'(, extinguishFoxflamePelt\)\.hint\()[^\n;]+?\);', r'\1foxPeltHint(true));', text)
+
+
+def _release_form(text):
+    # "Return" in these callbacks ends an active form, not a submenu.
+    # The favourite ID is the same in both states and must stay in English.
+    for fn, label in [
+        ('extinguishFoxflamePelt', '熄灭狐火'),
+        ('returnToNormalStateA', '解除返祖'),
+        ('mspecials.returnToNormalStateA', '解除返祖'),
+        ('mspecials.returnToNormalShape', '解除战狼'),
+        ('combat.returnToNormalShape', '解除修罗'),
+    ]:
+        text = text.replace('buttons.add("Return", ' + fn + ')', 'buttons.add("' + label + '", ' + fn + ')')
+    for form, label in [('Asura form', '解除修罗'), ('Crinos Shape', '解除战狼')]:
+        text = re.sub(r'buttons\.add\("Return", returnToNormalShape\)(?=[^\n]+Return to normal from ' + form + ')',
+                      'buttons.add("' + label + '", returnToNormalShape)', text)
+    return text
+
+
+def _report(text):
+    # The monster-specific method returns an array (possibly empty), not a
+    # single status. Translate after collection so no empty final item is shown.
+    text = text.replace('statusTypes.push(monster.displaySpecialStatuses());',
+                        'statusTypes = statusTypes.concat(monster.displaySpecialStatuses());')
+    for name in ("generalTypes", "elementalTypes", "statusTypes"):
+        text = text.replace(name + '.join(", ")', 'battleTypeList(' + name + ')')
+    text = text.replace('public function display():void {', '''
+    private function battleTypeList(values:Array):String {
+        var result:Array = [];
+        for each (var key:String in values) {
+            if (!key) continue;
+            var label:String = Han.tr(key,"combat");
+            result.push(label == key ? Han.tr(key,"battleui") : label);
+        }
+        return result.length ? result.join("、") : "—";
+    }
+
+    public function display():void {''')
+    # Only the second occurrence is text. The first is the [font-...] key.
+    text = text.replace('dmgText + " " + elementTag +', 'dmgText + " " + Han.tr(elementTag,"battleui") +')
+    text = text.replace('out += "<b> x" + dmgRunCounts', 'out += "<b> ×" + dmgRunCounts')
+    text = text.replace('var oText:String = "You slash at your opponent with your scythes";',
+                        'var oText:String = Han.tr("You slash at your opponent with your scythes","combat");')
+    text = text.replace('ItemType.lookupItem(flags[kFLAGS.BONUS_ITEM_AFTER_COMBAT_ID]).longName +',
+                        'Han.tr(ItemType.lookupItem(flags[kFLAGS.BONUS_ITEM_AFTER_COMBAT_ID]).longName,"item") +')
+    a = text.index('public function display():void {')
+    b = text.index('public function showMonsterLust()', a)
+    return text[:a] + _specialize(text[a:b]) + text[b:]
+
+
+# Keep costDescription() in English until the blood skills have filtered
+# "Soulforce Cost:" out of the array. Resistance math likewise needs the
+# English damage words; Han.preview is only called AFTER adjustment.
+_ABILITY_HELPERS = r'''
+    private function battleCost(raw:String, index:int, list:Array):String {
+        var colon:int = raw.indexOf(":");
+        if (colon < 0) return Han.tr(raw,"battleui");
+        var value:String = raw.substring(colon + 1);
+        if (!/^\s*[\d,.]+\s*$/.test(value)) return Han.tr(raw,"battleui");
+        var key:String = raw.substr(0, colon + 1);
+        return Han.tr(key,"battleui") + value + (key == "Cooldown:" ? " 回合" : "");
+    }
+
+    private function battlePreview(raw:String):String {
+        // These four v3 previews say "restores" for a resource the caster
+        // actually spends. Keep the adjusted damage, including its separators.
+        var transfer:Array = /^~([\d,.]+) (fire|ice|lightning|darkness) damage, restores ~?([\d,.]+) (lust|wrath)$/.exec(raw);
+        if (transfer) {
+            var hit:String = "约 " + transfer[1] + " 点" + Han.tr(transfer[2],"battleui") + "伤害";
+            if (transfer[4] == "lust") return hit + "，自身欲望降低 " + transfer[3] + " 点";
+            if (player.checkTempestTrance()) return hit + "，「风暴冥想」免除怒气消耗";
+            return hit + "，消耗 " + transfer[3] + " 点怒气" +
+                (player.checkVitalStrike() ? "，同时恢复相当于怒气消耗量 4 倍的生命值" : "");
+        }
+        // Flying swords use the lower-case element tag, including "blackice".
+        var volley:Array = /^Deals ~([\d,.]+) (fire|ice|lightning|darkness|poison|wind|water|earth|acid|plasma|blackice|physical) damage\.$/.exec(raw);
+        if (volley) return "造成约 " + volley[1] + " 点" + Han.tr(volley[2],"battleui") + "伤害。";
+        raw = raw.replace(/\bno rounds\b/g,"0 rounds").replace(/\bone round\b/g,"1 round");
+        raw = raw.replace(/^-(\d+)% lust vuln., /, "目标的欲望易感倍率 +$1%，")
+            .replace(/; \+([\d.]+) own lust/, "；自身基础欲望增加 $1 点")
+            .replace(/; ([\d.]+)% backfire/, "；反噬几率 $1%");
+        // Might shares one percentage between TOU and STR, except with
+        // Fortress of Intellect. Only convert after resistance adjustment.
+        raw = raw.replace(/([+-][\d.]+%) tou&str\b/g, "体质和力量 $1")
+            .replace(/([+-][\d.]+%) tou\b/g, "体质 $1")
+            .replace(/([+-][\d.]+%) int\b/g, "智力 $1")
+            .replace(/([+-][\d.]+%) spe\b/g, "速度 $1")
+            .replace(/([+-][\d.]+%) str\b/g, "力量 $1");
+        var value:String = Han.preview(raw);
+        value = value.replace(/\b(air|fire|ice|darkness|water|earth|lightning|poison|wind|acid)(?=\s*[\u3400-\u9fff])/gi,
+            function(...m):String { return Han.tr(String(m[1]).toLowerCase(),"battleui"); });
+        return value.replace(/\s+HP\b/g," 点生命值").replace(/~(?=\d)/g,"约 ")
+            .replace(/\(x(\d+)\)/g,"（×$1）").replace(/;\s*/g,"；").replace(/,\s+/g,"，")
+            .replace(/\s*([，。；])\s*/g,"$1").replace(/([\u3400-\u9fff])\.$/,"$1。");
+    }
+'''
+
+
+def _ability(text):
+    text = re.sub(r'costs\.push\(Han\.tr\(("[^"\n]*"),"combat"\)', r'costs.push(\1', text)
+    text = text.replace('public function fullDescription(target:Monster):String {',
+                        _ABILITY_HELPERS + '\n\tpublic function fullDescription(target:Monster):String {')
+    text = text.replace('costs.join(", ")', 'costs.map(battleCost).join("，")')
+    text = text.replace('}).join(", ");', '}).join("、");')
+    text = text.replace('Han.preview(effectDesc)', 'battlePreview(effectDesc)')
+    text = text.replace('bd.hint(fullDesc,deactivating ?', 'bd.hint(fullDesc,timingType == TIMING_TOGGLE && isActive() ?')
+    text = text.replace('Han.tr(ucheck,"combat")', 'Han.tr(ucheck,"battleui")')
+    text = text.replace('return "You need to wait "+numberOfThings(ccd, "more round")+" before you can use this ability again."',
+                        'return Han.tr("You need to wait ","battleui")+ccd+Han.tr(" before you can use this ability again.","battleui");')
+    for value in ('description', 'name'):
+        original = 'Han.tr(' + value + ',"combat")'
+        text = text.replace(original, 'Han.tr(' + original + ',"battleui")')
+    return _specialize(text)
+
+
+_SHOWN_VALUE = re.compile(
+    r'(\+\s*)(player\.weapon(?:Range|FlyingSwords)?Name|perkObj\.type|weapon|ammoWord|'
+    r'kitshoo[12]?|s|locText|skillName|name)(?=\s*\+)'
+)
+
+
+def _insert(m):
+    value = m[2]
+    if value in ('s', 'kitshoo', 'kitshoo1'):
+        return m[1] + '""'
+    scope = 'item' if value.startswith('player.') else 'combat'
+    if value == 'skillName':
+        scope = 'battleui'
+    return m[1] + 'Han.tr(' + value + ',"' + scope + '")'
+
+
+def _message(line):
+    if 'outputText(' not in line:
+        return line
+    prefix, output = line.split('outputText(', 1)
+    output = output.replace('monster.capitalA + monster.short', 'Han.enemy(monster,monster.short)')
+    output = output.replace('monster.a + monster.pronoun1', 'Han.tr(monster.pronoun1,"combat")')
+    output = re.sub(r'monster\.mf\(("[^"]*"),\s*("[^"]*")\)',
+                    r'Han.tr(monster.mf(\1,\2),"combat")', output)
+    if 'ammoWord' in output:
+        output = output.replace('Han.tr("The ","combat") + ammoWord', '"" + ammoWord')
+        output = output.replace('"The " + ammoWord', '"" + ammoWord')
+    output = re.sub(r'(\?\s*|:\s*)"s"(?=\s*[:)])', r'\1""', output)
+    return prefix + 'outputText(' + _SHOWN_VALUE.sub(_insert, output)
+
+
+def _status_messages(text):
+    # The Chinese status predicate already conveys the tense. Both the
+    # individual and the group use the same ending after the enemy name.
+    for plural, single in (('are', 'is'), ('have', 'has')):
+        text = text.replace(f' + (plural ? Han.tr(" {plural}") : Han.tr(" {single}"))', '')
+    start = text.index('outputText(Han.tr("The "));', text.index('if(statusEffectv1(StatusEffects.GoreBleed) <= 0)'))
+    end = text.index('removeStatusEffect(StatusEffects.GoreBleed);', start)
+    return text[:start] + r'''outputText("你用角在[themonster]身上刺出的伤口不再大量流血了。\n\n");
+                    ''' + text[end:]
+
+
+def _inflections(name, text):
+    # The generic UI pass has already wrapped the stand-alone pieces.
+    # Remove English word endings only where the preceding noun is complete.
+    if name in ('MagicSpecials', 'IceFistSkill', 'SoulBlastSkill'):
+        text = re.sub(r'if\(!monster\.plural\) outputText\(Han\.tr\("is ","combat"\)\);\s*'
+                      r'else outputText\(Han\.tr\("are ?","combat"\)\);\s*', '', text)
+    elif name in ('BloodDewdropsSkill', 'BloodFieldSpell', 'CombatFollowersActions'):
+        text = re.sub(r'\s*\+\s*\(monster\.plural\s*\?\s*Han\.tr\("i?es ?","combat"\)\s*:\s*Han\.tr\("y","combat"\)\)', '', text)
+    elif name == 'Combat':
+        for join in ('(monster.plural ? Han.tr("s were","combat") : Han.tr(" was","combat"))',
+                     '(monster.plural?Han.tr("s are","combat"):Han.tr(" is","combat"))',
+                     '(monster.hasVagina()?Han.tr("er","combat"):Han.tr("is","combat"))'):
+            text = text.replace('+' + join + '+', '+')
+    elif name == 'PhysicalSpecials':
+        text = text.replace('outputText(Han.tr("a ","combat"));', 'outputText("一道");')
+        text = text.replace('if (monster.hasPerk(PerkLib.EnemyGroupType) || monster.hasPerk(PerkLib.EnemyLargeGroupType)) outputText("");', '')
+    elif name == 'CombatTeases':
+        text = text.replace('else outputText(Han.tr("a","combat"));', 'else outputText("一条");')
+        text = text.replace(' + ((player.tailCount > 1) ? "" : "" )', '')
+        text = text.replace(' + ((player.tailCount > 1) ? "" : Han.tr("es","combat"))', '')
+    return text
+
+
+def _awards(text):
+    text = text.replace('num2Text(player.totalNipples())', 'String(player.totalNipples())')
+    a = text.index('public function handleAwardItemText(')
+    b = text.index('public function prepareForCombat()', a)
+    block = text[a:b].replace(' + itype.longName +', ' + Han.tr(itype.longName,"item") +')
+    return text[:a] + _specialize(block) + text[b:]
+
+
+def _ranked_soulskill(name, text):
+    # The four skills use the same promotion schedule. Their "uses"
+    # counter stops at the requirement until the cultivation check passes.
+    lust = name in ('FlamesOfLoveSkill', 'IciclesOfLoveSkill')
+    stat, label, need = ('lust', '欲望', 50) if lust else ('wrath', '怒气', 250)
+    text = text.replace('import classes.PerkLib;', 'import classes.PerkLib;\nimport classes.PerkType;')
+    text = text.replace('name + " Mastery",', 'Han.tr(name,"combat") + "·熟练度",')
+    text = text.replace(f'return "Your current {stat} is too low.";',
+                        f'return "需要至少 {need} 点{label}，当前 " + Math.floor(player.{stat}) + " 点。";')
+    text = text.replace('return desc;', r'''if (currentLevel >= 1 && currentLevel <= 3) {
+            var required:int = currentLevel == 1 ? 5 : 10;
+            var stage:PerkType = currentLevel == 1 ? PerkLib.SoulApprentice :
+                currentLevel == 2 ? PerkLib.SoulWarrior : PerkLib.SoulScholar;
+            desc += "\n升阶：使用 " + uses + " / " + required + " 次，需「" +
+                Han.tr(stage.name(),"perk") + "」" + (player.hasPerk(stage) ? "（已达到）" : "（尚未达到）");
+        }
+        return desc;''')
+    return text
+
+
+def apply(c, patch, addhan, *, extras=True):
+    patch("coc/view/MonsterStatsView.as", *(
+        ('= "' + label + ': " + Utils.formatNumber(',
+         '= Han.tr("' + label + ': ","battleui") + Utils.formatNumber(')
+        for label in ('HP', 'Lust', 'Wrath')
+    ))
+    monster = c / 'classes/Monster.as'
+    addhan(monster, _status_messages(_awards(monster.read_text(encoding='utf-8-sig'))))
+    patch('classes/Monster.as',
+          (' + (!player.armor.isNothing ? player.armor.name : player.armorName) + "."',
+           ' + Han.armor(!player.armor.isNothing ? player.armor.name : player.armorName) + "。"'))
+
+    folder = c / "classes/Scenes/Combat"
+    for path in folder.rglob("*.as"):
+        if 'MonsterSummons' in path.parts:
+            continue
+        name = path.stem
+        old = text = path.read_text(encoding='utf-8-sig')
+        if name == 'CombatAbility':
+            text = _ability(text)
+        elif name == 'CombatUI':
+            text = _combat_ui(text)
+        elif name == 'Combat':
+            # One caller pluralizes "attack" before the shared dodge line
+            # is printed. Resolve the full sentence, not its English suffix.
+            text = text.replace('outputText(replacetext);', 'outputText(Han.tr(replacetext,"combat"));')
+            text = text.replace('oText+=".";', 'oText+="。";')
+            text = text.replace('buttons.add("A.Conduit", AncientConduitMenu);',
+                                'buttons.add("A.Conduit", AncientConduitMenu).hint("远古导体：这个版本的两页石板菜单都没有可用的召唤选项。");')
+            if extras:
+                text = text.replace('public function AncientConduitMenu(page:int = 1):void {',
+                                    r'''public function AncientConduitMenu(page:int = 1):void {
+        clearOutput();
+        outputText("<b>远古导体</b>　" + page + " / 2\n\n当前版本尚未开放石板召唤。选择「返回」回到战斗。");''')
+            text = text.replace('addButton(9, "-2-", AncientConduitMenu', 'addButton(9, "下一页", AncientConduitMenu')
+            text = text.replace('addButton(9, "-1-", AncientConduitMenu', 'addButton(9, "上一页", AncientConduitMenu')
+            text = text.replace('num2Text(player.totalNipples())', 'String(player.totalNipples())')
+            text = text.replace(r'monster.checkError + "</u></b>\n"', r'Han.monsterIssues(monster.checkError) + "\n"')
+            text = text.replace(' + player.bodyColor + Han.phrase(buttDescript)',
+                                ' + Han.color(player.bodyColor,false) + Han.phrase(buttDescript)')
+            text = text.replace(' + SceneLib.emberScene.emberMF("he", "she") + ',
+                                ' + SceneLib.emberScene.emberMF("他", "她") + ')
+            text = _report(text)
+        elif name == 'PhysicalSpecials':
+            text = re.sub(r'num2Text\((sAtks\[\d\]), 100\)', r'String(\1)', text)
+            text = text.replace('buttons.add("Charge", charging)', 'buttons.add("冲锋", charging)')
+        elif name == 'TranceSkill':
+            # The upstream caption is copied from Violet Pupil Transformation.
+            text = text.replace('return "Deactiv VPT";', 'return "解除入定";')
+            text = text.replace('return "V P Trans";', 'return "入定";')
+        elif name == 'LightningBoltSpell':
+            text = text.replace('return ex ? "Lightning(Ex)" : "Lightning"',
+                                'return ex ? "闪电箭（Ex）" : "闪电箭"')
+        elif name == 'SeedsOfDemiseSpell':
+            # advance uses the accumulated damage itself. The half-damage
+            # calcDamage() preview is not called by that resolution path.
+            text = text.replace('return "~"+calcDamage(target, false, false)+" darkness damage after 3 rounds of planting the curse";',
+                                '''if (!target || !target.hasStatusEffect(StatusEffects.SeedsOfDemise))
+                return "种下后开始累积伤害，倒计时 3 回合。";
+            return "已记录 " + numberFormat(target.statusEffectv2(StatusEffects.SeedsOfDemise)) +
+                " 点伤害，剩余计数：" + target.statusEffectv1(StatusEffects.SeedsOfDemise) + "。";''')
+        elif name == 'BloodChainsSpell':
+            text = text.replace('return "Stun for "+numberOfThings(calcDuration(),"round");',
+                                '''return target && target.hasPerk(PerkLib.Resolute) ? "对方拥有「坚毅」，无法锁住。" :
+                "眩晕 " + (calcDuration() - 1) + " 回合。";''')
+        elif name == 'SoulBlastSkill':
+            text = text.replace('" magical damage, Stuns for 3 rounds"',
+                                '''(target && target.hasPerk(PerkLib.Resolute)
+                ? " magical damage。对方有「坚毅」，不会眩晕。"
+                : target && target.hasStatusEffect(StatusEffects.Stunned)
+                    ? " magical damage。不会延长已有的眩晕。" : " magical damage, Stuns for 3 rounds")''')
+        elif name == 'AbstractBloodSoulSkill':
+            text = text.replace('return baseName() + (sfInfusion? " (SF)" : "");',
+                                'return Han.tr(baseName(),"combat") + (sfInfusion? Han.tr(" (SF)","battleui") : "");')
+        elif name in ('FlamesOfLoveSkill', 'IciclesOfLoveSkill', 'NightOfBrotherhoodSkill', 'StormOfSisterhoodSkill'):
+            text = _ranked_soulskill(name, text)
+        elif name == 'DevourerSkill':
+            # V3 displays the amounts returned to the caster, not the amount
+            # drained. doEffect switches lust and wrath during the transfer.
+            text = text.replace('return "Drains ~" + numberFormat(calcLustDrain(target, false)) + "lust and ~" + numberFormat(calcWrathDrain(target, false)) + " wrath";',
+                                '''if (!target) return "每项最多吸取 400 点，转化后各可获得至多 200 点。";
+        return "自身怒气 +" + numberFormat(calcLustDrain(target, false)) +
+            "，自身欲望 +" + numberFormat(calcWrathDrain(target, false)) + "。";''')
+        elif name == 'BloodFieldSpell':
+            text = text.replace('return ""+calcPower()+" hp leech for "+numberOfThings(calcDuration(),"round");',
+                                '''return "持续 " + calcDuration() + " 回合，" +
+            (target && target.isFlying() ? "飞行目标不受减速影响。" : "地面目标速度 −20。") +
+            "血域强度 " + calcPower() + "；原版从敌方读取汲取强度，敌方没有血域时，基础汲取量为 0。";''')
+        elif name == 'RegenerateSpell':
+            text = text.replace('return ""+calcHeal()+" HP for "+calcDuration()+" rounds"',
+                                'return "每回合恢复 " + numberFormat(calcHeal()) + " 点生命值，持续 " + calcDuration() + " 回合。"')
+        elif name == 'CreateElementSkill':
+            text = text.replace('return "Create E. (" + element + ")";',
+                                'return Han.tr("Create E. (","battleui") + Han.tr(element,"combat") + "）";')
+            text = text.replace('+ element.toLowerCase() +Han.tr(". You motion,',
+                                '+ Han.tr(element,"combat") + Han.tr(". You motion,')
+        elif name == 'FlyingSwordSkill':
+            text = text.replace('Han.tr("minor wounds","combat")', 'hitCounter + " 道浅伤"')
+            text = text.replace('hitCounter + " 道浅伤") + ". "', 'hitCounter + " 道浅伤") + "。"')
+        elif name == 'ExorciseSpell':
+            text = text.replace('+(monster.plural ? "s":"")+', '+')
+        elif name == 'BladeHailSkill':
+            text = text.replace(' + hailArray[hailSelection][1] +', ' + Han.tr(hailArray[hailSelection][1],"combat") +')
+        elif name == 'MultiThrustSkill':
+            text = text.replace(' + thrustArray[thrustSelection][4] +', ' + Han.tr(thrustArray[thrustSelection][4],"battleui") +')
+        elif name == 'MagicSpecials':
+            text = text.replace('outputText(chosen', 'outputText(Han.tr(chosen,"combat")')
+        if 'additionalSFLine' in text:
+            text = re.sub(r'(?<!var )\badditionalSFLine\b(?!\s*:)', 'Han.tr(additionalSFLine,"combat")', text)
+        text = text.replace('var desc:String = super.description;', 'var desc:String = Han.tr(super.description,"combat");')
+        text = text.replace('return "Protects against lust effects for "+calcDuration()+" rounds, halving the damage.  "',
+                            'return Han.tr("Protects against lust effects for ","battleui")+calcDuration()+Han.tr(" rounds, halving the damage.  ","battleui");')
+        if name in {'CombatUI', 'Combat', 'PhysicalSpecials', 'MagicSpecials'}:
+            lines = []
+            for line in text.splitlines(keepends=True):
+                if _HINT.search(line) or _HINT_VAR.search(line):
+                    line = _tips(line)
+                    if '.show(' in line or '.hint(' in line:
+                        line = _SHOWN_VALUE.sub(_insert, line)
+                lines.append(line)
+            text = ''.join(lines)
+        if name in {'PhysicalSpecials', 'MagicSpecials'}:
+            text = _venom(text)
+        if name == 'MagicSpecials':
+            text = _breaths(text)
+            text = _foxflame(text)
+            text = re.sub(r'buttons\.add\("Cero", CeroHollow, [^\n]+?;',
+                          '''buttons.add("Cero", CeroHollow,
+                "从双角之间射出凝聚的灵能。" +
+                (player.hasPerk(PerkLib.ExanimationIV) ? "可立即发射。" : "先蓄力 1 回合，再选择「继续」发射。") +
+                "初始冷却 " + ((player.hasPerk(PerkLib.ExanimationIV) ? 3 : 4) -
+                    (player.hasPerk(PerkLib.NaturalInstincts) ? 1 : 0)) + " 回合。");''', text)
+        if name in {'Combat', 'MagicSpecials'}:
+            text = _fury(name, text)
+            text = _release_form(text)
+        if name == 'Combat':
+            text = _tactics(text)
+        if name == 'PhysicalSpecials':
+            text = _impacts(text)
+            text = _mech_weapons(text)
+            text = re.sub(r'(buttons\.add\("Shield Bash", shieldBash\)\.hint\()[^\n]*\);',
+                          r'\1combat.bashHint());', text)
+        if name == 'CombatUI':
+            text = _channeling(text)
+            text = re.sub(r'(?m)(btnMelee\.show\("Attack", combat\.basemechmeleeattacks, [^\n]+?)(\)\.icon\("A_Melee"\))',
+                          r'\1 + (player.vehicles == vehicles.HB_MECH ? Han.hbAttackHint() : "")\2', text)
+            text = re.sub(r'(if \(player\.isUsingHowlingBansheeMechFriendlyRangeWeapons\(\)\) btnRanged\.show\([^\n]+?)(\)\.icon\("A_Ranged"\))',
+                          r'\1 + Han.hbAttackHint()\2', text)
+        if 'outputText(' in text:
+            text = _inflections(name, text)
+            text = ''.join(_message(line) for line in text.splitlines(keepends=True))
+        if text != old:
+            addhan(path, text)
+

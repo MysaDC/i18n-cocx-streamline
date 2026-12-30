@@ -1,0 +1,60 @@
+    // The v3 equip hooks do not always apply a set's status. Count pieces
+    // with the original slot checks, but read the actual bonus separately.
+    protected function equipmentSetText():String {
+        var count:int;
+        var active:Boolean;
+        var title:String;
+        switch (id) {
+            case "NecroWa":
+            case "NecroSh":
+            case "NecroNe":
+                count = SceneLib.setItemsChecks.equippedNecroSetItems();
+                var necro:int = game.player.statusEffectv1(StatusEffects.BonusEffectsNecroSet);
+                var multi:int = SceneLib.campMakeWinions.maxSkeletonMulti();
+                title = "死灵套装　已穿 " + count + "/3：主手魔杖、盾、项链。";
+                title += "\n每件使普通骷髅各兵种的基础上限 +1。两件合计 +4，三件合计 +10，且大型各兵种 +1。";
+                title += "\n当前装备贡献：普通各 +" + ((count + necro) * multi) + "，大型各 +" + (necro >= 5 ? multi : 0) + "。";
+                if (multi > 1) title += "已计入命匣倍率。";
+                title += "\n派遣骷髅和骷髅猛击：两件伤害 +10%，三件 +40%。";
+                title += "\n三件时，白骨护甲少耗 2 块恶魔骨骼，骨灵、碎骨、坏死腐烂各少耗 1 块。";
+                return title;
+            case "BestBlA":
+            case "BestBlaA":
+                count = SceneLib.setItemsChecks.equippedBestialBlademasterSetItems();
+                active = game.player.hasPerk(PerkLib.BestialBlademaster);
+                title = "兽王剑圣　已穿 " + count + "/2：甲、配饰。";
+                title += "\n兽性剑术大师" + (active ? "（已获得）" : "（集齐后获得）") +
+                    "：战狼形态下近战武器攻击力 +10%，狂暴或欲狂时加成更高。";
+                if (active) title += game.player.statStore.hasBuff("CrinosShape") ? "当前已变身。" : "当前未变身。";
+                return title;
+            case "RingOTam":
+            case "RingOAMI":
+                count = SceneLib.setItemsChecks.equippedTamerSetItems();
+                title = "驯兽套装　已穿 " + count + "/2：驯服之戒、兽化影响之戒。";
+                if (game.player.hasStatusEffect(StatusEffects.BonusEffectsTamerSet))
+                    title += "\n套装生效：驯兽基础属性倍率额外 +1，智慧加成和恐惧不再限于野兽或兽化人。";
+                else title += "\n原版穿齐不会触发额外套装加成。";
+                if (game.player.hasPerk(PerkLib.JobTamer))
+                    title += "\n驯服之戒当前提供的基础属性倍率：+" + game.player.statusEffectv1(StatusEffects.RingOfTamingCount) + "。";
+                return title;
+            case "TreeLCr":
+            case "TreeLNe":
+            case "SkullsCr":
+            case "SkullNe":
+                var life:Boolean = id == "TreeLCr" || id == "TreeLNe";
+                count = life ? SceneLib.setItemsChecks.equippedTreeOfLifeSetItems() : SceneLib.setItemsChecks.equippedSkullSetItems();
+                active = game.player.hasStatusEffect(life ? StatusEffects.BonusEffectsTreeOfLifeSet : StatusEffects.BonusEffectsSkullSet);
+                var undead:Boolean = game.player.hasPerk(PerkLib.Undeath) || game.player.hasPerk(PerkLib.IcyFlesh);
+                var sign:String = (life == undead) ? "−" : "+";
+                var scale:int = 1 + game.flags[kFLAGS.NEW_GAME_PLUS_LEVEL];
+                title = (life ? "生命树" : "骷髅") + "套装　已穿 " + count + "/2：王冠、项链。";
+                title += "\n按你当前的体质，每件生命再生 " + sign + "2%，生命低于 1 时为 " + sign + "4%。";
+                title += "\n每件使生命下限降低最大生命的 5% 再加 " + (500 * scale) + " 点。";
+                if (life || active)
+                    title += "\n两件" + (active ? "（已生效）" : "") + "：生命再生另 " + sign + "1%（生命低于 1 时为 " + sign +
+                        "2%），生命下限再降低最大生命的 2% 加 " + (200 * scale) + " 点。";
+                else title += "\n原版穿齐不会触发额外套装加成。";
+                return title;
+        }
+        return "";
+    }

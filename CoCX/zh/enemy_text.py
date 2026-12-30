@@ -1,0 +1,146 @@
+"""Chinese narration for incoming attacks. Keep the combat calculations upstream."""
+import re
+
+
+# weaponVerb also holds weapon names, plural verbs and the occasional body
+# part. These phrases fit “对手的…”; weaponVerb itself is used in AI checks.
+# The final rows cover additional melee verbs copied by the doppelganger.
+_MOVES = '''private static const INCOMING_MOVE_NAMES:Object = {
+            "slash":"劈砍", "slashing blade":"刀斩", "cleave":"重劈", "cleaves":"重劈",
+            "double cleave":"双刃斧重劈", "fiery cleave":"烈焰斩", "swing":"挥击",
+            "claw":"爪击", "claws":"爪击", "claw-slash":"撕抓", "paw-slash":"挥爪横扫",
+            "slashing talons":"利爪猛击", "swipe":"横扫", "pincer":"巨钳夹击",
+            "punch":"拳击", "punches":"连拳", "tiny punch":"轻拳", "spiked punch":"尖刺拳",
+            "armored punch":"铁甲拳", "clawed punches":"利爪拳", "wrathful punch":"怒拳",
+            "slap":"掌掴", "smack":"拍击", "pummel":"连击", "kick":"踢击", "hit":"攻击",
+            "smash":"猛砸", "slam":"撞击", "hammer-blow":"锤击", "bam":"重锤猛击",
+            "bludgeon":"钝击", "thwack":"抽打", "branchy thwack":"树枝抽打",
+            "stab":"刺击", "piercing stab":"穿刺", "burning stab":"烈焰突刺",
+            "stabbing needles":"飞针", "shoot":"射击", "shot":"射击", "blunted arrow":"钝头箭",
+            "whip":"鞭击", "whipping":"鞭打", "whip-crack":"甩鞭", "lash":"抽击",
+            "flame-whip":"烈焰鞭击", "chain-whip":"链鞭抽击", "sexy whipping":"挑逗鞭击",
+            "tongue-slap":"长舌抽击", "thorny tendril":"棘藤鞭击", "tentacle":"触手抽击",
+            "strike down":"劫雷轰击", "lunge":"猛扑", "swoop":"俯冲", "bite":"撕咬",
+            "pod":"撞击", "caresses":"抚弄", "weapons":"爪击",
+            "cleaving sword-slash":"重剑劈斩", "bonk":"敲击", "whip-like slash":"鞭斩",
+            "rend":"撕扯", "thrust":"突刺", "pierce":"穿刺", "keen cut":"斩击",
+            "clawing punch":"利爪拳", "slashes":"连斩", "stabs":"连刺", "whip-slash":"鞭斩"
+        };
+
+        public final function incomingMoveName():String {
+            var phrase:String = INCOMING_MOVE_NAMES[weaponVerb] as String;
+            return phrase ? phrase : "攻击";
+        }
+
+        '''
+
+
+def _lines(text, first, following, replacements):
+    """Replace only output arguments, keyed by the original opening literal."""
+    start = text.index(first)
+    end = text.index(following, start)
+
+    def render(match):
+        value = replacements.get(match[1])
+        return 'outputText(' + value + ')' if value is not None else match[0]
+
+    section = re.sub(r'outputText\((?:Han\.tr\()?"((?:[^"\\]|\\.)*)"[^;\n]*\)(?=;?[ \t]*$)',
+                     render, text[start:end], flags=re.M)
+    return text[:start] + section + text[end:]
+
+
+def _monster(text):
+    attack = 'public function outputAttack(damage:int):void'
+    text = text.replace(attack, _MOVES + attack)
+    text = _lines(text, attack, 'protected function handleBlind(', {
+        'You absorb and deflect every ':
+            '"你靠" + Han.armor(!player.armor.isNothing ? player.armor.name : player.armorName) + '
+            '"挡住了这次" + incomingMoveName() + "。"',
+        'You deflect and block every ':
+            '"你挡下了[themonster]的" + incomingMoveName() + "。"',
+        'You are struck a glancing blow by [themonster]! ':
+            '"[themonster]的" + incomingMoveName() + "只擦伤了你。"',
+        '[Themonster] wound': '"[Themonster]的" + incomingMoveName()',
+        ' you! ': '"击伤了你！"',
+        '[Themonster] stagger': '"[Themonster]的" + incomingMoveName()',
+        ' you with the force of ': '"打得你踉跄后退！"',
+        '[Themonster] <b>mutilate': '"[Themonster]的" + incomingMoveName() + "<b>重创了你"',
+        '</b> you with ': '"</b>！"',
+        '<b>Critical hit! </b>': '"<b>暴击！</b>"',
+        '<b>([font-miss]': '"<b>（[font-miss]" + damage + "[/font]）</b>"',
+    })
+    text = _lines(text, 'protected function handleBlind(', 'public function handleTease(', {
+        '[Themonster] completely misses you with a thrust from ':
+            r'"[Themonster]甩出长舌，却抽了个空！\n"',
+        r'[Themonster] completely misses you with an attack!\n':
+            r'"[Themonster]的" + incomingMoveName() + "落空了。\n"',
+        r'[Themonster] completely misses you with a blind attack!\n':
+            r'"[Themonster]胡乱出手，没能打中你。\n"',
+    })
+    # Speed dodges 1 and 2 print a lead-in and still enter the default
+    # case. Finish one sentence there instead of reporting a second dodge.
+    text = _lines(text, 'protected function outputPlayerDodged(', 'public function isHPDefeatable(', {
+        "You narrowly avoid [themonster]'s ": '"你险险躲过了[themonster]的"',
+        "You dodge [themonster]'s ": '"你抢先一步，闪开了[themonster]的"',
+        "Using your skills at evading attacks, you anticipate and sidestep [themonster]'":
+            '"你看穿了[themonster]的攻势，"',
+        r' attack.\n': r'"侧身避开了" + incomingMoveName() + "。\n"',
+        r"Using Raphael's teachings, you anticipate and sidestep [themonster]' attacks.\n":
+            r'"你使出 Raphael 教的步法，错身避开了[themonster]的" + incomingMoveName() + "。\n"',
+        'With your incredible flexibility, you squeeze out of the way of [themonster]':
+            '"你灵巧地一扭身，躲过了[themonster]的" + incomingMoveName()',
+        r"' attacks.\n": r'"，没让任何一击碰到你。\n"',
+        r"'s attack.\n": r'"。\n"',
+        r'Using your superior combat skills you manage to avoid attack completely.\n':
+            r'"凭着过人的身手，你轻松避开了这一击。\n"',
+        'You deftly avoid ': 'dodge == 1 || dodge == 2 ? "" : "你轻松避开了" + Han.enemy(this,short) + "的"',
+        "'": '"连番"',
+        "'s": '"这次"',
+        ' slow ': r'incomingMoveName() + "。\n"',
+    })
+    text = _lines(text, 'public function playerPreDodged(', 'public function playerDodged(', {
+        'Unable to determine the real one from the fake': '"对手分不清真假"',
+        ', your opponent': '"，"',
+        ' targets': '"击中了"',
+        ' one of your many illusions': '"你的一个幻象"',
+        ' your remaining illusion': '"你的最后一个幻象"',
+        ' instead causing the fake to vanish.': '"。幻象应声消散。"',
+        ' You now have ': '"你还剩 " + player.statusEffectv1(StatusEffects.MirrorImage) + " 个幻象。"',
+        ' Your last illusion now destroyed, you will now have to be cautious of your opponent attacks.':
+            '"现在再没有幻象替你挡招了。"',
+    })
+    return _lines(text, 'public function playerParry(', 'public function monsterIsStunned(', {
+        'You manage to block [themonster]': '"你用[weapon]架开了[themonster]的"',
+        "' attacks ": '"连番"',
+        "'s attack ": '"这次"',
+        r'with your [weapon].\n': r'incomingMoveName() + "。\n"',
+        'You block [themonster]\'s ': '"你举起[shield]，挡下了[themonster]的" + incomingMoveName() + "！"',
+    })
+
+
+def _pack(text):
+    return _lines(text, 'public function packAttack()', 'public function lustAttack()', {
+        'You duck, weave, and dodge.  Despite their best efforts, the throng of demons only hit the air and each other.':
+            '"你在恶魔群中闪转腾挪。它们不是扑了个空，就是打中了自己人。"',
+        "Using your skills at evading attacks, you anticipate and sidestep [themonster]' attacks.":
+            '"你看穿了[themonster]的攻势，侧身躲开了接连袭来的利爪。"',
+        "Using Raphael's teachings, you anticipate and sidestep [themonster]' attacks.":
+            '"你用 Raphael 教的步法，避开了[themonster]的围攻。"',
+        "With your incredible flexibility, you squeeze out of the way of [themonster]' attacks.":
+            '"你灵巧地扭转身体，从[themonster]的夹击中脱身。"',
+        'You deflect and block every ': '"你挡住了[themonster]的" + monster.incomingMoveName() + "。"',
+        'You deflect [themonster] ': '"你把[themonster]的" + monster.incomingMoveName() + "一一挡下。"',
+        'You are struck a glancing blow by [themonster]! ': '"[themonster]只在你身上留下了一道擦伤。"',
+        '[Themonster] wounds you! ': '"[Themonster]的" + monster.incomingMoveName() + "击伤了你！"',
+        '[Themonster] staggers you with the force of [monster his] ':
+            '"[Themonster]猛扑上来，[monster his]" + monster.incomingMoveName() + "打得你踉跄后退！"',
+        '[Themonster] <b>mutilates</b> you with powerful fists and ':
+            '"[Themonster]的重拳和" + monster.incomingMoveName() + "接连命中，<b>重创了你</b>！"',
+    })
+
+
+def apply(c, patch, addhan):
+    monster = c / 'classes/Monster.as'
+    addhan(monster, _monster(monster.read_text('utf-8-sig')))
+    combat = c / 'classes/Scenes/Combat/Combat.as'
+    addhan(combat, _pack(combat.read_text('utf-8-sig')))

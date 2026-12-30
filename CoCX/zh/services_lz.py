@@ -1,0 +1,265 @@
+"""Camp services: show the same ingredients, charges and time as the action."""
+
+
+def apply(c, patch, addhan, *, extras=True):
+    # Zenji's stored 15/24/32 represents half-inches. A refusal does not
+    # spend the selected item. The two separate tusk states use whole inches.
+    patch('classes/Scenes/NPCs/ZenjiScenes.as',
+          ('addButton(3, "Leave him", loverZenjiShowoffYesLeaveHim);',
+           'addButton(3, "让他自理", loverZenjiShowoffYesLeaveHim);'),
+          ('public function loverZenjiGiveItem():void {',
+           r'''private function zenjiGiftSize(grow:Boolean, tusks:Boolean):String {
+            var current:Number = tusks ? player.statusEffectv4(StatusEffects.ZenjiModificationsList)
+                : player.statusEffectv3(StatusEffects.ZenjiModificationsList) / 2;
+            var target:Number = tusks ? (grow ? 7 : 1) : grow ? (current < 12 ? 12 : 16) : (current > 12 ? 12 : 7.5);
+            if (current == target) return "当前长度：" + Han.dimension(current) + "。Zenji 不愿再改变，不消耗物品。";
+            return "长度：" + Han.dimension(current) + " → " + Han.dimension(target)
+                + (grow ? "。消耗 1 支增大针。" : "。消耗 1 份缩小膏。")
+                + (tusks ? (grow ? "\n长獠牙会妨碍部分亲密互动。" : "\n缩短獠牙后可进行更多亲密互动。") : "");
+        }
+
+        public function loverZenjiGiveItem():void {'''),
+          ('"Reducto", loverZenjiGiveItemReducto);',
+           '"Reducto", loverZenjiGiveItemReducto).hint("选择要缩小的部位。生效后消耗 1 份缩小膏。");'),
+          *((f', loverZenjiGiveItem{drug}{part});',
+             f', loverZenjiGiveItem{drug}{part}).hint(zenjiGiftSize({grow}, {tusks}));')
+            for drug, grow in (('GroPlus', 'true'), ('Reducto', 'false'))
+            for part, tusks in (('Penis', 'false'), ('Tusks', 'true'))))
+    if extras:
+        # Slot 10 was immediately overwritten by a different action.
+        patch('classes/Scenes/NPCs/ZenjiScenes.as',
+              ('addButtonDisabled(10, "Get Blown", "Your dick is too big for him.',
+               'addButtonDisabled(2, "Pitch Anal", "Your dick is too big for him.'))
+        patch('classes/Scenes/NPCs/ValeriaScene.as',
+              ('if (player.isGenderless()) gooFlation(false);',
+               'if (player.isGenderless()) { gooFlation(false); addButton(14, "返回", valeriaFollower); }'))
+
+    # The first matching button replays Relations, then the return menu
+    # offers the actual handmaiden pledge. Keep both original callbacks.
+    patch('classes/Scenes/NPCs/TifaFollower.as',
+          ('if (player.gender == 3) outputText(" and ");',
+           'if (player.gender == 3) outputText("，");'),
+          ('(player.chitinColor == "black"?"brown":"black")',
+           '(player.chitinColor == "black"?"棕色":"黑色")'),
+          ('addButton(2, "Handmaiden", tifaMainMenuTalkRelations).hint("Become her handmaiden.");',
+           'addButton(2, "了解侍女", tifaMainMenuTalkRelations).hint("先了解加入蜂群的条件，谈话结束后可选「蜂后侍女」。");'),
+          ('also have an affection rating with Tifa of 100)");',
+           r'''also have an affection rating with Tifa of 100)" + "\n当前好感度：" + flags[kFLAGS.TIFA_AFFECTION] + " / 100。"
+                + (flags[kFLAGS.TIFA_FOLLOWER] == 6 ? "接下来谈「她自己」。"
+                    : flags[kFLAGS.TIFA_FOLLOWER] == 7 ? "接下来谈「蜂群生活」。"
+                    : flags[kFLAGS.TIFA_FOLLOWER] == 8 ? "接下来谈「蜂群外交」。" : ""));'''),
+          ('addButton(1, "Yes", tifaMainMenuTalkBecomeHerHandmaidenYes)',
+           'addButton(1, "永久转变", tifaMainMenuTalkBecomeHerHandmaidenYes)'),
+          ('addButton(3, "No", tifaMainMenuTalkBecomeHerHandmaidenNo)',
+           'addButton(3, "再考虑一下", tifaMainMenuTalkBecomeHerHandmaidenNo)'))
+    patch('classes/Scenes/NPCs/ValeriaScene.as',
+          ('addButton(0, "Appearance", valeriaAppearance)',
+           r'''if (valeriaFluidsEnabled()) outputText("\n\n<b>体液：</b>" + flags[kFLAGS.VALERIA_FLUIDS] + "%　<b>胶质甲物防：</b>" + armors.GOOARMR.def);
+    addButton(0, "Appearance", valeriaAppearance)'''),
+          ('player.hasVagina() ? "Have her penetrate you vaginally."',
+           'player.isGenderless() ? "当前形态下会转为胶液灌腹，不会给 Valeria 补充体液。" : player.hasVagina() ? "Have her penetrate you vaginally."'),
+          ('despite your genderlessness");\n\t\toutputText(".");',
+           'despite your genderlessness");\n\t\toutputText("？");'))
+    patch('classes/Scenes/Areas/Lake/GooGirlScene.as',
+          ('addButton(10, "Valeria", SceneLib.valeria.valeriaAndGooThreeStuff);',
+           'addButton(10, "Valeria", SceneLib.valeria.valeriaAndGooThreeStuff)'
+           '.hint("让身上的胶质甲参与。可充饥，并进入「黏液填充」状态 10 至 309 小时，期间无法受孕。乳房或睾丸有可能增大。可在「外观」查看剩余时间。");'))
+    # Translate the shade for display only: the original lowercase key is
+    # passed to applyDye and is also compared with the current hair colour.
+    patch('classes/Scenes/NPCs/PatchouliScene.as',
+          ('outputText("e");', 'outputText("i");'),
+          ('Patchoul"+(tiedUp?"i":"e"));', 'Patchoul"+"i");'),
+          ('+ flags[kFLAGS.PATCHOULI_HAIR_COLOR] + " and purple,',
+           '+ (flags[kFLAGS.PATCHOULI_HAIR_COLOR] == "blonde" ? "铂金色" : Han.color(flags[kFLAGS.PATCHOULI_HAIR_COLOR])) + " and purple,'),
+          ('addButton(5, "Yes", patchouliExploreLuckyWheel)', 'addButton(5, "跟她探索", patchouliExploreLuckyWheel)'),
+          ('addButton(1, "Stay", patchouliExploreWonderlandStay);',
+           'addButton(1, "Stay", patchouliExploreWonderlandStay).hint("留在仙境，迎战炸脖龙。");'),
+          ('addButton(2, "Kill Him", patchouliKillHim);',
+           'addButton(2, "Kill Him", patchouliKillHim).hint("杀死 Patchouli。今后将无法再请他带路。");'),
+          ('addButton(3, "Finish Him", patchouliKillHim, true);',
+           'addButton(3, "Finish Him", patchouliKillHim, true).hint("以终结技杀死 Patchouli。今后将无法再请他带路。");'),
+          ('''outputText("You tell Patchouli you have a few questions "+(tiedUp?"he":"she"));
+		var tiedUp:Boolean = flags[kFLAGS.PATCHOULI_FOLLOWER] == TIEDINCAMP;''',
+           '''var tiedUp:Boolean = flags[kFLAGS.PATCHOULI_FOLLOWER] == TIEDINCAMP;
+        outputText("You tell Patchouli you have a few questions "+(tiedUp?"he":"she"));'''),
+          ('"Who is "+(tiedUp?"he":"she")+"?"', '"Who is "+(tiedUp?"he":"she")'),
+          ('flags[kFLAGS.PATCHOULI_COCK] + " inch")',
+           'Han.units(Measurements.inchesOrCentimetres(flags[kFLAGS.PATCHOULI_COCK])))'),
+          ('Appearance.breastCup(flags[kFLAGS.PATCHOULI_CUP_SIZE])',
+           'Han.tr(Appearance.breastCup(flags[kFLAGS.PATCHOULI_CUP_SIZE]))'),
+          ('function itemButton(item:ItemType)', 'function patchouliGift(item:ItemType, effect:String)'),
+          ('''return buttons.add(item.shortName, curry(giveItem, item)).disableIf(!player.hasItem(item), "You don't have any!");''',
+           '''return buttons.add(Han.tr(item.shortName,"item"), curry(giveItem, item))
+                .hint("消耗 1 件。" + effect, Han.tr(item.longName,"item"))
+                .disableIf(!player.hasItem(item), "你没有这件道具。" + effect);'''),
+          ('itemButton(consumables.P_DRAFT).disableIf',
+           '''patchouliGift(consumables.P_DRAFT, flags[kFLAGS.PATCHOULI_COCK] < 6
+                    ? "长出一根长约 " + Han.units(Measurements.inchesOrCentimetres(6)) + " 的阴茎。"
+                    : "阴茎增长 " + Han.units(Measurements.inchesOrCentimetres(2)) + "。")
+                .disableIf'''),
+          ('itemButton(consumables.W_FRUIT).hint(', 'patchouliGift(consumables.W_FRUIT, '),
+          ('itemButton(consumables.PINKEGG).hint(', 'patchouliGift(consumables.PINKEGG, '),
+          ('itemButton(consumables.P_S_MLK);',
+           '''patchouliGift(consumables.P_S_MLK, flags[kFLAGS.PATCHOULI_GIRL_OR_MORPH] == 1
+                ? "增大两个罩杯。" : "褪去脸颊和躯干上的毛，变成更接近人类的猫女。");'''),
+          ('itemButton(consumables.REDUCTO).disableIf',
+           '''patchouliGift(consumables.REDUCTO, "选择缩小两个罩杯，或将阴茎缩短 "
+                + Han.units(Measurements.inchesOrCentimetres(2)) + "。").disableIf'''),
+          ('buttons.add(name, curry(applyDye, dye, colour)).disableIf(colour == current || !player.hasItem(dye));',
+           '''buttons.add(Han.color(colour), curry(applyDye, dye, colour))
+                    .hint("消耗一瓶染发剂，把 Patchouli 的头发染成" + Han.color(colour) + "。", Han.tr(dye.longName, "item"))
+                    .disableIf(!player.hasItem(dye), "你没有这种染发剂。")
+                    .disableIf(colour == current, "已经是这种发色了。");'''),
+          (r'colour + ".\n\n");', r'Han.color(colour) + "。\n\n");'))
+    path = c / 'classes/Scenes/NPCs/NadiaFollower.as'
+    source = path.read_text('utf-8-sig')
+    a = source.index('public function breakingInYourMare():void')
+    b = source.index('public function breakingInYourMare2():void', a)
+    ending = source[a:b].replace(' + (player.cocks.length == 1 ? "" : "s")', '')
+    ending = ending.replace(r'+ "" + ".\n\n");', r'+ "。\n\n");')
+    addhan(path, source[:a] + ending + source[b:])
+    patch('classes/Scenes/NPCs/NadiaFollower.as',
+          ('addButton(2, "Rape", wonOverNadiaRape);',
+           '''addButton(2, "Rape", wonOverNadiaRape).hint(mocking ? "模拟战，不影响招募状态。"
+                : flags[kFLAGS.NADIA_FOLLOWER] < 3 ? "警告：选择此项后，将无法再通过野外交战招募 Nadia。" : "这条招募路线已经关闭。");'''),
+          ('else if (player.cockTotal() >= 1) outputText("She reaches out and grabs hold of your other cock,',
+           'else if (player.cockTotal() == 2) outputText("She reaches out and grabs hold of your other cock,'),
+          ('buffer += "rock";', 'buffer += "岩石";'),
+          ('buffer += "tree stump";', 'buffer += "树桩";'),
+          ('buffer += "fallen tree";', 'buffer += "倒下的树干";'),
+          ('addButton(0, "Yes", breakingInYourMare);',
+           '''addButton(0, "答应她", breakingInYourMare)
+            .hint((player.hasCock() ? "" : "你会服下调配好的药剂，长出一根马型阴茎。")
+                + "接受后，Nadia 会以恋人的身份搬进营地，并赠送 1 枚辉光碎片。");'''),
+          ('addButton(1, "No", beMyStallionNo);',
+           'addButton(1, "再考虑一下", beMyStallionNo).hint("暂不答应，之后还可以再谈。");'),
+          ('addButton(13, "ToothacheQ", BelisaNadiaTalk);',
+           'addButton(13, "ToothacheQ", BelisaNadiaTalk).hint("请 Nadia 前往湖边，替 Belisa 解除毒牙上的诅咒。");'),
+          ('addButton(10, "Healing", HealingScene);',
+           'addButton(10, "Healing", HealingScene).hint("恢复生命，清除战伤，减轻 50% 疲劳。欲望增加 33 点，耗时 45 分钟。");'),
+          ('"Nadia is not yet ready to cure your curses again.");',
+           '"Nadia is not yet ready to cure your curses again." + "还需 " + flags[kFLAGS.NADIA_CURE_COOLDOWN] + " 小时。");'),
+          ('+ Appearance.breastCup(NadiaCupSize) +', '+ Han.tr(Appearance.breastCup(NadiaCupSize)) +'),
+          ('+ (player.hasCock() ? "" : "wo") + "manhood.', '+ (player.hasCock() ? "阴茎" : "阴部") + "manhood.'))
+    patch('classes/Scenes/NPCs/LunaFollower.as',
+          ('player.mf("Master","Mistres")', 'player.mf("Master","Mistress")'),
+          ('''else outputText(player.mf("Master","Mistress") + ", there's no need for words.''',
+           '''else outputText("“<i>" + player.mf("Master","Mistress") + ", there's no need for words.'''),
+          ('(player.gender == 3 ? " and your" : "")', '(player.gender == 3 ? " and your" : (player.hasVagina() ? "，你的" : ""))'),
+          ('"What fun is life in Mareth without terrible ideas?"',
+           r'''"What fun is life in Mareth without terrible ideas?" + "\n获得狼人症，腐化 +20。立即改变多处身体特征，变为双足单尾的狼人，失去翅膀、触角和角。"'''),
+          ('else if (model.time.hours <= 18) outputText("<i>afternoon</i>");',
+           'else if (model.time.hours >= 12 && model.time.hours <= 18) outputText("<i>afternoon</i>");'),
+          ('addButton(3, "Meal", mealLuna);',
+           '''addButton(3, "Meal", mealLuna).hint(flags[kFLAGS.LUNA_MEAL] == 1 ? "今天已经用过餐了。"
+                : "用餐耗时 1 小时。补充饱腹度，恢复 5% 生命和法力，减轻 20% 疲劳。力量、体质、速度各提高 5%，持续 1 天。");'''),
+          ('addButton(4, "Nurse", nurseLuna)',
+           '''addButton(4, "Nurse", nurseLuna)
+                .hint("恢复 10% 生命，减轻战伤和属性削弱。治疗后需等待 24 小时。")'''),
+          ('Nursed, "Luna needs time to recharge her Mana before she can heal you again. Try tomorrow."',
+           'Nursed, "Luna needs time to recharge her Mana before she can heal you again. Try tomorrow." + "还需 " + NursedCooldown + " 小时。"'))
+    patch('classes/Scenes/NPCs/LilyFollower.as',
+          ('"Req. 80%+ submissiveness.", "???"',
+           '"Req. 80%+ submissiveness." + "目前为 " + LilySubmissivenessMeter + "%。", "收服带回"'),
+          ('"Req. 50%+ affection.", "???"',
+           '"Req. 50%+ affection." + "目前为 " + LilyAffectionMeter + "%。", "邀请入营"'))
+    # The battlefield and the camp use the same session counter. 0.5 means
+    # that the introductory conversation, not a full session, has taken place.
+    patch('classes/Scenes/NPCs/TyrantiaFollower.as',
+          ('addButton(1, "Anger", AmilyAnger);',
+           'addButton(1, "Anger", AmilyAnger).hint("Amily 会离开营地。如果你怀着她的孩子，孕型将转为普通鼠人。");'),
+          ('addButton(2, "Explain", AmilyExplain);',
+           'addButton(2, "Explain", AmilyExplain).hint("向 Amily 解释来龙去脉。两人都能留在营地。");'),
+          ('addButton(3, "KickTyr", MakeTheSpoodLeaveYouMotherFucker);',
+           'addButton(3, "KickTyr", MakeTheSpoodLeaveYouMotherFucker).hint("Tyrantia 将永久离开，之后无法再招募。");'),
+          ('addButton(1, "StayHidden", TyrantiaLetDieYouMonster);',
+           'addButton(1, "StayHidden", TyrantiaLetDieYouMonster).hint("不出手相救。Tyrantia 会死在这里，之后无法再招募她。");'),
+          ('addButton(3, "JumpIn", TyrantiaSaveFight);',
+           'addButton(3, "JumpIn", TyrantiaSaveFight).hint("冲出掩体，和 Tyrantia 并肩迎战恶魔群。");'),
+          ('addButton(2, "FightStyle", repeatEncounterBattlefieldTalkFightingStyle);',
+           '''addButton(2, "FightStyle", repeatEncounterBattlefieldTalkFightingStyle)
+                .hint("好感度超过 30% 时，她才愿意传授战斗心法。当前好感度：" + TyrantiaAffectionMeter + "%。");'''),
+          ('addButton(10, "ThePhalluspear", talkThePhalluspear);',
+           '''addButton(10, "ThePhalluspear", talkThePhalluspear)
+                .hint("找 Konstantin 研究仿制阳具矛。谈话耗时 15 分钟，之后可到铁匠处打造。");'''),
+          ('TyraniaThePhalluspear = true;',
+           r'''TyraniaThePhalluspear = true;
+        outputText("\n<b>已解锁锻造：阳具矛。</b>材料：致命长矛 ×1、催情饮剂 ×5、坚韧蛛丝 ×1、金属片 ×3。\n");'''),
+          ('addButton(1, "Spar", TyrantiaHoldsBack);',
+           'addButton(1, "点到为止", TyrantiaHoldsBack).hint("请 Tyrantia 保留实力，和你切磋一场。");'),
+          ('addButton(2, "Fight", TyrantiaAllOut);',
+           'addButton(2, "全力一战", TyrantiaAllOut).hint("让 Tyrantia 全力出手。战斗中她会释放欲望光环。");'),
+          ('addButton(3, "Training", TyrantiaTraining);',
+           'addButton(3, "Training", TyrantiaTraining).hint(trainingHint());'),
+          ('public function TyrantiaTraining():void {',
+           r'''private function trainingHint():String {
+        var count:int = int(TyrantiaTrainingSessions);
+        var step:int = int(count / 5);
+        var rewards:Array = ["霸主状态", "霸主状态的近战伤害加成提高 20 个百分点", "虚假武器",
+            "开战时自动进入霸主状态的开关", "高欲望时减免物理和欲望伤害",
+            "霸主状态下延后两回合判定欲望落败", "蓄势不息", "心灵堡垒"];
+        return "已训练 " + count + " / 40 次。第 " + (step * 5 + 5) + " 次：" + rewards[step] + "。"
+            + "\n每次提高欲望上限倍率 1 个百分点，增加相当于上限 30% 的欲望，敏感度 −1，腐化 +1。";
+    }
+    public function TyrantiaTraining():void {'''))
+    if extras:
+        # The input is cleared after the chosen name is copied. Read the
+        # saved spelling when deciding which naming line to display.
+        patch('classes/Scenes/NPCs/MilkWaifu.as',
+              ('mainView.nameBox.text = "Bath Slut";', 'mainView.nameBox.text = "浴奴";'),
+              ('if(mainView.nameBox.text == "Bath Slut")',
+               'if(flags[kFLAGS.MILK_NAME] == "浴奴" || flags[kFLAGS.MILK_NAME] == "Bath Slut")'),
+              ('else if(mainView.nameBox.text == "Biscuit")', 'else if(flags[kFLAGS.MILK_NAME] == "Biscuit")'))
+    patch('classes/Scenes/NPCs/MilkWaifu.as',
+          ('if(player.lactationQ() >= 200) outputText("milky ");',
+           'if(player.lactationQ() >= 200) outputText("奶水充盈");'),
+          ('outputText(".");', 'outputText("。");'),
+          (r'if (flags[kFLAGS.JOJO_BIMBO_STATE] == 3) outputText("\n\nThe white-furred Joy',
+           r'if (flags[kFLAGS.JOJO_BIMBO_STATE] == 3 || flags[kFLAGS.JOJO_BIMBO_STATE] == 5) outputText("\n\nThe white-furred Joy'),
+          ('addButton(2,"Comm.Bath",communalBath);',
+           'addButton(2,"Comm.Bath",communalBath).hint("和同伴一起泡 1 小时牛奶浴。恢复 33% 生命值，饱腹度 +50，疲劳 −40。");'),
+          ('addButton(4,"Relax",relaxWithMilkWaifu);',
+           'addButton(4,"Relax",relaxWithMilkWaifu).hint("休息 1 小时，疲劳 −34。欲望上升，敏感度越高，升幅越大。");'),
+          ('+ flags[kFLAGS.MILK_NAME] + ".");', '+ flags[kFLAGS.MILK_NAME] + "。");'),
+          ('addButton(3,"Reducto",superReductoUsage);',
+           '''addButton(3,"Reducto",superReductoUsage).hint(flags[kFLAGS.MILK_SIZE] == 0
+                   ? "第一次用药：缩至 HHH 杯。她将能独自行走，仍可提供牛奶浴。耗时 1 小时。"
+                   : "第二次用药：缩至 DD 杯。她仍会产奶，但将不再提供牛奶浴。耗时 1 小时。");'''),
+          ('addButton(5, "Farm Work", sendToFarm);',
+           'addButton(5, "Farm Work", sendToFarm).hint("让她去湖边的农场帮忙，提高产奶量。");'))
+    # The same three status slots are replenished by PlayerEvents and
+    # decremented by the respective inventory.takeItem callbacks.
+    barrels = [('Goblin Ale', 'GoblinAle', 'GOB_ALE'), ('Lust Draft', 'LustDraft', 'L_DRAFT'),
+               ('Ovi Elixir', 'OviElixir', 'OVIELIX')]
+    patch('classes/Scenes/NPCs/MitziFollower.as',
+          ('addButton(1, "Barrels", MitziDaughtersBarrels);',
+           'addButton(1, "Barrels", MitziDaughtersBarrels).hint("每天随机补充一种：哥布林麦酒、催情饮剂或催卵灵药，每次 5 份。");'),
+          *((f'addButton({i}, "{label}", MitziDaughtersBarrels{action});',
+             f'''addButton({i}, "{label}", MitziDaughtersBarrels{action})
+            .hint("木桶里还有 " + player.statusEffectv{i+1}(StatusEffects.MitziDaughtersBarrels)
+                + " 份。点击取出 1 份。\\n" + consumables.{item}.description, Han.tr(consumables.{item}.longName, "item"));''')
+            for i, (label, action, item) in enumerate(barrels)))
+    patch('classes/Scenes/NPCs/MagnoliaFollower.as',
+          ('addButton(1, "Water It", waterIt);',
+           'addButton(1, "Water It", waterIt).hint("到小溪边打水。耗时 1 小时，增加 50 点疲劳。");'),
+          ('addButton(2, "Use SFIB", useSouforceInfusedBlood);',
+           'addButton(2, "Use SFIB", useSouforceInfusedBlood).hint("耗时 1 小时，消耗 150 点生命值和 50 点魂力。生长进度为普通浇水的 4 倍。");'))
+    patch('classes/Scenes/NPCs/SiegweirdFollower.as',
+          ('+ Math.round(soupRecovery() * 100) + "%."', '+ Math.round(soupRecovery() * 100) + "%。"'),
+          ('addButton(5, "Soup", siegweirdCampSoup);',
+           '''addButton(5, "Soup", siegweirdCampSoup).hint(player.hasStatusEffect(StatusEffects.SiegweirdSoup)
+                ? "每天可喝一碗，耗时 15 分钟。补充饱腹度，恢复生命并减轻疲劳。"
+                : "听 Siegweird 介绍他的汤和可以添加的食材。");'''),
+          ('addButton(9, "Add an ingredient", addIngredientMenu);',
+           'addButton(9, "Add an ingredient", addIngredientMenu).hint("每加一种新食材，汤的恢复比例就提高 5 个百分点，最高 80%。");'),
+          ('addButton(bnum, item.shortName, addSomething, item, effect, val);',
+           r'''addButton(bnum, item.shortName, addSomething, item, effect, val)
+                .hint("消耗 1 件，耗时 5 分钟。恢复比例：" + Math.round(soupRecovery() * 100)
+                    + "% → " + (Math.round(soupRecovery() * 100) + 5) + "%。\n" + item.description, Han.tr(item.longName,"item"));'''),
+          ('''addButtonDisabled(bnum, item.shortName, "You don't have this!");''',
+           r'''addButtonDisabled(bnum, item.shortName, "You don't have this!" + "\n" + item.description, Han.tr(item.longName,"item"));'''),
+          ('addButton(10, "Study", siegweirdCampStudy);',
+           '''addButton(10, "Study", siegweirdCampStudy)
+                .hint("基础课程要求腐化值不超过 30。每次练习耗时 6 小时，会让你筋疲力尽。"
+                    + (flags[kFLAGS.SIEGWEIRD_FOLLOWER] == 5 ? "下一阶段需要智力超过 50。"
+                       : flags[kFLAGS.SIEGWEIRD_FOLLOWER] == 6 ? "结业需要智力超过 70。" : ""));'''))

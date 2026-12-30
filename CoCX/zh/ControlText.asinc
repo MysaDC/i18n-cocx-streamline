@@ -1,0 +1,73 @@
+        // Keys keep their codes. Only the label on the binding screen
+        // needs the suffix: a bare "Y" is also an item text fragment.
+        private static function bindingLabel(code:int):String {
+            var label:String = keyName(code, "键码 " + code);
+            return /^[A-Z]$/.test(label) ? label + " 键" : label;
+        }
+
+        public static function actionTitle(action:String):String {
+            if (action.indexOf("Button ") != 0) return Han.tr(action, "settings");
+            var slot:int = int(action.substr(7)) - 1;
+            return ["上排","中排","下排"][int(slot / 5)] + "第 " + (slot % 5 + 1) + " 格";
+        }
+
+        private static function humanize(name:String):String {
+            if (name.indexOf("NUMBER_") == 0) return name.substr(7);
+            if (name.indexOf("NUMPAD_") == 0) {
+                var part:String = name.substr(7);
+                var operators:Object = {ADD:"+", SUBTRACT:"−", MULTIPLY:"×", DIVIDE:"÷",
+                    DECIMAL:".", ENTER:"回车", SEPARATOR:"分隔"};
+                return "小键盘 " + (operators[part] || part);
+            }
+            var keys:Object = {
+                BACKSPACE:"退格", ENTER:"回车", SPACE:"空格", DELETE:"删除", INSERT:"插入",
+                ESCAPE:"Esc", TAB:"Tab", CAPS_LOCK:"大写锁定", SHIFT:"Shift 键",
+                CONTROL:"Ctrl", ALTERNATE:"Alt", COMMAND:"Cmd", BREAK:"暂停",
+                UP:"↑", DOWN:"↓", LEFT:"←", RIGHT:"→", PAGE_UP:"上翻页", PAGE_DOWN:"下翻页",
+                HOME:"Home 键", END:"End 键", EQUAL:"=", MINUS:"−", PLUS:"+",
+                COMMA:",", PERIOD:".", SLASH:"/", BACKSLASH:"\\", SEMICOLON:";",
+                QUOTE:"单引号", BACKQUOTE:"反引号", LEFTBRACKET:"左方括号", RIGHTBRACKET:"右方括号",
+                NUMPAD:"小键盘", NUM_LOCK:"数字锁定", SCROLL_LOCK:"滚动锁定", PAUSE:"暂停"
+            };
+            return keys[name] || name;
+        }
+
+        // The v3 manual describes two rows and lists A/S/D twice. Read the
+        // final bindings after duplicate removal, including player overrides.
+        public static function shortcutGuide(input:InputManager):String {
+            var bound:Object = {};
+            for each (var action:Object in input.GetAvailableFunctions()) {
+                var keys:Array = [];
+                for each (var code:int in [action.PrimaryKey, action.SecondaryKey]) {
+                    if (code != InputManager.UNBOUNDKEY) keys.push(keyName(code, "键码 " + code));
+                }
+                bound[action.Name] = keys.length ? keys.join(" 或 ") : "未绑定";
+            }
+            var lines:Array = [];
+            for each (var pair:Array in [
+                ["Continue", "Show Menu"], ["Yes", "No"], ["History", "Cycle Background"],
+                ["Show Perks", "Level Up"], ["Appearance Page", "Show Stats"],
+                ["Data Menu"], ["Font Size+", "Font Size-"]
+            ]) {
+                var labels:Array = [];
+                for each (var name:String in pair) labels.push(actionTitle(name) + "：" + bound[name]);
+                lines.push(labels.join("　　"));
+            }
+            lines.push("「继续」也能触发部分返回、离开或放弃按钮；「是／否」只识别上排前两格的标准确认选项。");
+            lines.push("文本回顾会把最近的对话和你点过的选项合在一起显示，不会回退进度。");
+            lines.push("\n<b>底部选项</b>（从左到右，同一格的主键和备用键任选其一）");
+            var row:Array;
+            for (var r:int = 0; r < 3; r++) {
+                row = [];
+                for (var col:int = 1; col <= 5; col++) row.push(bound["Button " + (r * 5 + col)]);
+                lines.push(["上排","中排","下排"][r] + "：" + row.join("　"));
+            }
+            lines.push("\n<b>快速存读档</b>（依次对应第 1～5 栏）");
+            for each (var prefix:String in ["Quicksave ", "Quickload "]) {
+                row = [];
+                for (var slot:int = 1; slot <= 5; slot++) row.push(bound[prefix + slot]);
+                lines.push((prefix == "Quicksave " ? "保存：" : "读取：") + row.join("　"));
+            }
+            lines.push("「存档」按钮可见时才可用。快速保存会直接覆盖对应栏位，快速读取会放弃未保存的进度。浏览器若拦截功能键，请到「设置 → 按键设置」改绑。\n\n");
+            return lines.join("\n");
+        }

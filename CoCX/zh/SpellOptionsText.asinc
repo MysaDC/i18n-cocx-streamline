@@ -1,0 +1,86 @@
+    private function spellBloodPayment():Boolean {
+        return player.hasStatusEffect(StatusEffects.BloodMage) || player.hasPerk(PerkLib.BloodMage);
+    }
+
+    private function automaticSpellIntro():String {
+        var text:String = "<b>开战自动施法</b>\n只列出已学会的法术。开战时按下列顺序逐项判断，施放后立即扣费。";
+        if (player.statStore.hasBuff("Supercharged"))
+            text += "\n<b>过载充能期间，开战时跳过本页所有法术。</b>";
+        if (spellBloodPayment()) text += "\n血法师生效中，施法费用改从生命值扣除。";
+        else if (player.hasPerk(PerkLib.LastResort)) text += "\n「最后手段」生效中，法力不足时用生命值补差额。";
+        if (player.hasStatusEffect(StatusEffects.DarkRitual))
+            text += "\n<b>黑暗仪式：每施放一项，另扣生命上限的 10%（目前约 " + Math.round(player.maxHP() * 0.1) + " 点）。</b>";
+        return text;
+    }
+
+    private function automaticSpellLine(flag:int, title:String, buttonIndex:int, toggle:Function):void {
+        var cost:Number;
+        var effect:String;
+        var equipment:String = "";
+        var white:Boolean = false;
+        var black:Boolean = false;
+        switch (flag) {
+            case kFLAGS.AUTO_CAST_CHARGE_WEAPON_DISABLED:
+                white = true;
+                cost = CombatAbilities.ChargeWeapon.manaCost();
+                effect = "为近战武器附魔，命中时追加魔法伤害。";
+                if (player.weaponName == "fists" && !player.hasPerk(PerkLib.ImprovingNaturesBlueprintsNaturalWeapons))
+                    equipment = "空手时需要「改良自然蓝图（天生武器）」。";
+                break;
+            case kFLAGS.AUTO_CAST_CHARGE_R_WEAPON_DISABLED:
+                white = true;
+                cost = CombatAbilities.ChargeRWeapon.manaCost();
+                effect = "为远程武器附魔，强化射击。";
+                if (player.weaponRangeName == "nothing") equipment = "还没装备远程武器。";
+                break;
+            case kFLAGS.AUTO_CAST_CHARGE_ARMOR_DISABLED:
+                white = true;
+                cost = CombatAbilities.ChargeArmor.manaCost();
+                effect = "为护甲充能，暂时提高防御。";
+                if (player.isNaked() && (!player.haveNaturalArmor() || player.hasPerk(PerkLib.ImprovingNaturesBlueprintsNaturalArmor)))
+                    equipment = "当前装备不满足要求。穿上护甲或内衣即可。";
+                break;
+            case kFLAGS.AUTO_CAST_MIGHT_DISABLED:
+                black = true;
+                cost = CombatAbilities.Might.manaCost();
+                effect = player.hasStatusEffect(StatusEffects.FortressOfIntellect) ?
+                    "「智识堡垒」已开启，神力提高智力和体质。" : "神力暂时提高力量和体质。";
+                break;
+            case kFLAGS.AUTO_CAST_BLINK_DISABLED:
+                black = true;
+                cost = CombatAbilities.Blink.manaCost();
+                effect = "施放闪现，暂时提高速度。";
+                break;
+            case kFLAGS.AUTO_CAST_MANA_SHIELD_DISABLED:
+                // Zero base cost leaves only the grey spell floor. Avoid
+                // spellModGreyImpl(), which can inspect a combat target.
+                cost = player.hasPerk(PerkLib.BloodMage) ? 5 : 2;
+                effect = "开盾后用法力抵挡伤害。这里列出的是启动消耗，不含抵挡伤害的费用。";
+                break;
+        }
+
+        var limit:String;
+        if (white) limit = "欲望低于 " + combat.magic.getWhiteMagicLustCap();
+        else if (black) limit = "欲望至少 " + combat.magic.getBlackMagicMinLust();
+        else if (player.hasPerk(PerkLib.GrandGreyArchmage)) limit = "不限欲望";
+        else limit = "欲望 50～" + (player.maxLust() - 50) + "（含）";
+
+        // Automatic casting has its own school gate, followed by the
+        // spell's ordinary availability check. Neither changes the switch.
+        var path:String = "";
+        if ((white && player.hasPerk(PerkLib.HexKnowledge)) || (black && player.hasPerk(PerkLib.DivineKnowledge))) {
+            if (!player.hasPerk(PerkLib.HyperCasting) && !player.hasPerk(PerkLib.UltimateMagicEx))
+                path = "自动施放还需「超速施法」或「终极魔法（Ex）」。";
+            if (!player.hasPerk(PerkLib.Equilibrium) && !player.hasPerk(PerkLib.UltimateMagic))
+                path += "施放该系法术还需「均衡」或「终极魔法」。";
+        }
+        var manual:Boolean = Boolean(flags[flag]);
+        var price:String = cost + (spellBloodPayment() ? " 点生命" : " 点法力");
+        outputText("\n\n<b>" + title + "</b>　" + (manual ? "手动" : "自动") + "　" + price + "　" + limit);
+        if (path || equipment) outputText("\n" + path + equipment);
+        var tip:String = (manual ? "点击改为开战时自动施放。" : "点击改为手动施放。") + "\n" + effect;
+        tip += "\n按当前装备，施放消耗 " + price + "，要求：" + limit + "。" + path + equipment;
+        if ((white || black) && player.hasPerk(PerkLib.SelfbuffsProficiencyEx))
+            tip += "\n「自身增益专精（Ex）」会在效果结束且法力充足时自动续放，不受这个开关影响。";
+        addButton(buttonIndex, title, curry(toggle, flag)).hint(tip);
+    }

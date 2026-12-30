@@ -1,0 +1,144 @@
+    private function breathTicks():Boolean {
+        return player.hasPerk(PerkLib.BoomingVoice) &&
+            (player.perkv1(IMutationsLib.DrakeLungsIM) >= 1 || player.hasPerk(PerkLib.ThunderingEchoes));
+    }
+
+    private function breathHint(kind:String):String {
+        var text:String;
+        if (kind == "LustPoison") {
+            var drain:int = monster.plural ? 10 : 2;
+            if (player.hasPerk(PerkLib.ImprovedVenomGlandSu)) drain *= 2;
+            text = "喷出催情毒雾，造成欲望伤害，使目标体质降低 " + drain + " 点。";
+            if (monster.plural) text += "当前对手为群体，毒雾威力更强。";
+            if (monster is LivingStatue) text += "\n对这尊雕像无效。";
+            return text + "\n不消耗耐力，不与其他龙息共用冷却。";
+        }
+        var wet:Boolean = monster.hasStatusEffect(StatusEffects.DragonWaterBreath);
+        switch (kind) {
+            case "Acid":
+                text = "喷出强酸，造成酸液伤害并持续腐蚀目标。";
+                if (monster.hasStatusEffect(StatusEffects.AcidDoT)) text += "目标已被腐蚀，命中可延长并加深腐蚀。";
+                break;
+            case "BlackIce":
+                text = "喷出黑冰，分别造成寒冰和暗影伤害。";
+                break;
+            case "Fire":
+                text = "喷出龙焰，造成火焰伤害。";
+                if (monster.hasStatusEffect(StatusEffects.Sandstorm)) text += "沙暴使本次伤害减半。";
+                break;
+            case "Ice":
+                text = "喷出寒气，造成寒冰伤害。佩戴冬日围巾时威力提高 20%。";
+                break;
+            case "Lightning":
+                text = "喷射闪电，造成雷电伤害。" + (wet ? "目标已湿透，本次雷电伤害 ×5。" : "先用水流或毒汁龙息淋湿目标，雷电伤害可达 5 倍。");
+                break;
+            case "Darkness":
+                text = "喷出暗影，造成暗影伤害。即使敌人已经眩晕，这一击也有可能落空。";
+                break;
+            case "Poison":
+                var loss:Number = monster.spe >= 21 ? 20 : 20 - monster.spe;
+                text = "喷出毒液，造成毒素伤害。";
+                if (loss > 0) text += "按目标当前速度，命中时力量和速度各降低 " + loss + " 点。";
+                break;
+            case "Water":
+                text = "喷出激流，造成水属性伤害并淋湿目标。";
+                break;
+            case "PoisonousSap":
+                text = "喷出有毒树汁，造成毒、水、土三段伤害并淋湿目标。";
+                break;
+            case "Faerie":
+                var tier:int = player.perkv1(IMutationsLib.FeyArcaneBloodstreamIM);
+                var chance:int = tier >= 3 ? 80 : tier >= 2 ? 70 : 60;
+                text = "吐出紫焰，造成魔法伤害。每次有 " + chance +
+                    "% 的几率追加一种随机效果，最多 6 种，不重复。一次未触发就停止。";
+                break;
+            case "Royal":
+                text = "以咆哮发出冲击波，造成物理伤害。命中后还会使目标混乱、流血。";
+                break;
+            case "QuadElement":
+                text = "先蓄力 1 回合，再选「继续」释放火、冰、雷、暗四种元素，造成魔法伤害。释放时才开始冷却。";
+                break;
+        }
+        if (kind == "Water" || kind == "PoisonousSap")
+            text += "湿身时，雷霆龙息的雷电伤害 ×5；「放电」则会消耗湿身，使其眩晕 3 回合。";
+        if (kind != "Royal" && monster is LivingStatue) text += "\n对这尊雕像无效。";
+        else if (kind != "Royal" && monster.hasStatusEffect(StatusEffects.Shell)) text += "\n目标的护壳可挡下龙息。";
+        else text += "\n通常命中后眩晕 " + (kind == "Royal" ? "3～5" : "1～3") + " 回合，可延长已有眩晕。";
+
+        if (!breathTicks())
+            return text + "\n使用后，除淫毒龙息外的龙息都会冷却。当前冷却不随战斗回合缩短。";
+        var own:int = dragonBreathsCooldownManagement1();
+        var other:int = dragonBreathsCooldownManagement0();
+        // v3 gates the sap button on the faerie timer, not the sap timer.
+        if (kind == "PoisonousSap") text += "\n与妖精龙息共用冷却，本次使用后冷却计数为 " + other + "。";
+        else if (own == other) text += "\n使用后所有龙息的冷却计数为 " + own + "（淫毒龙息除外）。";
+        else text += "\n使用后冷却计数：本招 " + own + "，其他龙息 " + other + "（淫毒龙息除外）。";
+        if (kind == "QuadElement" && (player.perkv1(IMutationsLib.DrakeLungsIM) >= 3 ||
+            player.hasPerk(PerkLib.ThunderingEchoes))) text += "本招每回合结算两次冷却。";
+        return text;
+    }
+
+    private function breathWait(left:Number, dragon:Boolean = true):String {
+        if (!dragon && !player.hasPerk(PerkLib.BoomingVoice))
+            return "\n<b>仍在冷却。需要「洪钟之声」才能在战斗中按回合恢复。</b>";
+        if (dragon && !breathTicks())
+            return "\n<b>仍在冷却。按回合恢复需要「洪钟之声」，并有亚龙肺或「雷霆回响」。</b>";
+        return left > 0 ? "\n<b>冷却剩余计数：" + left + "。</b>" : "\n<b>冷却已归零，下次结算后解除。</b>";
+    }
+
+    // Non-dragon breath attacks have separate timers. The two sprays
+    // also have different scaling, despite sharing the English caption.
+    private function otherBreathHint(kind:String):String {
+        var text:String;
+        var base:int = 12;
+        var tier:int = 0;
+        var steady:Boolean = monster.hasPerk(PerkLib.Resolute);
+        switch (kind) {
+            case "Fenrir":
+            case "Yeti":
+                text = "喷吐寒气，造成寒冰伤害。";
+                if (kind == "Fenrir") {
+                    text += (monster.hasPerk(PerkLib.EnemyGroupType) || monster.hasPerk(PerkLib.EnemyLargeGroupType)) ?
+                        "当前对手为敌群，威力 ×5。" : "对敌群威力 ×5。";
+                } else {
+                    if (player.perkv1(IMutationsLib.YetiFatIM) >= 1) text += "雪怪脂肪使威力提高 50%。";
+                    if (player.perkv1(IMutationsLib.YetiFatIM) >= 3) tier = 1;
+                }
+                if (combat.wearingWinterScarf()) text += "冬日围巾使威力提高 20%。";
+                text += steady ? "目标有「坚毅」，无法冻结。" : "命中可冻结目标 " + (3 + tier) + " 回合。";
+                break;
+            case "Hydra":
+                var heads:int = player.statusEffectv1(StatusEffects.HydraTailsPlayer);
+                text = "每个头各喷一次酸液。当前共 " + heads + " 次，伤害取决于徒手攻击和体质。" +
+                    "每次命中都会加深酸蚀，使后续物理攻击更有效。不会额外造成眩晕。";
+                break;
+            case "Toxic":
+                text = "喷吐毒雾，造成毒素伤害。" + (monster.hasStatusEffect(StatusEffects.PoisonDoT) ?
+                    "目标已中毒，毒效延长 1 回合。" : "命中后持续中毒 3 回合。");
+                break;
+            case "Phoenix":
+                text = "喷出凤凰火焰，造成火焰伤害。" +
+                    (steady ? "目标有「坚毅」，无法击晕。" : "通常可使目标眩晕 1 回合。");
+                break;
+            case "Azureflame":
+                text = "喷出苍蓝火焰，造成火焰伤害并灼烧目标。";
+                if (player.perkv1(IMutationsLib.CaveWyrmLungsIM) >= 3)
+                    text += steady ? "目标有「坚毅」，无法击晕。" : "洞窟亚龙肺可使目标眩晕 1 回合。";
+                break;
+            case "Hollow":
+                base = 8;
+                text = "用智力和智慧强化酸液，命中后持续腐蚀目标，使其更易受到物理伤害。";
+                break;
+            case "Wyrm":
+                text = "用力量和体质强化酸液，命中后持续腐蚀目标，使其更易受到物理伤害。";
+                break;
+        }
+        if (monster is LivingStatue) text += "\n对这尊雕像无效。";
+        else if (monster.hasStatusEffect(StatusEffects.Shell)) text += "\n目标的护壳可挡下这一击。";
+        if (kind == "Wyrm") return text + "\n无冷却，可连续使用。";
+        if (kind == "Hollow" || kind == "Hydra") text += "\n疲劳消耗：" + spellCost(40) + "。";
+        if (!player.hasPerk(PerkLib.BoomingVoice)) return text + "\n未学会「洪钟之声」，战斗中冷却不随回合缩短。";
+        var timer:int = base - combat.breathSpecialsCooldown(tier);
+        if (player.hasPerk(PerkLib.NaturalInstincts)) timer--;
+        return text + "\n独立冷却，初始计数 " + Math.max(0, timer) + "。";
+    }

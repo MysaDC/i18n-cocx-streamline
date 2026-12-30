@@ -1,0 +1,19 @@
+{
+ "Buy price per item:": "单价：",
+ "Sell price per item:": "卖出单价：",
+ "Whole stack:": "整组：",
+ "Remaining stock:": "库存：",
+ "Funds available:": "持有：",
+ "Balance after purchase:": "购买后余额：",
+ "Order total:": "总价：",
+ "Confirm this purchase?": "确定购买吗？",
+ "Sell every eligible item in the selected storage, including other pages.": "卖出所选储物空间中所有可出售的物品，包括其他页面的物品。",
+ "Pay with gems or trade one bottle of Alraune nectar.": "可以用宝石购买，也可以用一瓶花妖蜜交换。",
+ "Paying with gems requires more than the exact price.": "若用宝石支付，余额须高于标价。",
+ "This fine crystal vial is filled with a thick amber liquid that glitters dully in the light. You can smell a sweet scent, even though it is tightly corked.": "精致的水晶瓶里盛着浓稠的琥珀色液体，在光下泛着微光。瓶塞封得很紧，却挡不住一缕甜香。",
+ "This fine crystal vial is filled with a thick amber liquid that glitters in the light. You can smell a sweet scent, even though it is tightly corked.": "精致的水晶瓶里盛着浓稠的琥珀色液体，迎光一照，晶莹闪烁。瓶塞封得很紧，却挡不住一缕甜香。",
+ "@v3:classes/classes/Scenes/NPCs/TifaHive.as:302.1": "蜂娘们将琥珀熔化锻打。不到一小时，就为你量身制成了崭新的",
+ "@v3:classes/classes/Scenes/NPCs/TifaHive.as:302.2": "！",
+ "@v3:classes/classes/Scenes/NPCs/TifaHive.as:311.1": "蜂娘们反复锻打、淬炼，让琥珀装备更加坚固。不到一小时，你的",
+ "is ready for use!": "便强化完毕，可以使用了！"
+}

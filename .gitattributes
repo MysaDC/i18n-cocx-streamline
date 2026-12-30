@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.png binary
+*.ttf binary
+*.py text diff=python
+*.ps1 text eol=crlf
+*.json text
+*.as text diff=cpp
+*.asinc text diff=cpp
+/CoCX/zh/baseline.json -diff -merge

@@ -1,0 +1,201 @@
+"""Localize display strings on the v3 settings and key-binding screens."""
+import re
+from pathlib import Path
+
+
+# The general UI pass has already wrapped outputText literals. Only override
+# their scope in settings; keep the original callback and all arguments intact.
+_TRANSLATED = re.compile(r'Han\.tr\(("(?:[^"\\\n]|\\.)*")(?:,"p0")?\)')
+_BUTTON = re.compile(r'(\baddButton(?:Disabled|IfTrue)?\(\d+,\s*)("(?!Back")[^"]+")')
+
+
+def _scope(text):
+    text = _TRANSLATED.sub(r'Han.tr(\1,"settings")', text)
+    return _BUTTON.sub(r'\1Han.tr(\2,"settings")', text)
+
+
+def _switch_labels(s):
+    # Match display arguments only. The flag and callback after the label
+    # stay untouched; scaling switches use "old/new", just like the body.
+    def label(m):
+        flag = m[2]
+        states = '"·新版" : "·旧版"' if flag.endswith('_SCALING') else '"·开" : "·关"'
+        return m[1] + ' + (flags[kFLAGS.' + flag + '] ? ' + states + ')'
+    return re.sub(r'(Han\.tr\("[^"]+","settings"\))(?=, toggle(?:Flag)?, kFLAGS\.(\w+))', label, s)
+
+
+def _gameplay(s):
+    # A difficulty selector originally explains only the current setting.
+    # Give each other button its own existing description, in the same order.
+    for tier, count in [(1, 6), (2, 7)]:
+        start = s.index(f'public function difficultySelectionMenu{tier}(')
+        end = s.index(f'public function chooseDifficulty{tier}(', start)
+        page = s[start:end]
+        effects = re.findall(r'if \(flags\[[^\n]+?\) outputText\((Han\.tr\("[^\n]+?,"settings"\))\);', page)
+        for index in range(count):
+            if tier == 1:
+                # Han.tr skips punctuation and numbers. Both button states
+                # need a scoped lookup key containing a letter.
+                page = page.replace(f'Han.tr("-{index}-","settings")',
+                                    f'Han.tr("Primary:{index}","settings")')
+            action = f', chooseDifficulty{tier}, {index})'
+            page = page.replace(action + ';', action + '.hint(' + effects[index] + '.replace(/^\\s+/, ""));')
+        s = s[:start] + page + s[end:]
+    s = s.replace('toggleXPBankingOn : toggleXPBankingOff);',
+                  '''toggleXPBankingOn : toggleXPBankingOff).hint(flags[kFLAGS.EXP_BANKING] > 0 ?
+                "开启后，战斗经验可以继续累积，综合难度降低一级。" :
+                "关闭后，结算战斗经验时最多保留升级所需经验的 3 倍。已超出的经验也会被扣除。综合难度提高一级。");''')
+    s = s.replace('addButton(7, Han.tr("Hunger (On)","settings"), enableHungerModifierForReal);',
+                  '''addButton(7, flags[kFLAGS.HUNGER_ENABLED] == 1 ? "仅保留饥饿" :
+                Han.tr("Hunger (On)","settings"), enableHungerModifierForReal);''')
+    s = s.replace('addButton(6, Han.tr("Hunger (Off)","settings"), disableHungerModifierForReal);',
+                  '''addButton(6, Han.tr("Hunger (Off)","settings"), disableHungerModifierForReal)
+                .hint("同时关闭饥饿和写实模式。");''')
+    s = s.replace('addButton(5, Han.tr("Gameplay(2)","settings"), settingsScreenGameSettings2);',
+                  '''addButton(5, Han.tr("Gameplay(2)","settings"), settingsScreenGameSettings2)
+                .hint("调整调试、恶搞、降低择偶标准、只增不减、永久节日和属性加成算法。");''')
+    s = s.replace('addButton(4, Han.tr("Controls","settings"), displayControls);',
+                  '''addButton(4, Han.tr("Controls","settings"), displayControls)
+                .hint("自定义主键和备用键。要查看当前键位，请回主菜单打开「游戏指南」。");''')
+    s = s.replace('Han.tr("Toggle Debug","settings"), toggleDebug)',
+                  'Han.tr("Toggle Debug","settings") + (debug ? "·开" : "·关"), toggleDebug)')
+    s = s.replace('Han.tr("Worms","settings"), toggleWormsMenu)',
+                  '''Han.tr("Worms","settings") + (player.hasStatusEffect(StatusEffects.WormsOff) ?
+                "·关" : player.hasStatusEffect(StatusEffects.WormsHalf) ? "·减半" : "·开"), toggleWormsMenu)''')
+    s = s.replace('Han.tr("Mindbreaker","settings"), toggleMindbreaker,',
+                  '''Han.tr("Mindbreaker","settings") + (Mindbreaker.MindBreakerQuest ==
+                Mindbreaker.QUEST_STAGE_MBOFF ? "·关" : "·开"), toggleMindbreaker,''')
+    s = s.replace('sp.option(1, "ON", "[font-blue]<b>ON, Manual Increase',
+                  'sp.option(1, "手动指定", "[font-blue]<b>ON, Manual Increase')
+    s = s.replace('Han.tr("Automatic Leveling","settings"), toggleSetting,',
+                  'Han.tr("Automatic Leveling","settings") + (settings.autoLevel ? "·开" : "·关"), toggleSetting,')
+    return _switch_labels(s)
+
+
+def _persist_switches(patch):
+    # Use the existing CoC_Main record so reload, new games and browser
+    # backups share the same options. Restore flags without replaying clicks.
+    patch('classes/GlobalFlags/kFLAGS.as',
+          ('SILLY_MODE_ENABLE_FLAG, SCENEHUNTER_PRINT_CHECKS,',
+           '''SILLY_MODE_ENABLE_FLAG, LOW_STANDARDS_FOR_ALL, HYPER_HAPPY,
+	SCENEHUNTER_PRINT_CHECKS, SCENEHUNTER_SHORT_PREG,'''))
+    patch('classes/GameSettings.as',
+          ('flags[flagID] = !flags[flagID];',
+           '''flags[flagID] = !flags[flagID];
+		if (flagID == kFLAGS.LOW_STANDARDS_FOR_ALL || flagID == kFLAGS.HYPER_HAPPY)
+			CoC.instance.saves.savePermObject(false);'''))
+    patch('classes/SceneHunter.as',
+          ('flags[kFLAGS.SCENEHUNTER_SHORT_PREG] = !flags[kFLAGS.SCENEHUNTER_SHORT_PREG];',
+           '''flags[kFLAGS.SCENEHUNTER_SHORT_PREG] = !flags[kFLAGS.SCENEHUNTER_SHORT_PREG];
+        CoC.instance.saves.savePermObject(false);'''))
+    patch('classes/Saves.as',
+          ('saveFile.data.permObjVersionID = CoC.instance.permObjVersionID;',
+           '''saveFile.data.permObjVersionID = CoC.instance.permObjVersionID;
+        if (!isFile) saveFile.flush();'''),
+          ('loadGameObject(tmpObj);', 'loadGameObject(tmpObj);\n\t\tloadPermObject(true);'))
+
+
+def apply(c, patch, addhan, *, extras=True):
+    if extras:
+        _persist_switches(patch)
+    # Translate before composing the header. The description and tooltip must
+    # see identical parser markup both initially and after an option changes.
+    patch('coc/view/SettingsPanel.as',
+          ('new SettingObj(name, getter, setter)',
+           'new SettingObj(Han.tr(name,"settings"), getter, setter)'),
+          ('currentSetting.name+": "+description',
+           'currentSetting.name+"："+Han.tr(description,"settings")'),
+          ('new OptionObj(name, description, selectedFn, clickFn, enabledFn)',
+           'new OptionObj(Han.tr(name,"settings"), Han.tr(description,"settings"), selectedFn, clickFn, enabledFn)'),
+          ('header.htmlText = setting.descriptionFn();',
+           'header.htmlText = Han.layout(setting.descriptionFn());'))
+
+    patch('classes/GameSettings.as',
+          ('return "Font Size: " + (settings.customFontSize || "Default")',
+           'return Han.tr("Font Size:","settings") + (settings.customFontSize || Han.tr("Default","settings"))'),
+          ('"Watersports "+(flags[kFLAGS.WATERSPORTS_ENABLED] < 1? "OFF" : "ON")',
+           'Han.tr("Watersports","settings")+"："+Han.tr(flags[kFLAGS.WATERSPORTS_ENABLED] < 1 ? "OFF" : "ON","settings")'),
+          ('"Mindbreaker "+(Mindbreaker.MindBreakerQuest == Mindbreaker.QUEST_STAGE_MBOFF? "OFF":"ON")',
+           'Han.tr("Mindbreaker","settings")+"："+Han.tr(Mindbreaker.MindBreakerQuest == Mindbreaker.QUEST_STAGE_MBOFF ? "OFF" : "ON","settings")'))
+    p = c / 'classes/GameSettings.as'
+    s = _scope(p.read_text(encoding='utf-8-sig'))
+    # In v3 the wrath warning is the second line of six concatenated prompts.
+    warning = '" If you want to spellcast or use magic specials, you have to pay attention to your accumulated wrath. Additionally, the negative effects of internal mutations begin immediately."'
+    s = s.replace(warning, 'Han.tr(' + warning + ',"settings")')
+    s = re.sub(r'\.hint\(("[^"\\\n]+")\)', r'.hint(Han.tr(\1,"settings"))', s)
+    s = s.replace('flags[kFLAGS.EXP_BANKING] > 0 ? "Exp Banking (On)" : "Exp Banking (Off)"',
+                  'flags[kFLAGS.EXP_BANKING] > 0 ? "开启经验储存" : "关闭经验储存"')
+    addhan(p, _gameplay(s))
+
+    p = c / 'classes/SceneHunter.as'
+    s = p.read_text(encoding='utf-8-sig')
+    end = s.index('public function toggle(flag:int)')
+    s = _switch_labels(_scope(s[:end])) + s[end:]
+    s = s.replace('Han.tr("ShortPreg","settings"), toggleShortPreg)',
+                  'Han.tr("ShortPreg","settings") + (flags[kFLAGS.SCENEHUNTER_SHORT_PREG] ? "·开" : "·关"), toggleShortPreg)')
+    s = s.replace('Han.tr("Polygamy","settings"), togglePolygamy)',
+                  'Han.tr("Polygamy","settings") + (polygamy ? "·开" : "·关"), togglePolygamy)')
+    # These strings occur in prompts only. Never translate compareBy itself:
+    # findCock checks its raw value. Its lower bound is inclusive.
+    s = s.replace('"Requires dick " + compareBy + " less than "',
+                  '"需要阴茎" + Han.tr(compareBy,"settings") + "小于 "')
+    s = s.replace('"Requires dick " + compareBy + " greater than "',
+                  '"需要阴茎" + Han.tr(compareBy,"settings") + "至少为 "')
+    s = s.replace('" but less than " + totalMax', '" 且小于 " + totalMax')
+    s = s.replace('" and less than " + bigMin', '" 且小于 " + bigMin')
+    s = s.replace('"Not enough dicks." + (maxSize2 >= 0 ? "Requires another cock fitting "+maxSize2+" "+compareBy',
+                  '"符合条件的阴茎数量不足。" + (maxSize2 >= 0 ? "还需要一根" + Han.tr(compareBy,"settings") + "小于 " + maxSize2 + " 的阴茎。"')
+    s = s.replace(' + " " + compareBy);', ' + "（" + Han.tr(compareBy,"settings") + "）");')
+    s = s.replace(' + " or " + bigMin', ' + " 或 " + bigMin')
+    # The actual bounds are inclusive, after applying corruption tolerance.
+    s = s.replace('''"You're too corrupted for it! (req. corruption less than " + maxForPure + ")"''',
+                  '"腐化值不能超过 " + maxForPure + "。当前：" + player.cor + "。"')
+    s = s.replace('''"You're too pure to even think of it! (req. corruption more than " + minForCor + ")"''',
+                  '"腐化值至少需达到 " + minForCor + "。当前：" + player.cor + "。"')
+    s = s.replace('print("Loss scene (random) check failed: " + arr[3]);',
+                  'print("随机战败场景未通过判定：" + Han.tr(arr[3],"settings"));')
+    s = re.sub(r'\bprint\(("(?:Failed|Passed\?)[^"]*")', r'print(Han.tr(\1,"settings")', s)
+    # The numeric size in a prompt may be a length, a width or the game's
+    # area score. The latter is a unitless gate shared with the stats page.
+    begin = s.index('public function selectFitNofit(')
+    end = s.index('public function get lossSelect()', begin)
+    size = s[begin:end]
+    size = re.sub(r'(?<=\+ )(bigMin|smallMax|totalMax|maxSize2?)\b',
+                  r'displayThreshold(\1, compareBy)', size)
+    for old, label in [('Big', '大号'), ('Medium', '中号'), ('Small', '小号')]:
+        size = size.replace(', "' + old + '",', ', "' + label + '",')
+    s = s[:begin] + '''private function displayThreshold(value:Number, compareBy:String):String {
+        return compareBy == "length" || compareBy == "thickness" ? Han.dimension(value) : String(value);
+    }
+
+    ''' + size + s[end:]
+    addhan(p, s)
+
+    # BoundControlMethod.Name also identifies the callback in old saves. Use
+    # one display-only formatter for both the list and its key capture prompt.
+    p = c / 'classes/display/BindingPane.as'
+    s = p.read_text(encoding='utf-8-sig')
+    s = s.replace('_textFormatLabel.size = 20;', '_textFormatLabel.size = 20;\n\t\t\t_textFormatLabel.font = "CoCXHan";')
+    s = re.sub(r'(?m)^(\s*)newLabel\.htmlText = .*?;$',
+               r'\1newLabel.htmlText = "<b>" + actionTitle(_functions[i].Name) + "：</b>";', s)
+    s = re.sub(r'(helpLabel\.htmlText \+?= )(?:Han\.tr\()?("[^"\n]+")\)?;',
+               r'\1Han.tr(\2,"settings");', s)
+    first = s.index('private static function humanize(')
+    last = s.index('// Build the keyCode', first)
+    s = s[:first] + Path(__file__).with_name('ControlText.asinc').read_text('utf-8').strip() + '\n\t\t' + s[last:]
+    s = re.sub(r'_keyDict\[(_functions\[i\]\.(?:Primary|Secondary)Key)\]', r'bindingLabel(\1)', s)
+    addhan(p, s)
+    patch('classes/display/BindDisplay.as', ("font: 'Times New Roman'", "font: 'CoCXHan'"))
+    patch('coc/view/CoCButton.as', ("ButtonKeyFontName:String = 'Arial'", "ButtonKeyFontName:String = 'CoCXHan'"))
+    p = c / 'classes/MainMenu.as'
+    s = p.read_text(encoding='utf-8-sig').replace('import coc.view.MainView;',
+                                                'import coc.view.MainView;\nimport classes.display.BindingPane;')
+    first = s.index('outputText(Han.tr("<b>Controls:</b>')
+    last = s.index('\n', first)
+    s = s[:last] + '\n\t\toutputText(BindingPane.shortcutGuide(CoC.instance.inputManager));' + s[last:]
+    addhan(p, s)
+    p = c / 'classes/InputManager.as'
+    s = re.sub(r'(?m)^(\s*)_mainText\.htmlText = .*Hit the key that you want to bind.*?;$',
+               r'\1_mainText.htmlText = "<b>请为「" + BindingPane.actionTitle(funcName) + "」按下新的" + (isPrimary ? "主键" : "备用键") + "。</b>";',
+               p.read_text(encoding='utf-8-sig'))
+    addhan(p, s)

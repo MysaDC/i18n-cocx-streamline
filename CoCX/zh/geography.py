@@ -1,0 +1,458 @@
+"""Use one place glossary for UI labels and previously translated narrative."""
+import re
+from pathlib import Path
+from index import lexer
+
+
+def localize_places(dictionary, glossary):
+    # Only touch authored translations, never a save value, a player name, a
+    # quest ID, a markup attribute, or a string that the game compares.
+    names = dict(glossary)
+    names.update({
+        'Owca 村': glossary['Owca'],
+        'Owca村': glossary['Owca'],
+        'He\'Xin\'Dao 村': glossary["He'Xin'Dao"],
+        'Marae 湖': '玛蕾湖',
+        '冰川裂谷': '冰川裂隙',
+    })
+    choices = '|'.join(map(re.escape, sorted(names, key=len, reverse=True)))
+    word = r'(?<![A-Za-z0-9_/])(?:' + choices + r')(?![A-Za-z0-9_/])'
+    find_name = re.compile(word)
+    token = re.compile(r'https?://[^\s<]+|<[^>]*>|\[[^\[\]]*\]|'
+                       r'(?:(?<=[\u3400-\u9fff，。！？：、（「“]) )?(?P<place>' + word +
+                       r')(?: (?=[\u3400-\u9fff，。！？：、）」”]))?')
+
+    def render(match):
+        return names[match['place']] if match['place'] else match[0]
+
+    for key, text in dictionary.items():
+        if find_name.search(text):
+            dictionary[key] = token.sub(render, text)
+
+
+def _dungeon_hints(menu, source, patch):
+    # Each tooltip is assembled from several English literals. Translating
+    # the joined lines loses the two-part laboratory and tower endings.
+    awards = {}
+    block = source[source.index('public function possibleToGainAscensionPointsDungeons()'):
+                   source.index('public function possibleToGainAscensionPointsQuests()')]
+    for check, score in re.findall(r'if \(SceneLib\.dungeons\.(check\w+Clear)\(\)\) '
+                                    r'performancePointsPredictionDungeons(?:\+\+| \+= (\d+));', block):
+        awards[check] = int(score or 1)
+
+    def reward(check, title='飞升特质点'):
+        amount = awards[check]
+        return (f' + "\\n{title}：{amount} 点" + (SceneLib.dungeons.{check}() '
+                '? "（已计入）" : "（尚未计入）")')
+
+    def render(m):
+        raw = m[1]
+        check = re.search(r'SceneLib\.dungeons\.(check\w+Clear)\(\)', raw)
+        if not check:
+            return m[0]
+        key = check[1]
+        text = lexer.sub(lambda t: 'Han.tr('+t[0]+',"p0")'
+                         if t[0].startswith('"') and t[0] != '""' else t[0], raw)
+        if key == 'checkEbonLabyrinthClear':
+            text += (r' + "\n最深探索至第 " + flags[kFLAGS.EBON_LABYRINTH_RECORD] + " 间，"'
+                     r' + "达到第 " + SceneLib.dungeons.clearRoomEL() + " 间计分。"')
+        if key == 'checkHiddenCaveClear':
+            text += reward(key, '飞升特质点·主区') + reward('checkHiddenCaveHiddenStageClear', '隐藏区域')
+        elif key in awards:
+            text += reward(key)
+        return '.hint(' + text + ');'
+
+    first = menu.index('private function dungeons():void')
+    menu = menu[:first] + re.sub(r'\.hint\(([^\n]+)\);', render, menu[first:])
+    entry = 'entranceToRiverDungeon);'
+    patch('classes/Scenes/Places/HeXinDao.as',
+          (entry, 'entranceToRiverDungeon).hint((flags[kFLAGS.NEISA_FOLLOWER] == 0 '
+           '? "先去洞口和守卫交谈，了解组队要求。" : "与队友一起进入地下城。")'
+           + reward('checkRiverDungeon1stFloorClear', '第一层·飞升特质点') + ');'))
+    return menu
+
+
+def _restaurant(patch):
+    # Meals share a single status. The first hour elapses when dining;
+    # subsequent visits replace the previous course and its resistances.
+    patch('classes/Scenes/Places/HeXinDao.as',
+          ('restaurantShiraOfTheEast);',
+           '''restaurantShiraOfTheEast).hint("东方希拉餐馆。每餐 1 块灵石，耗时 1 小时。\\n现有灵石：" +
+                flags[kFLAGS.SPIRIT_STONES] + " 块　已用餐：" + SceneLib.chichiScene.RestaurantMeals + " 次。");'''),
+          ('chichiTalks);',
+           '''chichiTalks).hint("和 Chi Chi 聊 5 分钟，不用点餐。\\n" +
+                (SceneLib.chichiScene.RestaurantMeals < 5 ? "用餐满 5 次可以聊聊她的厨艺和出身。" :
+                 SceneLib.chichiScene.RestaurantMeals < 10 || flags[kFLAGS.CHI_CHI_AFFECTION] < 5 ?
+                 "新话题：用餐 " + SceneLib.chichiScene.RestaurantMeals + " / 10 次，好感 " +
+                 flags[kFLAGS.CHI_CHI_AFFECTION] + " / 5。" : "她有话想主动跟你说。"));'''),
+          ('addButton(0, Han.scene("Dumpling","Places/HeXinDao"), orderFood,',
+           '''var previousMeal:Number = player.statusEffectv1(StatusEffects.ShiraOfTheEastFoodBuff1);
+            if (previousMeal > 0) outputText("\\n\\n再次点餐会替换上次用餐的效果（还剩 " + previousMeal + " 小时）。");
+            addButton(0, Han.scene("Dumpling","Places/HeXinDao"), orderFood,'''),
+          *((f'restaurantSpicing,"{level}");',
+             f'restaurantSpicing,"{level}").hint("{bonus}\\n用餐消耗 1 块灵石，耗时 1 小时，基础充饥量 100 点。");')
+            for level, bonus in [('mild', '火焰抗性 +30%。'), ('spicy', '火焰抗性和冰霜抗性各 +15%。'),
+                                 ('inferno', '冰霜抗性 +30%。')]))
+    patch('classes/PlayerInfo.as',
+          (r'''statEffects += Han.tr("Eating in 'Shira of the east' restaurant effect - ") + player.statusEffectv1(StatusEffects.ShiraOfTheEastFoodBuff1) + Han.tr(" hours remaining. (Increased stats and elemental resistance)\n");''',
+           r'''{
+            var fireMeal:Number = player.statusEffectv2(StatusEffects.ShiraOfTheEastFoodBuff1);
+            var iceMeal:Number = player.statusEffectv3(StatusEffects.ShiraOfTheEastFoodBuff1);
+            statEffects += "<b>东方希拉餐馆</b>　剩余 " + player.statusEffectv1(StatusEffects.ShiraOfTheEastFoodBuff1) +
+                " 小时（属性加成" + (fireMeal ? "，火焰抗性 +" + fireMeal + "%" : "") +
+                (iceMeal ? "，冰霜抗性 +" + iceMeal + "%" : "") + "）\n";
+        }'''))
+
+
+def _explore(s):
+    # Both menu layouts use these ButtonData builders. In v3 most gates
+    # read areaLevel, but the active events in Forest and Mountain have
+    # their own thresholds (not the unused canDiscover methods).
+    start = s.index('private function btnExploreForestOutskirts')
+    end = s.index('private function canMeetXuviel', start)
+    routes = s[start:end]
+
+    def level(m):
+        ref = m[1]
+        if ref == 'SceneLib.lake.discoverLevel':
+            return ''
+        if ref == 'SceneLib.forest.areaLevelDeepwoods':
+            return r' + "\n发现需要探索等级 7。幽林的区域等级为 " + ' + ref + ' + "。"'
+        if ref == 'SceneLib.highMountains.areaLevel':
+            return r' + "\n发现需要探索等级 55。高山的区域等级为 " + ' + ref + ' + "。"'
+        message = r' + "\n发现需要探索等级 " + ' + ref + ' + "。"'
+        if ref == 'SceneLib.cliffs.areaLevel':
+            message += r' + "\n进入前还得设置开战时自动升空。"'
+        if ref == 'SceneLib.lightlessReach.areaLevel':
+            message += r' + "\n进入前还得备好火把，或具备夜视、黑暗亲和、火影亲和中的一项。"'
+        return message
+
+    routes = re.sub(r'\s*\+\s*Han\.scene\(" \(Lvl ","Exploration"\)\s*\+\s*(SceneLib\.\w+\.\w+)\s*\+\s*"\+）"', level, routes)
+    # Use the original discovery predicates without calling the randomized
+    # encounter picker. Flags and counts change only in discover/tryDiscover.
+    summary = r'''private function worldExploreHint():String {
+            var names:Array = [];
+            if (SceneLib.lake.canDiscover()) names.push("湖畔");
+            if (SceneLib.forest.canDiscoverOuter()) names.push("森林外围");
+            if (SceneLib.desert.canDiscoverOuter()) names.push("沙漠外围");
+            if (SceneLib.battlefiledboundary.canDiscover()) names.push("战场边缘");
+            if (SceneLib.mountain.canDiscoverHills()) names.push("丘陵");
+            if (SceneLib.plains.canDiscover()) names.push("平原");
+            if (SceneLib.swamp.canDiscover()) names.push("沼泽");
+            if (SceneLib.blightridge.canDiscover()) names.push("枯萎山脊");
+            if (SceneLib.beach.canDiscover()) names.push("海滩");
+            if (SceneLib.caves.canDiscover()) names.push("洞穴");
+            if (names.length) return "\n当前可在这里发现：" + names.join("、") + "。";
+            if (flags[kFLAGS.ALVINA_FOLLOWER] < 1) return "\n留意路上那位黑发、身穿长袍的女子。";
+            return "\n将鼠标移到灰色的地区按钮上，可查看从哪里出发。";
+        }
+
+        private function underwaterHint():String {
+            var tip:String = "\n进入水下战斗时，";
+            if (player.canSwimUnderwater()) tip += "你能在水下呼吸。";
+            else {
+                tip += player.hasPerk(PerkLib.OperraticOperator) ?
+                    "你能屏息 5 回合，此后每回合会因缺氧而受伤。" : "你每回合都会因缺氧而受伤。";
+                tip += "可事先服用气息草，或戴上水下呼吸器、魔法珊瑚珍珠项链。";
+            }
+            if (player.hasPerk(PerkLib.AffinityIgnis)) tip += "\n亲和（火精灵）：每回合还会受到水属性伤害。";
+            return tip;
+        }
+
+        '''
+    s = s[:start] + summary + routes + s[end:]
+    mark = 'if (settings.exploreMenuStyle == 1) {'
+    s = s.replace(mark, r'''outputText("发现区域看探索等级：" + adjustedPlayerLevel() + "　　寻敌看角色等级：" + player.level + "\n");
+            ''' + mark, 1)
+    hint = 'Han.scene("Explore to find new regions or visit any discovered regions.","Exploration")'
+    s = s.replace(hint, hint + ' + worldExploreHint()')
+    # Higher hunts lead straight to combat, not to a map. Preserve the
+    # disabled reason when the level check fails, even with a combat bonus.
+    for n, phrase in [
+        (31, "the weakest"), (51, "weaker"), (70, "below-average"),
+        (95, "slightly above-average"), (125, "strong"),
+    ]:
+        hint = f'Han.scene("Explore to find {phrase} new enemies.","Exploration")'
+        if n == 31:
+            s = s.replace(hint, hint + ' + (flags[kFLAGS.ANGELIC_FRACTION_TOGGLE] == 0 ? "、低阶天使，各占 25%。" : "，各占三分之一。")')
+        if n >= 70:
+            s = s.replace(hint, hint + ' + underwaterHint()')
+        req = f'Han.scene("Req. lvl {n}+","Exploration")'
+        s = s.replace(req, req + ' + "当前角色等级：" + player.level + "。"')
+    s = s.replace('pocketwatchdiscoveryYes, Han.scene("Req. something \'super\'.","Exploration"), player.superPerkPoints > 0);',
+                  'pocketwatchdiscoveryYes, Han.scene("Req. something \'super\'.","Exploration"), player.superPerkPoints > 0, '
+                  '"献出 1 点超级特质点，获得怀表。在营地可用它合并特质。\\n剩余点数：" + player.superPerkPoints + " → " + (player.superPerkPoints-1));')
+    return re.sub(r'"Next", (explorePage|goBackToPage)', r'"下一页", \1', s)
+
+
+def _shrine(patch):
+    anchor = 'public function meditateAtKitsuneShrine():int {'
+    patch('classes/Scenes/Areas/Forest/KitsuneScene.as',
+          (anchor, Path(__file__).with_name('KitsuneText.asinc').read_text('utf-8') + '\n        ' + anchor),
+          (', meditateLikeAKitsuneEhQuestionMark);',
+           ', meditateLikeAKitsuneEhQuestionMark).hint(shrineMeditationHint());'),
+          (', offeringToTaoth);', ', offeringToTaoth).hint(starOfferingHint(SphereMastery));'),
+          (', takeAKitsuneStatue);',
+           ''', takeAKitsuneStatue).hint("拿走金雕像会增加欲望。在归还前，这座神社不能再冥想。" +
+                  (player.hasPerk(PerkLib.StarSphereMastery) ? "营地神社的祭坛需要这尊金雕像。" : "建议先在这里凝成星珠。"));'''),
+          (', putKitsuneStatueBack);',
+           ', putKitsuneStatueBack).hint("交还一尊金雕像，便可再次在此冥想。");'))
+    patch('classes/Scenes/Camp.as',
+          ('"Meditate at the [camp] Kitsune Shrine."',
+           '"在营地神社冥想 1 小时。\\n" + SceneLib.kitsuneScene.shrineMeditationHint()'))
+    anchor = 'public function kitsuneshrine():void {'
+    patch('classes/Scenes/Camp/CampUpgrades.as',
+          (anchor, '''private function shrineBuildHint():String {
+        var stage:int = flags[kFLAGS.CAMP_UPGRADES_KITSUNE_SHRINE];
+        if (stage < 1) return "先花 1 小时选址，不需要材料。完工前还需金雕像和「星珠精通」。";
+        if (stage == 3) {
+            if (!player.hasPerk(PerkLib.StarSphereMastery)) return "先在幽林的妖狐神社凝成星珠，学会「星珠精通」。若已取走金雕像，先归还才能冥想。";
+            if (!player.hasItem(useables.GLDSTAT)) return "还需要一尊金雕像。可去幽林的妖狐神社取走。";
+            return "立即把金雕像放上祭坛。此后可在营地冥想，幽林的神社仍缺少雕像。";
+        }
+        var helpers:int = getHelpers().count;
+        var time:int = (stage == 1 ? 2 : 1) * (helpers > 1 ? 1 : helpers == 1 ? 2 : 4);
+        return (stage == 1 ? "建造神社：木材 500、钉子 200、石料 100。" : "搭建祭坛：木材 200、钉子 100。") +
+            "\\n耗时 " + time + " 小时，开工前需预留 " + usedFatigue(stage == 1 ? 300 : 200) + " 点疲劳额度。";
+    }
+
+    ''' + anchor),
+          ('Han.scene("Build a kitsune shrine at the camp. (Req. ","Camp/CampUpgrades")+usedFatigue(200)+"~"+usedFatigue(300)+Han.scene(" fatigue)","Camp/CampUpgrades")', 'shrineBuildHint()'),
+          ('Han.scene("Finish the kitsune shrine at the camp.","Camp/CampUpgrades")', 'shrineBuildHint()'),
+          ('Han.scene("You need to have Kitsune Statue and your own Star Sphere to finish the shrine!","Camp/CampUpgrades")', 'shrineBuildHint()'))
+
+
+def _cave_hunt(exploration, patch):
+    # Use the same raw level as both Explore menus. The displayed number
+    # and enablement below come from the original hunt, not area discovery.
+    level = re.search(r'if \(player\.level >= (\d+)\) addButton\(0, [^\n]*?, tryDiscoverLL\)', exploration)[1]
+    anchor = 'public function CaveLayout2():void {'
+    patch('classes/Scenes/Places/Mindbreaker.as',
+          ('import classes.internals.SaveableState;', '''import classes.internals.SaveableState;
+import classes.display.SpriteDb;
+import classes.Scenes.Monsters.Goblin;
+import classes.Scenes.Monsters.GoblinAdventurers;
+import classes.Scenes.Monsters.GoblinAssassin;
+import classes.Scenes.Monsters.GoblinQueen;
+import classes.Scenes.Monsters.GoblinShaman;
+import classes.Scenes.Monsters.GoblinWarrior;
+import classes.Scenes.Monsters.GoblinWarriors;
+import classes.Scenes.Areas.Lake.FetishCultist;
+import classes.Scenes.Areas.Lake.FetishZealot;'''),
+          (anchor, Path(__file__).with_name('CaveHunt.asinc').read_text('utf-8').replace('@LEVEL@', level) +
+           '\n\t\t' + anchor + '\n\t\t\taddRecruitHunt();'))
+
+
+
+def _quest_journal(c, patch, addhan):
+    # Keep the journal's display status separate from the quest API used
+    # elsewhere. In particular the gathering jobs do not share hunt codes.
+    patch('classes/Scenes/API/AbstractQuest.as',
+          ('public function statusName(colored:Boolean):String {',
+           'public function get journalStatus():int { return status; }\n'
+           '\tpublic function statusName(colored:Boolean):String {'),
+          ('AllStatuses[status]', 'AllStatuses[journalStatus]'))
+    patch('classes/Scenes/Questlog.as',
+          ('import classes.Scenes.API.AbstractQuest;',
+           'import classes.Scenes.API.AbstractQuest;\nimport classes.Scenes.Dungeons.DemonLab;'),
+          ('public function printQuest(quest:AbstractQuest):void {',
+           Path(__file__).with_name('MainQuestJournal.asinc').read_text('utf-8') +
+           '\n\t\tpublic function printQuest(quest:AbstractQuest):void {'),
+          ('if (flags[kFLAGS.DEMON_LABORATORY_DISCOVERED] == 1) outputText(Han.scene("In Progress","Questlog"));',
+           'if (flags[kFLAGS.DEMON_LABORATORY_DISCOVERED] == 1) outputText(Han.scene("In Progress","Questlog") + labObjectives());'),
+          ('the Basilisk Boss or the Mirror Demon)","Questlog"));',
+           'the Basilisk Boss or the Mirror Demon)","Questlog") + keepObjectives());'),
+          ('SceneLib.dungeons.nextAwardEL() + "。"',
+           'SceneLib.dungeons.nextAwardEL() + " 间，当前最深到达第 " + flags[kFLAGS.EBON_LABYRINTH_RECORD] + " 间。"'),
+          *((f'else if (SceneLib.dungeons.{check}()) outputText(Han.scene("Completed","Questlog"));',
+             f'else if (SceneLib.dungeons.{check}()) outputText(Han.scene("Completed","Questlog") + "（待领奖）");')
+            for check in ('checkDemonLaboratoryClear', 'checkLethiceStrongholdClear')),
+          ('outputText(Han.scene("\\n<b>End of Reign:</b> ","Questlog"));',
+           '''if (flags[kFLAGS.DEMON_LABORATORY_DISCOVERED] == 0 && player.hasKeyItem("Zetaz's Map") >= 0)
+                outputText("。带着 Zetaz 的地图探索「山地」。");
+            outputText(Han.scene("\\n<b>End of Reign:</b> ","Questlog"));'''),
+          ('outputText(Han.scene("\\n\\n<u><b>Side Quests</b></u>\\n","Questlog"));',
+           '''if (flags[kFLAGS.D3_DISCOVERED] == 0 && player.hasKeyItem("Map to the Lethice’s Fortress") >= 0)
+                outputText("。带着「Lethice 要塞地图」探索「高山」。");
+            outputText(Han.scene("\\n\\n<u><b>Side Quests</b></u>\\n","Questlog"));'''),
+          ('if (!quest.isKnown)', 'if (quest.journalStatus <= AbstractQuest.STATUS_UNKNOWN)'))
+    anchor = 'override public function get description():String {'
+    patch('classes/Scenes/Quests/SimpleGuildQuest.as',
+          (anchor, Path(__file__).with_name('GuildJournal.asinc').read_text('utf-8') + '\n\t' + anchor +
+           '\n\t\tvar stage:int = journalStage;'),
+          ('var s:String = Han.scene("Bring "',
+           'var s:String = "第 " + stage + " / " + _numbers.length + " 阶　" + Han.scene("Bring "'),
+          ('+ quantity+"。"', '+ tierQuantity(stage) + "，报酬：" + journalReward(stage) + "。";'),
+          ('if (status == STATUS_COMPLETED) s +=',
+           '''if (journalStatus == STATUS_NOT_STARTED) s += "请到东游客栈找 Yang。";
+        if (journalStatus == STATUS_COMPLETED) s +='''),
+          ('var status:int = this.status;', 'var status:int = journalStatus;'),
+          ('var pcount:int = player.itemCount(item, true);',
+           '''var bagOnly:Boolean = item == useables.GREENGL || item == useables.B_CHITN;
+        var pcount:int = player.itemCount(item, !bagOnly);'''),
+          ('var need:int = quantity;', 'var need:int = tierQuantity(journalStage);'),
+          (' + pcount + "/" + need;', ' + pcount + "/" + need + (bagOnly ? "（仅计随身背包）" : "");'))
+
+    # Attach the missing requirements to the existing objective rather than
+    # inventing new quest flags. Do not reveal the fork until the boss falls.
+    patch('classes/Scenes/Quests/FactoryQuest.as',
+          ('if (factoryFound) {', '''if (factoryFound) {
+            var remaining:Array = [];
+            if (flags[kFLAGS.FACTORY_SUCCUBUS_DEFEATED] <= 0) remaining.push("击败休息室的秘书魅魔");
+            if (flags[kFLAGS.FACTORY_INCUBUS_DEFEATED] <= 0 && flags[kFLAGS.FACTORY_INCUBUS_BRIBED] <= 0)
+                remaining.push("击败或收买炉房的梦魔机械师");
+            if (remaining.length) obj3[1] += "还需" + remaining.join("、") + "。";
+            if (bossDefeated && !factoryShutdownOrDestroyed && flags[kFLAGS.MARAE_QUEST_START] == 0.5)
+                obj4a[1] += "（暂不可选：先把腐化降至 " + (66 + player.corruptionTolerance) + " 或以下，再到湖心岛拜访 Marae。）";'''),
+          ('or be a corrupted race.","Quests/FactoryQuest")',
+           '''or be a corrupted race.","Quests/FactoryQuest") + "接取时腐化不能超过 " + (66 + player.corruptionTolerance) + "。";'''))
+    patch('classes/Scenes/Quests/ZetazQuest.as',
+          ('if (dungeonFound) {', '''if (dungeonFound) {
+            var remaining:Array = [];
+            if (flags[kFLAGS.ZETAZ_IMP_HORDE_DEFEATED] <= 0) remaining.push("击败集会厅的小恶魔群");
+            if (flags[kFLAGS.ZETAZ_FUNGUS_ROOM_DEFEATED] <= 0) remaining.push("去集会厅西侧的真菌洞厅取剑");
+            if (player.hasKeyItem("Zetaz's Map") < 0) remaining.push("取得 Zetaz 的地图");
+            if (remaining.length) obj3[1] += "还需" + remaining.join("、") + "。";'''),
+          ('obj2,\n\t\t\t\tobj3\n', 'obj2,\n\t\t\t\tobj3,\n\t\t\t\tobj4\n'))
+
+    # Read only the literal arguments to reward() at build time. Preserve
+    # the existing callback, button gating and each floor's own hint.
+    p = c / 'classes/Scenes/Questlog.as'
+    source = p.read_text('utf-8-sig')
+    rewards = {}
+    for name, perks, stats, bonus in re.findall(
+            r'public function (takeRewardFor\w+)\(\):void\s*\{[^{}]*?\breward\((\d+), (\d+)(?:, (\d+))?\);', source):
+        text = f'特质点 +{perks}，属性点 +{stats}'
+        if bonus:
+            text += f'，超级特质点 +{bonus}'
+        rewards[name] = text + '。'
+
+    def preview(m):
+        call, name, hint = m.groups()
+        if hint:
+            return call + '.hint(' + hint + ' + "\\n' + rewards[name] + '");'
+        return call + '.hint("领取奖励：' + rewards[name] + '");'
+
+    source = re.sub(r'(addButton\(\d+, [^\n;]*?, (takeRewardFor\w+)\))(?:\.hint\(([^;\n]+)\))?;', preview, source)
+    source = source.replace('SceneLib.dungeons.checkEbonLabyrinthNotAwarded());',
+                            'SceneLib.dungeons.checkEbonLabyrinthNotAwarded(), '
+                            '"领取第 " + SceneLib.dungeons.nextAwardEL() + " 间的奖励：' +
+                            rewards['takeRewardForEL'] + '");')
+    addhan(p, source)
+
+
+def _map_titles(c, patch):
+    # Use the same translated heading as the room itself. Never call its
+    # entry function while rendering the map: several of them start a fight.
+    root = c / 'classes/Scenes/Dungeons'
+    rooms = {}
+    for scene in ('Factory', 'DeepCave', 'HelDungeon', 'DesertCave', 'HiddenCave',
+                  'DenOfDesire', 'RiverDungeon', 'AnzuPalace', 'BeeHive', 'D3/D3'):
+        source = (root / (scene + '.as')).read_text('utf-8-sig')
+        for body in re.split(r'\bfunction\s+', source)[1:]:
+            title = re.search(r'Han\.scene\(("(?:\\n)*(?:<b><u>|<u><b>)[^"\n]+?","Dungeons/[\w/]+")\)', body)
+            if not title:
+                continue
+            if scene == 'D3/D3':
+                # D3 alone uses string room names instead of dungeonLoc.
+                func = body.partition('(')[0]
+                name = func.removesuffix('RoomFunc').lower()
+                if f'tRoom.RoomName = "{name}"' not in source:
+                    continue
+                key = '"' + name + '"'
+            else:
+                loc = re.search(r'dungeonLoc\s*=\s*(DUNGEON_\w+)\s*;', body[:title.start()])
+                if not loc:
+                    continue
+                key = loc[1]
+            rooms[key] = 'Han.scene(' + title[1] + ',false)'
+
+    # The laboratory has no room headings. Its three ballroom sections
+    # appear south to north on the main map.
+    for room, title in {
+        'ENTRANCE': '入口', 'BALLROOM_1': '舞厅南侧', 'BALLROOM_2': '舞厅中央',
+        'BALLROOM_3': '舞厅北侧', 'INCEL': '无性者实验室', 'FSPREADER': '播火者实验室',
+        'NIGHTWALKER_1': '夜行者实验室', 'NIGHTWALKER_2': '夜行者洞窟',
+        'TYRANT_1': '暴君实验室', 'TYRANT_PRISON': '蛛人监牢', 'TYRANT_2': '暴君实验室内室',
+        'PANIC_ROOM': '避难室',
+    }.items():
+        rooms['DUNGEON_LAB_' + room] = '"' + title + '"'
+
+    # Group repeated titles (especially River Dungeon passages).
+    cases = {}
+    for key, title in rooms.items():
+        cases.setdefault(title, []).append('case ' + key + ':')
+    lines = ['private function mapRoomTitle(location:*):String {', '    switch (location) {']
+    for title, labels in cases.items():
+        lines.extend('        ' + label for label in labels)
+        lines.append('            return ' + title + ';')
+    lines.extend(['    }', '    return "";', '}', ''])
+    anchor = 'public function chooseRoomToDisplay(location:*):void {'
+    player = r'outputText(Han.scene("\n<font face=\"_typewriter\"><b>P</b></font> — Player Location","Dungeons/DungeonMaps"));'
+    stairs = r'outputText(Han.scene("\n<font face=\"_typewriter\"><b>S,s</b></font> — Stairs","Dungeons/DungeonMaps"));'
+    patch('classes/Scenes/Dungeons/DungeonMaps.as',
+          (anchor, '\n\t\t'.join(lines) + '\n\t\t' + anchor),
+          (player, player + '''
+            var roomTitle:String = mapRoomTitle(inRoomedDungeon ? SceneLib.d3._currentRoom : dungeonLoc);
+            if (roomTitle) rawOutputText("：" + roomTitle.replace(/<[^>]+>/g, ""));'''),
+          (stairs, stairs + r'''
+            if (!inRoomedDungeon && (dungeonLoc == DUNGEON_HEL_WINE_CELLAR || dungeonLoc == DUNGEON_HEL_DUNGEON))
+                outputText("\n<font face=\"_typewriter\"><b>W</b></font> — 酒窖");'''))
+
+
+def apply(c, patch, addhan, *, extras=True):
+    _shrine(patch)
+    _quest_journal(c, patch, addhan)
+    _map_titles(c, patch)
+    patch('classes/Scenes/Areas/Forest/WorldTree.as',
+          (', AcceptTransform);', ', AcceptTransform).hint("聆听世界树的歌声，身体将向世界树形态转变。可重复选择，实际变化取决于当前形态。");'),
+          (', DeclineWolrdTreeOffer);', ', DeclineWolrdTreeOffer).hint("这次先不变身。花 1 小时返回营地，日后仍可再来。");'),
+          (', LeaveWorldTree);', ', LeaveWorldTree).hint("离开世界树，花 1 小时返回营地。");'))
+    # Several destinations share the English name of a character or a common
+    # item. Rename these buttons only where their callback is a journey.
+    p = c / 'classes/Scenes/Camp.as'
+    s = p.read_text('utf-8-sig')
+    first = s.index('public function places():void')
+    last = s.index('private function maraeIsland():void', first)
+    menu = s[first:last]
+    for name, label in [
+        ('Marae', '湖心岛'), ('Shrine', '妖狐神社'), ('Mansion', '妖狐宅邸'),
+        ('Stronghold', '魔后要塞'), ('Cathedral', '大教堂废墟'),
+        ("Lumi's Lab", '炼金实验室'), ("Anzu's Palace", '鸟神宫殿'),
+        ('Town Ruins', '鼠镇废墟'), ('Factory', '恶魔工厂'),
+        ('Great Tree', '幽林巨树'), ('Next', '下一页'),
+    ]:
+        menu = menu.replace('"' + name + '",', '"' + label + '",')
+    # Name the actual Explore buttons, not just a generic landscape.
+    for key, text in [
+        ("Visit the demonic factory in the mountains.", "前往丘陵的恶魔工厂。"),
+        ("Visit the demon laboratory in the mountains.", "前往山地的恶魔实验室。"),
+        ("Visit the cave you found in the desert.", "前往沙漠外围的沙漠洞窟。"),
+        ("Visit the hidden cave in the hills.", "返回隐秘洞窟。"),
+        ("Visit the Ebon Labyrinth.", "前往隧道里的漆黑迷宫。"),
+        ("Visit the den in blight ridge.", "前往枯萎山脊的欲望之巢。"),
+    ]:
+        menu = menu.replace('"' + key + '"', '"' + text + '"')
+    menu = _dungeon_hints(menu, s, patch)
+    addhan(p, s[:first] + menu + s[last:])
+    _restaurant(patch)
+    p = c / 'classes/Scenes/Exploration.as'
+    exploration = p.read_text('utf-8-sig')
+    if extras:
+        _cave_hunt(exploration, patch)
+    addhan(p, _explore(exploration))
+    # The route buttons at the start had no hint. Reuse exactly what the
+    # node has revealed so far, not the encounter hidden behind the node.
+    patch('classes/Scenes/API/ExplorationEngine.as',
+          ('curry(selectRoadAndExploreNext, i))',
+           'curry(selectRoadAndExploreNext, i)).hint(roads[i][0].tooltipText, roads[i][0].tooltipHeader)'),
+          ('"API/ExplorationEngine") + soulSenseCost())',
+           r'''"API/ExplorationEngine") + soulSenseCost() +
+                         "　现有：" + Math.floor(player.soulforce) +
+                         (player.soulforce < soulSenseCost() ? "（还差 " + Math.ceil(soulSenseCost()-player.soulforce) + " 点）" : "") +
+                         (areaTags.desertOuter ? "\n沙漠外围还能探查蚁巢。" : areaTags.hills ? "\n丘陵还能探查牛头人群。" : ""))'''))
+    patch('classes/Scenes/API/SimpleEncounter.as',
+          ('return String(label);', 'return Han.tr(Han.tr(String(label),"s/Exploration"),"map");'),
+          ('return String(hint);', 'return Han.tr(Han.tr(String(hint),"s/Exploration"),"map");'))
+    patch('classes/CharCreation.as',
+          ('addButton(0, "Ingnam", goToIngnam);', 'addButton(0, "进入英格纳姆", goToIngnam);'))

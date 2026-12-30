@@ -1,0 +1,55 @@
+// The v3 parser understands single comparisons, not calls, flag lookups,
+// nested conditions or array subscripts. Match only known narrative tests.
+if (Han.chineseText) {
+    var pc:Player = CoC.instance.player;
+    var cond:String = textCond.replace(/\s/g, "").toLowerCase();
+    switch (cond) {
+        case "flags[kflags.aiko_talk_aiko]>0": return CoC.instance.flags[kFLAGS.AIKO_TALK_AIKO] > 0;
+        case "flags[kflags.aiko_boss_intro]>0": return CoC.instance.flags[kFLAGS.AIKO_BOSS_INTRO] > 0;
+        case "flags[kflags.aiko_affection]>=65": return CoC.instance.flags[kFLAGS.AIKO_AFFECTION] >= 65;
+        case "flags[kflags.aiko_affection]>64": return CoC.instance.flags[kFLAGS.AIKO_AFFECTION] > 64;
+        case "player.kitsunescore()>0": return pc.racialScore(Races.KITSUNE, false) > 0;
+        case "player.hasperk(perklib.sadist)": return pc.hasPerk(PerkLib.Sadist);
+        case "!player.hasperk(perklib.masochist)": return !pc.hasPerk(PerkLib.Masochist);
+        case "player.lust>=player.maxoverlust()": return pc.lust >= pc.maxOverLust();
+        case "player.armor!=armorlib.nothing": return pc.armor != ArmorLib.NOTHING;
+        case "[hasweapon]":
+        case "player.weapon!=weaponlib.fists": return pc.weapon != WeaponLib.FISTS;
+        case "player.hasballs()&&hascock": return pc.hasBalls() && pc.hasCock();
+        case "player.hasballs()||hascock": return pc.hasBalls() || pc.hasCock();
+        case "player.hasballs()&&hasvagina": return pc.hasBalls() && pc.hasVagina();
+        case "player.hasballs()||hasvagina": return pc.hasBalls() || pc.hasVagina();
+        case "player.hasballs()": return pc.hasBalls();
+        case "player.hasvagina()":
+        case "player.vaginas.length>0": return pc.hasVagina();
+        case "player.hascock()": return pc.hasCock();
+        case "player.cocks.length==1": return pc.cockTotal() == 1;
+        case "player.cocks.length>1": return pc.cockTotal() > 1;
+        case "cock>12": return pc.biggestCockLength() > 12;
+        case "player.isherm()": return pc.isHerm();
+        case "player.isfurcovered()": return pc.isFurCovered();
+        case "hascock==true&&hasvagina==true": return pc.hasCock() && pc.hasVagina();
+        case "hascock==false&&hasvagina==false":
+        case "!hascock&&!hasvagina": return !pc.hasCock() && !pc.hasVagina();
+        case "hasvagina&&!hascock": return pc.hasVagina() && !pc.hasCock();
+        case "hasnipplecunts==true||islactating==true":
+            return pc.hasFuckableNipples() || pc.lactationQ() > 0;
+        case "tallness<=4*12": return pc.tallness <= 48;
+        case "[tallness]>64": return pc.tallness > 64;
+        case "!player.isbiped()||player.tallness<48": return !pc.isBiped() || pc.tallness < 48;
+        case "!player.isbiped()||player.tallness<64": return !pc.isBiped() || pc.tallness < 64;
+    }
+    if (cond.indexOf("player.") == 0) {
+        var arg:Array = /^player\.hasknot\((-?\d+)\)$/.exec(cond);
+        if (arg) return pc.hasKnot(int(arg[1]));
+        arg = /^player\.cockarea\((-?\d+)\)>=40$/.exec(cond);
+        if (arg) return pc.cockArea(int(arg[1])) >= 40;
+        // AikoScene inserts x + 1 for these two tests (one-based in text).
+        arg = /^player\.cocks\[(\d+)\]\.(length>=40|cockthickness>=3)$/.exec(cond);
+        if (arg) {
+            var idx:int = int(arg[1]) - 1;
+            if (idx < 0 || idx >= pc.cockTotal()) return false;
+            return arg[2] == "length>=40" ? pc.cocks[idx].cockLength >= 40 : pc.cocks[idx].cockThickness >= 3;
+        }
+    }
+}

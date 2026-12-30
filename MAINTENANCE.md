@@ -1,0 +1,43 @@
+# 词典与接入位置
+
+所有相对路径均从 [CoCX/zh](CoCX/zh) 开始。改译一处文本时，先判断它来自场景、通用系统短语，还是由界面代码按运行状态拼接。位置键和构建方式见 [README](README.md)。
+
+- 系统词典、成就和术语：`CoCX/zh/lang/`、`CoCX/zh/terms.txt`。地点、地图和按钮的显示词表分别是 `geography.json`、`map.json` 和 `buttons.json`。人名通常保留原文。
+- `geography.py` 按原版房间标题和领奖条件生成地图图例与任务提示。主线和公会日志分别在 `MainQuestJournal.asinc`、`GuildJournal.asinc`；`discovery_text.py` 按当前存档列出成就及图鉴进度。
+- `geography.py` 从上游「寻敌Ⅰ」读取解锁等级，将 `CaveHunt.asinc` 接入诡秘洞窟。只有普通战后菜单能进入摧心招揽的敌人才参与抽取。拜物教众先设置原有子类型再创建敌人，招揽与进化仍由战后回调结算。
+- `settings_ui.py` 处理设置选项及其保存，`ControlText.asinc` 让按键设置和游戏指南按玩家的实际绑定显示键名。`navigation.py` 处理通用提示和存档界面，旧档升级、覆盖警告和补选外观的文本在 `lang/saveupdate.json`。`player_ui.py` 和 `battle_ui.py` 处理玩家及战斗面板的动态文本。
+- `lang/alerts.json` 收录游戏内提示和按钮异常的中文说明。`Han.alertText` 先匹配完整消息，再匹配最长的完整词前缀。场景异常保留原始信息与可用的调用栈，播放器自身的报错由播放器处理。
+- `Han.requirement` 按原版条件对象显示特质、突变和种族阶位要求。可替代体质判定的属性按当前角色取值。特质效果和习得说明在 `lang/perk.json`，原版 `withBuffs` 自动列出的数值不必在正文中重复。
+- 突变图鉴和注射菜单共用 `mutation_ui.py`、`MutationText.asinc`。`lang/mutation.json` 用 `MNAME:阶位` 收录 107 种可选突变的 408 条阶位说明。正文列出这一阶的总效果，属性加成按 `buffsForTier` 逐项显示。地狱犬火睾的原版函数只读当前阶位，预览按目标阶位换算。
+- `release_notes.py` 从原版更新日志构建可跳转的版本目录，正文由 `scenes/Changelog.json` 提供，纳入 05 组扫描与构建。
+- `race_ui.py` 与 `RacePhrases.asinc` 负责种族评分、身体条件和阶位加成。两种列表布局使用同一套判定；只有附加版启用肤色和摧心魔之脑评分调整及立绘预览。字段用语在 `lang/raceui.json`。`RacePreviewControls.asinc` 负责立绘切换，`RacePortrait.as` 只向模型渲染器提供部件和配色，不调用实际变身逻辑。
+- `portrait_runtime.py` 按需加载内置图集，身体编辑器和种族预览复用同一套图层。新模型缺少高阶小恶魔整身图，显示 `fullbodyBg/imp` 时临时使用旧模型图组；深色主题只在该图层调整过暗的四肢阴影。
+- `body_editor.py` 和 `BodyEditor.asinc` 负责身体编辑器右栏。`lang/bodyedit.json` 用部位类型和枚举 ID 区分同名选项，供身体编辑器、种族评分、化形和敌情详查共用。`appearance_text.py` 处理立绘旁的身体描述和剧情标签中的配色、外形与数量。
+- `debug_ui.py` 与 `DebugDirectory.asinc` 负责测试场景、敌人战后事件和变异目录，不把汉化补丁新增的文本函数列为可执行场景。`lang/debugui.json` 以 `SceneLib` 对象名和函数名为键，重名变异用 `tf.` 加内部标识区分。
+- `metamorph_ui.py` 处理变身叙述、化形预览、消耗和飞升时永久保留化形的条件。变异描述中的部位、主副配色和穿着分支在拼句时翻译。皮肤、翅膀和基因记忆沿用英文键，旧版写入的「皮肤」「大型蚁状」「小型蚁状」也能识别。
+- `buildings.py` 与 `BuildingText.asinc` 按施工回调生成材料和工时提示，并处理渔场的实际入库量、训练假人和寻人模式说明。
+- `services_ak.py`、`services_lz.py`、`services_s.py`、`farm_services.py` 处理同伴与农场服务的动态用语。
+- `companion_events.py` 处理同伴日常和成长提示，`calendar_ui.py` 处理节日文本中的人数和语法，`selfcare_ui.py` 处理特殊行动及其关键道具提示。Urta 的腾跃攻击按实装的基础伤害倍率 ×2 显示。
+- 建角改动由 `CoCX/zh/creation.py` 接入，`OpeningChoices.asinc`、`OpeningSize.asinc`、`OpeningRules.asinc` 分管多选、尺寸与规则。天赋和出身描述沿用上游原文及 `p0.json` 译文。
+- `HeritageText.asinc` 显示飞升与转生的选项说明。可转换的 15 项出身、53 项后裔及 8 项前世职业对应关系由 `creation.py` 直接从原版结算分支提取。
+- `measures.py` 为译文中的长度、重量和美制液量生成公制版本，`Han.as` 按当前设置选用。动态长度在输出时换算；内部计算、条件和存档仍按原单位处理。
+- `item_display.py` 处理背包、提示框、附魔及调试页的道具生成器，`item_use.py`、`item_gear.py`、`item_shop.py` 分别处理消耗品与材料、装备和商店。物品词条在 `CoCX/zh/lang/item*.json`，物品 ID、存档字段不翻译。
+- 五种典籍共用 `StudyText.asinc`。`lang/study.json` 以原版学习提示中的招式名为键，收录 77 条效果说明。属性门槛、习得标记、注魂前置和研读减轻诅咒的数值直接取自原版选项和结算代码。法师塔与 Dominika 的授课结果按习得标记查同一份招式名，避免把「武器充能」误写成「冲锋」。
+- `item_use.py` 从每本魂技、飞剑秘籍的使用逻辑提取前置条件、习得标记和重读回复量。`item_gear.py` 用原版御剑与飞剑攻击的计算式显示待购飞剑的费用。
+- `alchemy_ui.py` 显示试剂库存、提取损耗和配方不合的后果。产物名称和配方遵循游戏原有的发现规则。
+- `RecoveryText.asinc` 显示三种疗伤丹、四品单枚和瓶装回魂丹、三种奥术恢复剂的预计回复量。回复提示只读取数值与上限，不调用服用或回复操作。
+- `GearSetText.asinc` 从装备栏读取套装件数，从实际状态和特质读取生效信息。装备通用说明与固定项链说明共用这套文本。
+- `AetherText.asinc` 显示以太双子的喂食、进化与变形说明。`item_gear.py` 从原版的进化条件、喂食对象和变形回调生成所需清单及形态数值。
+- `item_gear.py` 从进战时的装填逻辑提取固定弹量，`AmmoText.asinc` 用它生成装备说明和战斗按钮提示。容量随库存或角色状态变化的武器单独标注。
+- `melee_ui.py` 和 `ranged_ui.py` 分别从 `Combat.basemeleeattacks`、`Combat.fireBow` 提取攻击次数的计算式。`MeleeText.asinc` 和 `RangeText.asinc` 只在局部变量中预估次数，不执行攻击或消耗资源。
+- 玩家近战战报按 `lang/combat.json` 的整句翻译，`enemy_text.py` 单独处理敌方出招和防御结果。`lang/status.json` 中驯兽、公会委托和资源点的括注与原版状态值的顺序对应。
+- `KitsuneText.asinc` 共用于幽林与营地神社、狐珠、秘宝珠、红宝石晶体和沙漠莓的增尾说明。烬狐的种族名用 Kitsumori，旧的部位和存档标识仍用 Kitshoo。
+- `navigation.py` 的 `_soul_training` 复用原版炼魂件数、修炼上限和灵魂修复公式。悬停只计算预估值；冥想后才会累积进度和结算「修行之道」。
+- `lang/usehint.json` 按物品 ID 收录 397 条用途说明：315 种消耗品、81 种材料与杂物、调试魔杖。仅查说明时去掉旧 ID 末尾的空格。3 种元素宝珠、4 种魂晶和 2 种身高点心由 `item_use.py` 按特质、回复量和单位设置生成说明。
+- `KeyItemHelp.asinc` 负责关键物品链接和当前数量、进度、改装级别。`lang/keyhint.json` 按原始物品名收录 353 条中文说明，依据 v3 获取、制作、使用和交付逻辑整理；`lang/keyname.json` 单独处理与装备同名的零件等显示名。两份词表都可用 `repack` 更新。
+- 战斗「查看」和调试模式的敌情详查共用 `CoCX/zh/MonsterReport.asinc`。身体部位、底层和外层、主色和副色与编辑器用词一致，也会列出敌人的远程武器。图像键和类名保留原文。
+- `battle_ui.py` 在计算完抗性后翻译技能预览。「爱之焰」「爱之冰锥」降低自身欲望，「兄弟之夜」「姐妹风暴」消耗怒气。四项魂技的说明列出已用次数和升阶境界。
+- `TacticText.asinc` 处理防御、盾击、狂暴升阶、钻魂锥和飞行提示。`ImpactText.asinc` 按突变和对手状态显示物理特技的眩晕条件。钻魂锥从原版读取档位等级和每回合消耗；开战自动升空的资源门槛与手动飞行说明分开显示。
+- `CoCX/zh/SceneConditions.asinc` 处理原版解析器无法识别的特定文案条件，`CoCX/zh/winions.py` 负责仆从名称、分组、资源消耗与升阶提示。
+- 剧情按源码文件隔离：例如 `classes/classes/Scenes/Areas/Lake.as` 对应 `CoCX/zh/scenes/Areas/Lake.json`。Tel'Adre 四家商铺的 XML 叙事在 `CoCX/zh/scenes/XML/teladreshops.json`。
+- 原文区分大小写，去掉首尾空白并把连续空白归为一个空格。中文保留变量、条件、标签、段落和实际数值。显示时按文件查词，程序标识、物品键与分支判断仍用原文。
