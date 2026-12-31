@@ -1165,7 +1165,7 @@ def apply_scenes(home, classes, save, *, extras=True):
             s = s.replace('if (plot > 0) {', 'if (plot > 0) {\n\t\t\toutputText("收获：" + Han.scene(IngredientName,"Camp/Garden") + " ×5。");')
             s = s.replace('count *= 3;\n\t\tswitch (Item2) {',
                           r'''count *= 3;
-        outputText("\n\n药剂袋第 " + Item2 + " 格：" + Han.scene(resultName,"Camp/Garden") + " ×" + count + "。");
+        outputText("\n\n本次存入药剂袋第 " + Item2 + " 格：" + Han.scene(resultName,"Camp/Garden") + " ×" + count + "。");
         switch (Item2) {''')
         if scope == 'Areas/HighMountains/MinervaScene':
             # These two lines are marked "If balls" and "If dick" in v3.

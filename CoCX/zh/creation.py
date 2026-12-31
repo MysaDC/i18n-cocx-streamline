@@ -79,7 +79,16 @@ def apply_creation(classes, patch, *, extras=True):
     s = path.read_text('utf-8-sig')
     start = s.index('outputText("You are young (by kitsune measure)', s.index('private function customKhovel('))
     end = s.index('\n', start)
-    s = s[:start] + r'''outputText("你是由狼群养大的地精，天生就有炼金的本事。\n\n你有一身翡翠绿的皮肤，银金色的长发从没剪过，身后还拖着一条狼尾。与狼群一同生活的日子让你练出了力气、耐力和速度。除了战斗和炼金，你还懂得行医，能用治疗术为人疗伤。\n\n你以野性战斗模式开始冒险。");''' + s[end:]
+    s = s[:start] + r'''outputText("你是由狼群养大的哥布林，天生就有炼金的本事。\n\n你有一身翡翠绿的皮肤，银金色的长发从没剪过，身后还拖着一条狼尾。与狼群一同生活的日子让你练出了力气、耐力和速度。除了战斗和炼金，你还懂得行医，能用治疗术为人疗伤。\n\n你以野性战斗模式开始冒险。");''' + s[end:]
+    # These two presets have neither a note nor a confirmation. Describe
+    # the actual starting loadout and traits, not the unused design comments.
+    for name, summary in (
+        ('Leah', '你身穿皮甲，手握巫师法杖，背包里装着一本黑皮书和两本白皮书。你身手敏捷，智力与智慧也略胜常人。'),
+        ('Lukaz', '你有一头蓝色短发，长着犬耳和犬吻，身后却拖着一条龙尾。你力气过人，体格也很结实，天生就有「精量充沛」的特质。'),
+    ):
+        s = s.replace(f'custom{name}, true, "No Notes Available."', f'custom{name}, true, "{summary}"')
+        header = f'private function custom{name}():void {{'
+        s = s.replace(header, header + f'\n\t\t\toutputText("{summary}");')
     path.write_text(s, encoding='utf-8')
     path = classes / 'classes/CharCreation.as'
     path.write_text(heritage_text(path.read_text('utf-8-sig')), encoding='utf-8')
