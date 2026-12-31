@@ -50,7 +50,30 @@ def _merchant(patch):
                         sale += "　" + Han.tr("Whole stack: ","item") + coinText(priceEach * itemSlot.quantity);
                     playerInvButtons[i].toolTipText = sale + "\n" + playerInvButtons[i].toolTipText;
                 }'''),
-          ('sellAllClick);', 'sellAllClick).hint(Han.tr("Sell every eligible item in the selected storage, including other pages.","item"));'))
+          ('public function sellAllClick():void {',
+           r'''private function bulkSaleHint():String {
+        var count:int = 0;
+        var unpaid:int = 0;
+        var total:int = 0;
+        for each (var slot:ItemSlotClass in playerStorage) {
+            if (slot.isEmpty() || !canSell(slot.itype)) continue;
+            var price:int = sellPrice(slot.itype);
+            count += slot.quantity;
+            if (price == 0) unpaid += slot.quantity;
+            total += price * slot.quantity;
+        }
+        var source:String = storageMode == STORAGE_MODE_PEARL ? Han.pearlLabel() : "背包";
+        if (count == 0) return source + "里没有可出售的物品。";
+        return source + "：共 " + count + " 件，卖出可得 " + coinText(total) + "。" +
+            (unpaid ? "其中 " + unpaid + " 件收购价为零。" : "") +
+            "\n" + Han.tr("Sell every eligible item in the selected storage, including other pages.","item");
+    }
+
+    public function sellAllClick():void {'''),
+          ('sellAllClick);', 'sellAllClick).hint(bulkSaleHint());'),
+          # show0 calls update before binding the new grid and its actions.
+          ('if (merchantPagePrev) {', '''if (playerCanSell && mainView.getCustomElement() == grid) button(0).hint(bulkSaleHint());
+        if (merchantPagePrev) {'''))
 
     # showForItem already translates the header and parses the full description.
     # Do not replace it with the unparsed source, or overwrite a base value with
@@ -88,7 +111,7 @@ _DETAILS = r'''
     public static function orderText(goods:ItemType, price:int, count:int, stones:Boolean):String {
         var funds:Number = stones ? flags[kFLAGS.SPIRIT_STONES] : player.gems;
         var total:int = price * count;
-        return "\n<b>" + Han.tr(goods.longName,"item") + " × " + count + "</b>\n"
+        return "\n<b>" + Han.itemLabel(goods) + " × " + count + "</b>\n"
              + Han.tr("Order total: ","item") + moneyText(total, stones)
              + "　" + Han.tr("Balance after purchase: ","item") + moneyText(funds - total, stones) + "\n";
     }
@@ -99,17 +122,18 @@ def _quantities(c, addhan):
     for scope in ('API/MultiBuy', 'Places/TelAdre/Shop'):
         path = c / ('classes/Scenes/' + scope + '.as')
         text = path.read_text(encoding='utf-8-sig')
-        if scope == 'API/MultiBuy':
-            pos = text.index('private static function debitItemMulti')
-            # The confirmation clears the screen; "of them" no longer has
-            # an item to refer to, and a failed deposit can return zero.
-            receipt = text.index('outputText(', text.index('var amountDeposited:int', pos))
-            end = text.index('if(amountDeposited < currentQuantity)', receipt)
-            text = text[:receipt] + r'''outputText("\n" + Han.itemLabel(itype) +
+        # Both counters can fail to deposit part or all of the order.
+        # Net payment is based on the accepted count after the refund.
+        receipt = text.index('outputText(', text.index('var amountDeposited:int'))
+        end = text.index('if(amountDeposited < currentQuantity)', receipt)
+        text = text[:receipt] + r'''outputText("\n" + Han.itemLabel(itype) +
             (amountDeposited ? "：放入背包 " + amountDeposited + " 件" : "：背包放不下，未能放入") +
-            "，背包内共 " + player.itemCount(itype) + " 件。");
+            "，背包内共 " + player.itemCount(itype) + " 件。实付 " +
+            MultiBuy.moneyText(amountDeposited * costPerItem, useStones) + "。");
 
         ''' + text[end:]
+        if scope == 'API/MultiBuy':
+            pos = text.index('private static function debitItemMulti')
             text = text[:pos] + _DETAILS + '\n\t' + text[pos:]
             # Same integer conversion as the debit. Confirming must show the
             # charge again, after the quantity screen has been cleared.
@@ -121,11 +145,23 @@ def _quantities(c, addhan):
     ''' + text[end:]
         else:
             text = _import_shop(text)
-            # Key-item orders have a separate story callback and no ItemType.
+            # Jewelry Box has no ItemType. Its XML pitch disappears when
+            # confirmation clears the screen. The duplicate-item message
+            # needs the full storage key, not the English suffix.
+            start = text.index('var i:int = keyItem.indexOf("-");')
+            end = text.index('outputText(', start)
+            text = text[:start] + text[end:].replace('+keyItem+', '+Han.tr(keyItem,"keyname")+', 1)
             pos = text.index('doYesNo(curry(debit, itype, priceOverride')
-            text = text[:pos] + r'''if (keyItem == "" && itype != null) {
-            var orderBase:int = priceOverride >= 0 ? priceOverride : itype.value;
-            var orderPrice:int = useStones ? orderBase / priceRate : orderBase * priceRate;
+            text = text[:pos] + r'''var orderBase:int = priceOverride >= 0 ? priceOverride : itype.value;
+        var orderPrice:int = useStones ? orderBase / priceRate : orderBase * priceRate;
+        if (keyItem != "") {
+            var total:int = orderPrice * currentQuantity;
+            var funds:int = useStones ? flags[kFLAGS.SPIRIT_STONES] : player.gems;
+            outputText("<b>" + Han.tr(keyItem,"keyname") + "</b>　" + MultiBuy.moneyText(total, useStones)
+                + (funds < total ? "　还差 " + MultiBuy.moneyText(total - funds, useStones) :
+                    "　购后剩 " + MultiBuy.moneyText(funds - total, useStones))
+                + "\n" + Han.keyHint(keyItem));
+        } else {
             outputText(MultiBuy.orderText(itype, orderPrice, currentQuantity, useStones));
         }
         ''' + text[pos:]
@@ -135,7 +171,7 @@ def _quantities(c, addhan):
         start = text.index('outputText(Han.scene("Currently buying: ')
         end = text.index('menu();', start)
         # Keep quantity, total and cash visible together before long descriptions.
-        text = text[:start] + r'''outputText("<b>正在购买：" + Han.tr(itype.longName,"item") + "</b>　"
+        text = text[:start] + r'''outputText("<b>正在购买：" + Han.itemLabel(itype) + "</b>　"
         + Han.tr("Buy price per item: ","item") + MultiBuy.moneyText(costPerItem, useStones) + "\n");
     outputText("购买数量：" + currentQuantity + "　最多可买：" + maxQuanity
         + "　总价：" + MultiBuy.moneyText(costPerItem * currentQuantity, useStones) + "\n");
@@ -200,6 +236,56 @@ def _golem_shop(text):
                   r'\1 + "\\n售价：" + guidePrice + " 颗宝石。现有：" + player.gems + '
                   r'" 颗。\\n" + Han.keyHint("Golems, Animations and You"));', menu)
     return text[:start] + menu + text[end:]
+
+
+def _guild_counter(text):
+    # The journal already accounts for the shorter gathering chains and
+    # backpack-only payments. Use its current stage and reward on the board.
+    text = text.replace('import classes.Scenes.ItemBag;', '''import classes.Scenes.ItemBag;
+import classes.Scenes.API.AbstractQuest;
+import classes.Scenes.Quests.SimpleGuildQuest;''')
+    board = 'public function BoardkeeperYangQuest():void {'
+    text = text.replace(board, r'''private function commissionHint(job:SimpleGuildQuest, note:String):String {
+            var report:String = job.description;
+            // The first imp turn-in checks for the entire shared status.
+            // Starting another hunt may already have created it at v1 = 0.
+            if (job == questLib.AGQ_Imps && player.hasStatusEffect(StatusEffects.AdventureGuildQuests1)
+                    && player.statusEffectv1(StatusEffects.AdventureGuildQuests1) == 0) {
+                var count:int = player.itemCount(job.item, true);
+                report = report.replace("找 Yang 接取本阶委托。", "");
+                return report + "\n已有 " + count + " 颗头骨。" +
+                    (count >= job.tierQuantity(1) ? "点击会直接交付。" : "这一项无需接取，凑齐后直接交付。");
+            }
+            if (job.journalStatus == AbstractQuest.STATUS_COMPLETED) return report;
+            if (job.journalStatus == AbstractQuest.STATUS_IN_PROGRESS) {
+                var material:Array = job.objectives()[0];
+                report += "\n" + material[1] + (material[0] == AbstractQuest.STATUS_COMPLETED ?
+                    "　点击即交付。" : "　材料不足。");
+            } else if (job.journalStatus == AbstractQuest.STATUS_UNKNOWN) {
+                report += "点击接取。";
+            }
+            return report + "\n" + note;
+        }
+        ''' + board)
+    jobs = {'Imps1': 'Imps', 'Ferals1': 'FeralTB', 'Ferals2': 'FeralImps',
+            'Minotaurs': 'Minotaurs', 'Demons1': 'Demons', 'Gel': 'Gel', 'Chitin': 'Chitin'}
+    text = re.sub(r'(, BoardkeeperYangQuest(' + '|'.join(jobs) + r')\)\.hint\()(Han\.scene\([^\n]+?\))\);',
+                  lambda m: m[1] + 'commissionHint(questLib.AGQ_' + jobs[m[2]] + ', ' + m[3] + '));', text)
+
+    # Only the backpack can feed storeItem. takeItem decrements the guild
+    # slot before asking the player to make room, with no automatic return.
+    text = text.replace(r'+lootBag.SlotCaps[i]+"\n"',
+                        r'+lootBag.SlotCaps[i]+"　随身 " + player.itemCount(itemType) + "\n"')
+    text = text.replace('curry(storeItem, i, itemType))', '''curry(storeItem, i, itemType),
+                            "从随身背包存入 1 件。", Han.itemLabel(itemType))''')
+    text = text.replace('|| lootBag.Slots[i] >= lootBag.SlotCaps[i]);',
+                        '''|| lootBag.Slots[i] >= lootBag.SlotCaps[i],
+                                lootBag.Slots[i] >= lootBag.SlotCaps[i] ? "任务袋里这一格已满。" : "随身背包里没有这种材料。");''')
+    text = text.replace('curry(takeItem, i, itemType))', '''curry(takeItem, i, itemType),
+                            player.roomForItem(itemType) > 0 ? "取出 1 件放进随身背包。" :
+                            "背包已满。取出后需腾出位置，放弃物品不会退回任务袋。", Han.itemLabel(itemType))''')
+    return text.replace('.disableIf(lootBag.Slots[i] == 0);',
+                        '.disableIf(lootBag.Slots[i] == 0, "任务袋里这一格是空的。");')
 
 
 def _counters(c, addhan):
@@ -280,6 +366,8 @@ def _counters(c, addhan):
                       r'\1outputText("\\n\\n" + MultiBuy.offerText(itype, \2) + "\\n");\n\g<0>', text)
     edit('NPCs/DinahFollower', dinah)
 
+    edit('Places/HeXinDao/AdventurerGuild', _guild_counter)
+
     def east(text):
         text = after_clear(text, 'itemBuy', 'itype', 'itype.value / 10', True)
         text = re.sub(r'(, itemBuy, (\w+\.\w+)\)\.hint\()Han\.scene\("[^"]* spirit stones","Places/HeXinDao/JourneyToTheEast"\)\)',
@@ -290,6 +378,16 @@ def _counters(c, addhan):
 
     def river(text):
         text = _golem_shop(text)
+        # Incense on the front counter does not enter the quantity menu.
+        # Its single-item confirmation originally shows only the sales pitch.
+        text = text.replace('outputText(descString);\n        doYesNo(curry(debitItem1,',
+                            r'''outputText(descString);
+        outputText("\n\n" + MultiBuy.offerText(itype, int(itype.value * priceRate)));
+        doYesNo(curry(debitItem1,''')
+        text = text.replace('doNext(exchangeGemsToSpiritStonesorReverse);',
+                            r'''outputText("\n\n兑换后持有：" + MultiBuy.moneyText(player.gems) + "、" +
+            MultiBuy.moneyText(flags[kFLAGS.SPIRIT_STONES], true) + "。");
+        doNext(exchangeGemsToSpiritStonesorReverse);''')
         # Qi's two training manuals have a fixed price; the ordinary
         # shelf (including Sunrise) uses MultiBuy's divisor instead.
         text = re.sub(r', ((?:weaponsflyingswords|consumables)\.\w+)\.shortName, flyingSwordBuy, \1, qimerchant\)',
