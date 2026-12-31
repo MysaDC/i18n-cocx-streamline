@@ -201,7 +201,212 @@ public function TrainingSoulArtsWithChiChi():void {'''),
             for skill in manuals))
 
 
+def lake_companions(patch):
+    # Belisa can be cured directly by Nadia or by returning with
+    # Rathazul's potion. The potion alone does not finish the quest.
+    patch('classes/Scenes/NPCs/BelisaFollower.as',
+          ('"No", secondEncounterNo);', '"No", secondEncounterNo).hint("这次先离开，今后还能再来。");'),
+          ('"Never", secondEncounterNever);',
+           '"Never", secondEncounterNever).hint("以后不会再遇到 Belisa。");'),
+          ('"Nah", secondEncounterNahFight);',
+           '"Nah", secondEncounterNahFight).hint("坚持留下。Belisa 会动手赶你走。");'),
+          ('"Hang", BelisaHang);',
+           '''"Hang", BelisaHang).hint("好感度：" + BelisaAffectionMeter
+            + (BelisaAffectionMeter < 20 ? "。达到 20 后她才愿意和你单独相处，现在开口会结束这次会面。"
+                : "。可以一起捕鱼、编织、练习魔法或参观她的住处。"));'''),
+          ('addButton(1, "Yourself", BelisaTalkYou);',
+           r'''outputText("好感度：" + BelisaAffectionMeter + " / 120\n");
+        addButton(1, "Yourself", BelisaTalkYou);'''),
+          ('"Req. 80+ affection, healing her tooth injury and finding: Farm, Tel\'Adre, He\'Xin\'Dao."',
+           '''"还需满足以下条件："
+            + (BelisaAffectionMeter < 80 ? "好感度达到 80。" : "")
+            + (BelisaQuestComp ? "" : BelisaFollowerStage == 1 ? "选「伤势」给她用药。"
+                : BelisaQuestOn ? "请 Nadia 治疗，或找 Rathazul 配药。" : "好感度达到 50 后，询问「伤势」并选择「治疗」。")
+            + (player.statusEffectv1(StatusEffects.TelAdre) >= 1 ? "" : "找到特尔阿德雷。")
+            + (flags[kFLAGS.HEXINDAO_UNLOCKED] >= 1 ? "" : "解锁河心岛。")
+            + (player.hasStatusEffect(StatusEffects.MetWhitney) && player.statusEffectv1(StatusEffects.MetWhitney) > 1
+                ? "" : "跟 Whitney 去过农场。")'''),
+          ('"ComeW/Me", BelisaComeCamp);',
+           '"ComeW/Me", BelisaComeCamp).hint("邀请她作为恋人搬来营地。安顿好她时已是晚上 9 点。");'),
+          ('"Injuries", BelisaTalkInjuries);',
+           '''"Injuries", BelisaTalkInjuries).hint(BelisaFollowerStage == 1
+            ? "用 Rathazul 配好的药水为她治牙。" : "问问她的毒牙是怎么伤的。");'''),
+          ('"Heal", BelisaTalkInjuriesHeal);',
+           '"Heal", BelisaTalkInjuriesHeal).hint("答应帮她解除诅咒。回营地后，可以找 Nadia 或 Rathazul 帮忙。");'),
+          ('"Spar", BelisaHangSpar);',
+           '''"Spar", BelisaHangSpar).hint(BelisaAffectionMeter < 30
+            ? "好感度达到 30 后她才愿意切磋。现在提出挑战会吓跑她。" : "和 Belisa 切磋一场。");'''),
+          ('"Fish", BelisaHangFish);',
+           '"Fish", BelisaHangFish).hint("一起潜到湖里捕鱼。可带走 1 条鲜鱼。");'),
+          ('"Weaving", BelisaHangWeave);',
+           '"Weaving", BelisaHangWeave).hint("学着把蛛丝编成绳子。好感度提高 5 点。");'),
+          ('"House", BelisaHangHouse);',
+           '"House", BelisaHangHouse).hint("参观她用蛛丝做成的潜水屋。好感度提高 5 点。");'),
+          ('"Magic", BelisaHangMagic);',
+           '''"Magic", BelisaHangMagic).hint("锻炼智力，好感度提高 5 点。"
+            + (!player.hasStatusEffect(StatusEffects.KnowsWhitefire) ? "这次能学会「白焰」。"
+                : !player.hasStatusEffect(StatusEffects.KnowsHeal) ? "这次能学会「治疗」。"
+                : !player.hasStatusEffect(StatusEffects.KnowsBlind) ? "这次能学会「致盲」。"
+                : "三种白魔法你都学会了。"));'''))
+
+    patch('classes/Scenes/NPCs/AyaneFollower.as',
+          ('"ToothacheQ", BelisaAyaneTalk);',
+           '"ToothacheQ", BelisaAyaneTalk).hint("花 5 分钟询问牙伤。Ayane 能减轻普通诅咒，但治不了 Belisa 的牙。");'),
+          ('"Ayane is not yet ready to cure your curses again."',
+           '"Ayane is not yet ready to cure your curses again." + "还需 " + flags[kFLAGS.AYANE_CURE_COOLDOWN] + " 小时。"'))
+
+    # The invitation is available at 100 even if the fishery has no
+    # workers. Fishing first closes both training buttons for the day.
+    patch('classes/Scenes/NPCs/CeaniScene.as',
+          ('addButton(0, "Talk", beachInteractionsTalk);',
+           '''addButton(0, "Talk", beachInteractionsTalk).hint("好感度：" + flags[kFLAGS.CEANI_AFFECTION]
+            + " / 100。达到 100 后可开口邀请她入营。");'''),
+          ('"Come2Camp", come2campCeani);',
+           '''"Come2Camp", come2campCeani).hint(camp.FisheryWorkersCount() > 0
+            ? "邀请 Ceani 搬进营地。渔场每天会优先为她留出 5 条鱼。"
+            : "渔场还没人捕鱼，她不会答应。先安排至少 1 名同伴在渔场工作。");'''),
+          ('"Spar", sparringWithCeani);',
+           '"Spar", sparringWithCeani).hint("和 Ceani 切磋。打完仍可参加今天的捕鱼比赛。");'),
+          ('"Fishing Contest", fishingContestWithCeani);',
+           '''"Fishing Contest", fishingContestWithCeani).hint("速度 +2。赛后一起吃鱼。"
+            + (flags[kFLAGS.CAMP_UPGRADES_SPARING_RING] >= 2 ? "比完今天就不能再找她切磋了。" : ""));'''))
+
+
+def kindra_archery(patch):
+    # Barrage checks proficiency before bowSkill(10), but speed and
+    # intelligence after the drills. Attempting the final test with the
+    # wrong bow still consumes today's four-hour session.
+    patch('classes/Scenes/NPCs/KindraFollower.as',
+          ('public function trainingArcheryWithKindra():void {',
+           r'''private function kindraLesson():String {
+        var skill:Number = player.statusEffectv1(StatusEffects.Kindra);
+        var basic:Number = player.statusEffectv1(StatusEffects.Kelt);
+        var barrage:Boolean = player.hasStatusEffect(StatusEffects.KnowsBarrage);
+        var hint:String = flags[kFLAGS.KINDRA_DAILY_TRAINING] < 1
+            ? Han.scene("Train your archery skills with her.", "NPCs/KindraFollower") : "今天已经练过了，明天再来。";
+        if (skill < 50 && basic < 100) return "先把基础箭术练到 100。当前：" + basic + " / 100。";
+        hint += "\n进阶箭术：" + skill + " / 150。";
+        if (skill < 50) return hint + "练到 50 后开始练习多靶速射。";
+        if (!barrage) return hint + "学会「弹幕」需课前熟练度达到 90，练习后速度达到 150、智力达到 120。"
+            + "\n当前速度 " + player.spe + "，智力 " + player.inte + "。";
+        if (skill < 100) return hint + "达到 100 后开始连射靶心。";
+        if (skill < 140 || flags[kFLAGS.KINDRA_ADV_ARCHERY] < 5)
+            return hint + "练到 140，并在连射靶心时达到速度 150、智力 120，才能参加最后的考验。";
+        return hint + (player.isArtifactBow() ? "已装备合适的弓，可以学会「侧卷击」。"
+            : "先装备引导弓或 Hodr 之弓。用别的弓也会消耗当天的训练机会，但学不会「侧卷击」。");
+    }
+    public function trainingArcheryWithKindra():void {'''),
+          ('trainingArcheryWithKindra).hint("Train your archery skills with her.");',
+           'trainingArcheryWithKindra).hint(kindraLesson());'))
+
+
+def evangeline_recovery(patch):
+    # Only five purchases are active in v3. Donations remain available
+    # after the last one, and always leave at least one gem on the player.
+    patch('classes/Scenes/NPCs/EvangelineFollower.as',
+          ('"Ask Evangeline about something."',
+           '''"Ask Evangeline about something." + "好感度：" + EvangelineAffectionMeter + "%"
+            + (flags[kFLAGS.EVANGELINE_LVL_UP] < 5 ? "，当前上限为 40%。" : "。")'''),
+          ('addButtonDisabled(1, "???", "???");',
+           'addButtonDisabled(1, "???", "先问问她的眼睛。");'),
+          ('addButtonDisabled(2, "???", "???");',
+           'addButtonDisabled(2, "???", "先和她谈谈恶魔。");'),
+          ('addButtonDisabled(3, "???", "???");',
+           'addButtonDisabled(3, "???", "先问问她的过去。");'),
+          ('"Light", LightSpar);',
+           '"Light", LightSpar).hint("好感度提高 3 个百分点，战斗经验减半。首次选择可解锁「赠送宝石」。");'),
+          ('"Hard", HardSpar);',
+           '"Hard", HardSpar).hint("全力切磋。好感度提高 10 个百分点，战斗经验不打折。");'),
+          (r'outputText("\n\nEvangeline gem purse: " + EvangelineGemsPurse + " gems");',
+           r'''outputText("\n\nEvangeline gem purse: " + EvangelineGemsPurse + " gems");
+    var step:Number = flags[kFLAGS.EVANGELINE_LVL_UP];
+    outputText("　你有 " + player.gems + " 颗。赠送后自己至少要留 1 颗。");
+    if (step >= 1 && step <= 5) {
+        var nextLevel:int = step == 5 ? 24 : step == 4 ? 16 : 3 * (step + 1);
+        var price:int = step == 1 ? 150 : step == 2 ? 450 : 800;
+        var hours:int = step == 4 ? 12 : step == 3 ? 10 : step == 2 ? 8 : 6;
+        outputText("\n第 " + step + " 次采购需 " + price + " 颗宝石，外出 " + hours + " 小时。采购后升至 " + nextLevel + " 级。"
+            + (EvangelineGemsPurse < price ? "还差 " + (price - EvangelineGemsPurse) + " 颗。" : "钱已备齐。")
+            + (step == 4 && !player.hasStatusEffect(StatusEffects.CampRathazul) ? "还需要 Rathazul 入营。" : ""));
+    } else if (step > 5) outputText("\n采购已全部完成。再赠送宝石也不会解锁新的采购。");'''),
+          ('if (player.statusEffectv1(StatusEffects.SoulGemCrafting) == 0)  addButton',
+           r'''if (player.statusEffectv1(StatusEffects.SoulGemCrafting) > 0)
+            outputText("\n\n灵魂宝石还需 " + player.statusEffectv1(StatusEffects.SoulGemCrafting) + " 小时制成。");
+        if (player.statusEffectv1(StatusEffects.SoulGemCrafting) == 0)  addButton'''),
+          ('"Ask Evangeline for crafting Soul Gem."',
+           '''"Ask Evangeline for crafting Soul Gem." + "材料："
+            + (player.hasItem(consumables.S_WATER, 1) ? "纯净泉水已备好" : "缺 1 囊纯净泉水")
+            + (player.hasItem(consumables.ECTOPLS, 1) ? "，灵质已备好。" : "，缺 1 份灵质。")
+            + (player.gems >= 2500 ? "宝石充足。" : "还差 " + (2500 - player.gems) + " 颗宝石。")'''))
+
+
+def encounter_choices(patch):
+    # The same refusal is used at three different corruption thresholds.
+    refusal = '"You are not corrupt enough to just attack her out of the blue."'
+    patch('classes/Scenes/NPCs/AikoScene.as', *(
+        (f'player.cor <= {limit}, {refusal}',
+         f'player.cor <= {limit}, {refusal} + "需要超过 {limit}，当前为 " + player.cor + "。"')
+        for limit in (40, 60, 75)
+    ))
+
+    # A third win triggers an offer on the next encounter, not on this
+    # victory screen. Declining leaves the invitation in the shop.
+    patch('classes/Scenes/NPCs/DinahFollower.as',
+          ('doYesNo(DinahMoveToCamp, DinahMoveDecline);',
+           r'''outputText("\n\n这次婉拒，以后还可以在购物时邀请商人搬来营地。");
+        doYesNo(DinahMoveToCamp, DinahMoveDecline);'''),
+          ('addButton(2, "Shop", DinahShopMainMenu);',
+           r'''if (flags[kFLAGS.DINAH_LVL_UP] < 0.5)
+        outputText("\n\n已战胜神秘商人 " + flags[kFLAGS.DINAH_DEFEATS_COUNTER] + " 次。"
+            + (flags[kFLAGS.DINAH_DEFEATS_COUNTER] >= 3 ? "下次相遇时可以邀请对方入营。"
+                : "累计获胜 3 次后，再次相遇时可以邀请对方入营。"));
+    addButton(2, "Shop", DinahShopMainMenu);'''),
+          ('"Inv2Camp", DinahMoveToCamp);',
+           '"Inv2Camp", DinahMoveToCamp).hint("请商人搬到营地，以后可以在「追随者」里找到她。");'),
+          # At zero the status still exists. The next hourly tick removes it.
+          ('"Gift", recieveGIFTfromDinah)',
+           '"Gift", recieveGIFTfromDinah).hint("收下 1 份狐妖赠礼。领过后要等 17～31 小时才能再领。")'),
+          ('''"She doesn't have anything for you right now... Come back later!"''',
+           '''"She doesn't have anything for you right now... Come back later!"
+                + "再等 " + (player.statusEffectv1(StatusEffects.DinahGift) + 1) + " 小时。"'''))
+
+    # Isabella's counter stops at one rather than zero.
+    patch('classes/Scenes/NPCs/IsabellaFollowerScene.as',
+          ('"Teach Isabella to talk in normal accent."',
+           '''"Teach Isabella to talk in normal accent." + "当前进度：" + flags[kFLAGS.ISABELLA_ACCENT_TRAINING_PERCENT] + "%。"
+            + (flags[kFLAGS.ISABELLA_ACCENT_TRAINING_COOLDOWN] > 1
+                ? "还要等 " + (flags[kFLAGS.ISABELLA_ACCENT_TRAINING_COOLDOWN] - 1) + " 小时。"
+                : player.inte < 20 ? "智力低于 20，辅导不会成功。"
+                : player.inte < 60 ? "智力越高越容易教会她。达到 60 后每次练习都能进步。" : "这次练习一定会有进展。")'''),
+          ('flags[kFLAGS.ISABELLA_ACCENT_TRAINING_COOLDOWN] = 4 + rand(13);',
+           r'''flags[kFLAGS.ISABELLA_ACCENT_TRAINING_COOLDOWN] = 4 + rand(13);
+    outputText("\n\n口音训练：" + flags[kFLAGS.ISABELLA_ACCENT_TRAINING_PERCENT] + "%。"
+        + (flags[kFLAGS.ISABELLA_ACCENT_TRAINING_PERCENT] < 100
+            ? "再过 " + (flags[kFLAGS.ISABELLA_ACCENT_TRAINING_COOLDOWN] - 1) + " 小时可以继续练习。" : "训练完成。"));'''))
+
+
+def minx_shop(patch):
+    # The bazaar and camp sell the same bundles. Both the price and the
+    # storage check apply to the entire bundle, not just the first piece.
+    metals = []
+    for qty in (1, 5, 10, 20, 50):
+        label = f'"A metal pieces for something really cool. (x{qty})"'
+        metals.append((label, label + ' + "仓库还能存 " + Math.max(0, camp.campUpgrades.checkMaterialsCapMetalPieces()'
+                       ' - CampStatsAndResources.MetalPieces) + " 片。"'))
+    patch('classes/Scenes/NPCs/JinxFollower.as', *metals,
+          ('"A power source for devices."',
+           '"A power source for devices." + "库存：" + CampStatsAndResources.EnergyCoreResc + " / 200。"'),
+          ('"You need to have 10 spirit stones", flags[kFLAGS.SPIRIT_STONES] >= 10);',
+           '''"You need to have 10 spirit stones" + "你有 " + flags[kFLAGS.SPIRIT_STONES] + " 块。",
+            flags[kFLAGS.SPIRIT_STONES] >= 10, "支付 10 块灵石。Minx 搬来后，可以直接在营地向她买东西。");'''))
+
+
 def apply(c, patch, addhan, *, extras=True):
+    minx_shop(patch)
+    encounter_choices(patch)
+    evangeline_recovery(patch)
+    kindra_archery(patch)
+    lake_companions(patch)
     joy_gifts(patch)
     alvina_lessons(patch)
     arian_lessons(patch)
