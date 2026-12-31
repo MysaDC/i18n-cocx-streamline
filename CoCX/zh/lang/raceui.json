@@ -45,8 +45,8 @@
  "gender": "性别",
  "height": "身高",
  "femininity": "女性化程度",
- "muscle tone": "肌肉紧实度",
- "thickness": "丰腴度",
+ "muscle tone": "肌肉度",
+ "thickness": "丰满度",
  "balls size": "睾丸大小",
  "balls count": "睾丸数量",
  "cock length": "最长阴茎的长度",
@@ -117,6 +117,6 @@
  "slender hips": "髋宽低于 4",
  "tight butt": "臀围低于 4",
  "thicc butt": "臀围至少为 10",
- "not toned": "肌肉紧实度低于 10",
+ "not toned": "肌肉度低于 10",
  "Chain of Fate": "「命运之链」仍在生效"
 }

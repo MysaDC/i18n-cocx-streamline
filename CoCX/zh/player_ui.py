@@ -120,6 +120,27 @@ def _perk_names(s):
 
 def _stats(s):
     s = _perk_names(s)
+    # The basic job counter includes All-Rounder but not Soul Cultivator.
+    s = s.replace(r'player.currentBasicJobs() + Han.tr(" / 13 (11 Jobs + All-Rounder Job and Soul Cultivator)\n")',
+                  r'''player.currentBasicJobs() + " / 12（含全能者）　魂修：" +
+            (player.hasPerk(PerkLib.JobSoulCultivator) ? "已就职" : "未就职") + "\n"''')
+    # The fourth slot holds the most recently recorded excess resistance,
+    # not another percentage to add to the capped value.
+    s = re.sub(r'" \(" \+ (player\.statusEffectv4\(StatusEffects\.DaoOf\w+\)) \+ "%\)"',
+               r'"（记录的溢出抗性：" + \1 + "%）"', s)
+    s = s.replace('"(+" + vthirst.currentBoost + Han.tr(" to str / spe / int / lib)")',
+                  '"（力量、速度、智力、性欲各 +" + vthirst.currentBoost + "）"')
+    s = s.replace('String(player.level) + Han.tr("！</b>")', 'String(player.level) + " 级！</b>"')
+    # Fast leveling can spend just one XP bar on a stack of negative
+    # levels. Report the actual loss removed, not a full recovery up front.
+    start = s.index('if (player.negativeLevel > 0', s.index('public function lUFSMM('))
+    end = s.index('if (incmax == CoC.instance.levelCap)', start)
+    s = s[:start] + 'var beforeDebt:int = player.negativeLevel;\n        ' + s[end:]
+    anchor = 'if (settings.lvlUpFast == 1 && !noxpcost) levelUpFastMenu(true);'
+    s = s.replace(anchor, anchor + r'''
+        if (player.negativeLevel < beforeDebt)
+            outputText("\n<b>本次消除了 " + (beforeDebt - player.negativeLevel) + " 级负等级。" +
+                (player.negativeLevel > 0 ? "" : "实力已完全恢复！") + "</b>");''')
     # Both recruitment checks compare against WerewolfPackMember. The
     # hellhound threshold is not a cap on the number of hellhounds.
     s = s.replace(r'Han.tr("<b>Female Werewolfs:</b> ") + LunaFollower.WerewolfPackMember + Han.tr("\n")',
@@ -296,6 +317,10 @@ def _wisp_options(s):
 
 def _perks(s):
     s = _perk_names(s)
+    s = s.replace('addButton(4, "Soul Fist", toggleSoulFist);',
+                  '''addButton(4, "Soul Fist", toggleSoulFist)
+                .hint("开启后，战斗中每回合消耗 " + Math.round(Math.sqrt(player.maxSoulforce() * 0.01)) +
+                    " 点魂力。连击不会额外扣除魂力。");''')
     # applyAutocast2 checks the two techniques separately, in this order.
     start = s.index('outputText(', s.index('player.perkv1(IMutationsLib.SalamanderAdrenalGlandsIM) >= 3', s.index('public function meleeOptions()')))
     end = s.index('if (player.hasPerk(PerkLib.Berzerker))', start)

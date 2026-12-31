@@ -1,6 +1,6 @@
 {
- "@v3:classes/classes/PlayerEvents.as:1719.1": "Shigure 第三课的讲义。达到魂士境且尚未学会魂识时，等时间推进触发领悟事件。学会魂识后，这本秘籍会从背包中移除。",
- "@v3:classes/classes/Scenes/Places/HeXinDao.as:1503.1": "在河心岛听完 Shigure 的最后一课后获赠。小册子收录了玛雷斯各地宗门的简介，是修完这门课的凭证。",
+ "@v3:classes/classes/PlayerEvents.as:1719.1": "在河心岛灵魂竞技场听 Shigure 夫人的第三讲后获得。达到魂士境后，等到下一个整点便可领悟「魂识」，届时会消耗这本秘籍。",
+ "@v3:classes/classes/Scenes/Places/HeXinDao.as:1503.1": "在河心岛听完 Shigure 夫人的第五讲后获赠。这本小册子介绍了玛雷斯各地的宗门，也是结课的凭证。",
  "Adamantine Pickaxe": "火蜥蜴矿商的精金矿镐。采石场判定能挖到哪种矿石时，采矿等级额外计 3 级，能与其他矿镐叠加。",
  "@v3:classes/classes/Scenes/Places/HeXinDao/AdventurerGuild.as:101.1": "黑铁牌的晋升进度达到两次后，向河心岛东游客栈的 Yang 缴纳 15 块灵石换领。这是冒险者公会目前的最高阶位。",
  "@v3:classes/classes/SaveUpdater.as:1490.1": "在河心岛东游客栈向 Yang 缴纳 5 块灵石入会后领取。完成两项计入晋升的赤铜委托，再交 10 块灵石即可换黑铁牌。",
@@ -209,7 +209,7 @@
  "Harpoon gun": "在海滩找到的枪械零件。带去特尔阿德雷的枪店，进门时会自动交给 Tripxi。修复需 8 小时，15 时起交付则需 16 小时。成品在第 2 排货架出售。",
  "Harpy Key A": "击败 Brigid 后得到的钥匙。还需从鹰身女妖女王手里取得另一把，再回塔内地牢找 Hakon 谈话，替他开锁。",
  "Harpy Key B": "击败鹰身女妖女王后得到的钥匙。凑齐它和 Brigid 手里的钥匙后，回塔内地牢找 Hakon 谈话，替他开锁。",
- "@v3:classes/classes/Scenes/Camp/CampScenes.as:294.1": "Shigure 第四课的讲义，讲解从魂武突破到魂灵时面临的天劫。渡过首次天劫后，讲义会从关键物品中移除。",
+ "@v3:classes/classes/Scenes/Camp/CampScenes.as:294.1": "Shigure 夫人第四讲的讲义，介绍从魂武突破到魂灵时面临的天劫。渡过首次天劫后移除。",
  "Hentai Comic": "Giacomo 出售的漫画。恶魔工厂的淫魔技师很喜欢这一类读物，可选择把书给他，分散他的注意力。送出后书会从背包中移除。",
  "@v3:classes/classes/SaveUpdater.as:2872.1": "可分别存放 8 类草药原料，每类最多 50 份。需要更大容量时可去找 Giacomo 换中级草药袋。",
  "@v3:classes/classes/SaveUpdater.as:2864.1": "可分别存放 6 类草药原料，每类最多 25 份。农耕达到 5 级后，可以找 Giacomo 买低级草药袋。",

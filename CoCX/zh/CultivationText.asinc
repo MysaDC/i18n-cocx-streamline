@@ -1,0 +1,71 @@
+    // The study screens and the clone roster refer to the same progress.
+    // Never simulate an action to get its tooltip: even a dry roll uses RNG.
+    private static const daoSteps:Array = __DAO_STEPS__;
+    private static const martialSteps:Array = __MARTIAL_STEPS__;
+
+    private function studyGain(daoname:String, clone:Boolean, upper:Boolean):int {
+        if (daoname == "Martial Arts") {
+            __MARTIAL_GAIN__
+            return martial;
+        }
+        __DAO_GAIN__
+        return dao;
+    }
+
+    internal function studyLine(entry:Array):String {
+        var martial:Boolean = entry[1] == StatusEffects.MartialTraining;
+        var steps:Array = martial ? martialSteps : daoSteps;
+        var limit:int = martial ? highestLayerOfMartialTraining() : highestLayerOfDaoComprehension();
+        var layer:int = player.statusEffectv2(entry[1]);
+        var title:String = martial ? "武道" : Han.scene(entry[0], "Soulforce") + "之道";
+        var line:String = title + "　" + (layer ? "第 " + layer + " 层" : "尚未入门");
+        if (layer >= steps.length) return line + "（已圆满）";
+        line += "　进度 " + player.statusEffectv1(entry[1]) + " / " + steps[layer];
+        return line + (layer >= limit ? "（已达当前境界上限）" : "");
+    }
+
+    private function layerBenefits(entry:Array, layer:int):String {
+        var martial:Boolean = entry[1] == StatusEffects.MartialTraining;
+        var result:String = (martial ? "相应招式" : Han.scene(entry[0], "Soulforce")) +
+            "伤害 +" + Math.round(100 * combat.daoModifier(layer)) + "%";
+        if (layer > 3 && entry[1] != StatusEffects.DaoOfBlood)
+            result += (martial ? "，物理魂技威力 +" : "，对应抗性 +") + (10 * (layer - 3)) + "%";
+        return result;
+    }
+
+    internal function studyHint(entry:Array, clone:Boolean = false):String {
+        var martial:Boolean = entry[1] == StatusEffects.MartialTraining;
+        var layer:int = player.statusEffectv2(entry[1]);
+        var line:String = studyLine(entry);
+        var limit:int = martial ? highestLayerOfMartialTraining() : highestLayerOfDaoComprehension();
+        if (layer >= (martial ? martialSteps : daoSteps).length || layer >= limit) return line;
+        if (clone) {
+            line += "\n每小时进度 +" + studyGain(entry[0], true, false) + "。可与本体或其他分身同修。";
+        } else {
+            line += "\n耗时 8 小时，进度 +" + studyGain(entry[0], false, false) + "～" +
+                studyGain(entry[0], false, true) + "。";
+        }
+        line += "\n下一层：" + layerBenefits(entry, layer + 1) + "。";
+        if (martial) line += "\n突破时可领悟：\n第 3 层起：惩戒踢 → 回旋踢\n第 6 层起：三连刺 → 无声风暴之道\n第 9 层起：突袭拳\n第 12 层：六连刺 → 八卦之道";
+        return line;
+    }
+
+    private function empowerHint(entry:Array):String {
+        var layer:int = player.statusEffectv2(entry[1]);
+        if (layer >= daoSteps.length) return studyLine(entry);
+        return Han.scene(entry[0], "Soulforce") + "之道　" + (layer ? "第 " + layer + " 层" : "尚未入门") + " → 第 " + (layer + 1) +
+            " 层\n消耗 " + deCost(200) + " 点恶魔能量。\n强化后：" + layerBenefits(entry, layer + 1) + "。";
+    }
+
+    private function expenditureHint(note:String, amount:Number, rate:int):String {
+        var cost:int = Math.round(amount * rate);
+        var text:String = note + "\n本档：" + (rate == 5 ? "基础饱腹度 +" : "欲望 −") +
+            amount + "，消耗 " + cost + " 点魂力。";
+        if (player.soulforce < cost) text += "\n当前魂力不足，继续仍会扣除全额。";
+        return text;
+    }
+
+    private function exchangeResult(manaBefore:Number, soulBefore:Number):void {
+        outputText("\n\n法力：" + Math.round(manaBefore * 100) / 100 + " → " + Math.round(player.mana * 100) / 100 +
+            "　魂力：" + Math.round(soulBefore * 100) / 100 + " → " + Math.round(player.soulforce * 100) / 100 + "。");
+    }

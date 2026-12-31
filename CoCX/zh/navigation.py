@@ -1,5 +1,6 @@
 """Shared controls and browser-specific instructions, after the scene pass."""
 import re
+from cultivation_ui import clone_text, study_text
 from scenes import joined_output
 
 
@@ -320,29 +321,9 @@ def _camp(c, addhan):
     s = re.sub(r'outputText\(Han\.tr\("You pick up one of your empty pill bottles[^\n]+',
                'outputText("你把 10 枚" + Han.tr(pills.longName,"item") + "装进空丹瓶，盖紧瓶塞，收进背包。");', s)
 
-    # The clone's effect is zero-based; the roster and buttons are one-based.
-    s = re.sub(r'Soulforce\.daos(?:not)?\[\w+\]\[0\]', r'Han.scene(\g<0>,"Soulforce")', s)
-    s = s.replace('"Contempl. (" + (clone + 1) + ")"', '"分身 " + (clone + 1)')
-    s = s.replace('"Task your clone (" + (clone + 1) + ") with contemplating one of the Daos you know."',
-                  '"派分身 " + (clone + 1) + " 参悟你已掌握的道。"')
-    s = s.replace('"Req. fully formed clone (" + (clone + 1) + ")."',
-                  '"分身 " + (clone + 1) + " 尚未成形。"')
-    s = s.replace('Han.tr("Maybe your clone (","p0")+clone+") could contemplate one of the Daos you know while you adventure outside the [camp]? But which one should it be?"',
-                  '"你离开[camp]外出冒险时，想让分身 " + (clone + 1) + " 参悟哪一种道？"')
-    for suffix, phrase in [('this Dao.', '正在参悟此道。'), ('this.', '正在修习这一项。')]:
-        s = s.replace('"Your clone ("+clone+") is currently contemplating ' + suffix + '"',
-                      '"分身 " + (clone + 1) + " ' + phrase + '"')
-    s = s.replace('"Your clone ("+clone+") is currently not contemplating any Dao."',
-                  '"分身 " + (clone + 1) + " 目前没有参悟任何道。"')
-    s = s.replace('"You need to regain your power before you can create another clone. Unrecovered levels: " + player.negativeLevel',
-                  '"先恢复损失的等级才能再创造分身。尚未恢复：" + player.negativeLevel + " 级。"')
-    s = s.replace('"You cannot have more than " + maximumClonesCount() + " clone" + (maximumClonesCount() > 1 ? "s" : "") + " right now."',
-                  '"目前最多只能拥有 " + maximumClonesCount() + " 个分身。"')
-    s = s.replace('"You cannot have more than " + maximumClonesCount() + " clones."',
-                  '"最多只能拥有 " + maximumClonesCount(true) + " 个分身。"')
     for text in [r'"\"<i>Good night, sis.</i>\"\n\n"', r'"\"<i>Good night.</i>\"\n\n"']:
         s = s.replace(text, 'Han.tr(' + text + ',"p0")')
-    addhan(path, s)
+    addhan(path, clone_text(s))
 
 
 def _soul_training(c, addhan):
@@ -566,6 +547,7 @@ def apply(c, patch, addhan, *, extras=True):
     _save_updates(c, addhan)
     _cheats(c, addhan)
     _camp(c, addhan)
+    study_text(c, addhan)
     _ascension_points(c, addhan)
     _training_perk(c, addhan)
     if extras:
