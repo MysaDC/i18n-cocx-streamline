@@ -1903,7 +1903,7 @@
  "@v3:classes/classes/Scenes/Combat/SpellsDivine/ExorciseSpell.as:13.1": "用武器痛击敌人，伤害取决于武器伤害和魔法威力。对腐化者极其有效。",
  "@v3:classes/classes/Scenes/Combat/SpellsDivine/ExorciseSpell.as:55.1": "你眯起双眼，杀意凝聚。你打了个响指，白焰一闪，笼罩了[themonster]！",
  "@v3:classes/classes/Scenes/Combat/SpellsDivine/ExorciseSpell.as:56.1": "你冲上前去，[weapon]开始发光。你奋力一击，蕴含魔力的攻击命中对手",
- "@v3:classes/classes/Scenes/Combat/SpellsDivine/ExorciseSpell.as:56.3": "，魔力从武器中迸发，化为 Mareth 众神的徽记，令敌人",
+ "@v3:classes/classes/Scenes/Combat/SpellsDivine/ExorciseSpell.as:56.3": "，魔力从武器中迸发，化为玛雷斯众神的徽记，令敌人",
  "@v3:classes/classes/Scenes/Combat/SpellsDivine/ExorciseSpell.as:56.4": "受到更多伤害，并将[monster him]击退。",
  "Acid Rain": "酸雨",
  "@v3:classes/classes/Scenes/Combat/SpellsGrey/AcidRainSpell.as:11.1": "剧烈改变周围环境，召来酸雨袭击大范围内的敌人。",
