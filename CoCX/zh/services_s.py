@@ -53,5 +53,19 @@ def apply(c, patch, addhan, *, extras=True):
     simpleChoices(Han.scene("Normal Talk","NPCs/ShouldraFollower"),'''))
     # The talk option reinitializes the lesson counter, even after graduation.
     patch('classes/Scenes/NPCs/SamirahScene.as',
+          ('public function samirahHypnosisTraining():void {',
+           '''private function samirahTrainingHint():String {
+        var stage:int = flags[kFLAGS.SAMIRAH_HYPNOSIS];
+        if (stage == 6) return "课程已完成。娜迦形态可用肚皮舞挑逗，并能对单个敌人施展「战术干扰」和「催眠」。";
+        var text:String = "已上 " + int(stage / 2) + " / 3 堂课。";
+        if (stage == 2 || stage == 4) return text + "今天已练过，过了午夜再来。";
+        return text + (stage == 5 ? "上完这一堂就能学会肚皮舞、战术干扰和催眠。" : "继续跟 Samirah 练习催眠术。");
+    }
+
+    public function samirahHypnosisTraining():void {'''),
+          (', samirahHypnosisTraining);', ', samirahHypnosisTraining).hint(samirahTrainingHint());'),
           (', samirahTalkHypnosis);',
-           ', samirahTalkHypnosis).hint(player.isNaga() ? (flags[kFLAGS.SAMIRAH_HYPNOSIS] > 1 ? "再次请教会重置催眠训练进度。要继续练习，请返回上一级菜单选择「催眠」。" : "请教催眠原理，解锁催眠训练。") : "了解娜迦如何催眠猎物。");'))
+           ''', samirahTalkHypnosis).hint(!player.isNaga() ? "了解娜迦如何催眠猎物，耗时 10 分钟。以娜迦形态来请教才能解锁训练。"
+                : flags[kFLAGS.SAMIRAH_HYPNOSIS] == 6 ? "再次请教会重置已完成的课程。重新学完之前，三种招式都将无法使用。"
+                : flags[kFLAGS.SAMIRAH_HYPNOSIS] > 1 ? "再次请教会重置催眠训练进度。要继续练习，请返回上一级菜单选择「催眠」。"
+                : "请教催眠原理，耗时 20 分钟。随后可在上一级菜单选择「催眠」，开始第一堂课。");'''))

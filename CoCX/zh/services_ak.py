@@ -28,6 +28,18 @@ def joy_gifts(patch):
         hints['giveJoyAPinkEgg, ' + large] = '"确认后消耗 1 枚蛋，Joy 会失去阴茎。之后仍可用纯净淫魔饮剂恢复。"'
         hints['giveJoyABlueEgg, ' + large] = '"立即消耗 1 枚蛋，使 Joy 的胸部恢复到 DD 罩杯。她只肯吃一次。"'
     patch('classes/Scenes/NPCs/JoyScene.as',
+          ('"Train with Joy and improve your overall strength")',
+           '''"Train with Joy and improve your overall strength"
+                + "疲劳值不能超过 " + (player.maxOverFatigue() - 40) + "。"
+                + (player.lust >= 70 ? "你现在无法集中精神，Joy 会提议改做别的事。"
+                    : player.fatigue > player.maxOverFatigue() - 40 ? "现在太累了，先休息吧。" : ""))'''),
+          (', trainStrength);',
+           ''', trainStrength).hint("练习力量，耗时 1 小时，疲劳 +40。"
+                + (player.str > 33 ? "以你现在的力量，欲望还会增加 20 点。" : ""));'''),
+          (', trainToughness);', ', trainToughness).hint("练习体质，耗时 1 小时，疲劳 +40。");'),
+          (', trainSpeed);',
+           ''', trainSpeed).hint("练习速度，耗时 1 小时，疲劳 +40。"
+                + (player.spe < 90 ? "速度越低，额外练习的次数越多。每次练习后重新判定。" : ""));'''),
           ('text += " ";', ''),
           *((f', {action});', f', {action}).hint({hint});') for action, hint in hints.items()),
           ('addButton(0, "Breasts", reductoJoysBreasts);',
@@ -57,6 +69,22 @@ def charybdis_training(patch):
     progress = '"已练习 " + CharyVocalTrained + " / 35 次。好感度：" + CharyAffectionMeter + "%。"'
     affection = '"好感度：" + CharyAffectionMeter + "% → " + Math.min(100, CharyAffectionMeter + 5) + "%。"'
     patch('classes/Scenes/NPCs/CharybdisFollower.as', *instruments,
+          ('addButton(1, "Stay", charyRangedTraining);',
+           '''var archery:Number = player.statusEffectv1(StatusEffects.Kelt);
+            addButton(1, "练飞刀", charyRangedTraining)
+                .hint((player.hasStatusEffect(StatusEffects.Kelt)
+                    ? "基础箭术：" + archery + " → " + Math.min(100, archery + 10) + " / 100。"
+                    : "尚未开启基础箭术，练飞刀不会增加熟练度。")
+                    + (archery > 80 && CharyAffectionMeter > 79 ? "练完后可选择亲密互动。" : "耗时 2 小时。"));'''),
+          ('public function charyVocalTraining():void {',
+           '''private function nextVoiceLesson():String {
+        var perks:Array = ["命令口吻","横膈膜控制","口令战术家","训练军士","看！那是什么？","战友情谊","歌剧操演家"];
+        if (CharyVocalTrained >= 35) return "所有课程均已完成。";
+        return "每次耗时 1 小时。再练 " + (5 - CharyVocalTrained % 5)
+            + " 次可获得「" + perks[int(CharyVocalTrained / 5)] + "」。";
+    }
+
+    public function charyVocalTraining():void {'''),
           (', charyJoinCamp);',
            ', charyJoinCamp).hint("邀请 Charybdis 带船入驻营地，获得 1 枚辉光碎片。耗时 3 小时。");'),
           (', charyJamOut);', f', charyJamOut).hint("合奏 1 小时。" + {affection});'),
@@ -66,11 +94,45 @@ def charybdis_training(patch):
           ('"Req. 50%+ affection (and have less then 35 trainings)", CharyAffectionMeter >= 50 && CharyVocalTrained < 35);',
            f'"Req. 50%+ affection (and have less then 35 trainings)" + {progress}, '
            f'CharyAffectionMeter >= 50 && CharyVocalTrained < 35, {progress}'
-           ' + "每次耗时 1 小时。再练 " + (5 - CharyVocalTrained % 5) + " 次可获得下一项特质。");'),
+           ' + nextVoiceLesson());'),
           ('"Req. 60%+ affection", CharyAffectionMeter >= 60);',
            '"Req. 60%+ affection" + "当前好感度：" + CharyAffectionMeter + "%。", '
            f'CharyAffectionMeter >= 60, "出海后可选择钓鱼、游泳或用餐。" + {affection});'),
           (', charyFish);', ', charyFish).hint("随船垂钓，收获 2 至 5 条鲜鱼。");'))
+
+
+def alvina_gifts(patch):
+    # The flower picker always takes Fafnir Tear first. Other flowers
+    # don't count towards the date, and the wand must be collected again.
+    patch('classes/Scenes/NPCs/AlvinaFollower.as',
+          ('public function alvinaBarGiftOptions():void {',
+           r'''private function alvinaGiftHint():String {
+        if (FirstDateSuccess) return "再次约会前需要先击败 Lethice。";
+        var left:Array = [];
+        if (!GaveAlvinaFafnirTear) left.push("Fafnir 之泪");
+        if (!GaveAlvinaChocolate) left.push("巧克力盒");
+        if (!GaveAlvinaMrPaw) left.push("泰迪熊");
+        if (!GaveAlvinaWand) left.push("旧魔杖");
+        var text:String = left.length ? "约会前还要送：" + left.join("、") + "。" : "礼物已送齐。";
+        if (GaveAlvinaWand && WandCooldown >= 0)
+            text += "\n" + (WandCooldown > 0 ? "等到下一个早上 6 点，" : "") + "回酒馆找她取回修好的魔杖。";
+        return text;
+    }
+
+    public function alvinaBarGiftOptions():void {'''),
+          ('"Gift", alvinaBarGiftOptions);', '"Gift", alvinaBarGiftOptions).hint(alvinaGiftHint());'),
+          ('when you will see her again.")',
+           r'''when you will see her again." + "\n还要等 " + GiftCooldown + " 天，才有机会再见到她。每天早上 6 点减少 1 天。")'''),
+          (', alvinaGiveAFlower).disableIf',
+           ''', alvinaGiveAFlower).hint(player.hasItem(consumables.F_TEAR)
+                ? "优先选中 Fafnir 之泪。确认送出后，Alvina 会离开酒馆 7 天。"
+                : "从随身带的花里随机选一朵，送出前可确认。普通花不能代替 Fafnir 之泪。").disableIf'''),
+          (', alvinaGiveChocolate).disableIf',
+           ', alvinaGiveChocolate).hint("送出 1 盒巧克力。下一个早上 6 点后，Alvina 才会再来酒馆。").disableIf'),
+          (', alvinaGiveMrPaw).disableIf',
+           ', alvinaGiveMrPaw).hint("送出 1 只泰迪熊，还可以继续送礼。").disableIf'),
+          (', alvinaGiveWand).disableIf',
+           ', alvinaGiveWand).hint("把旧魔杖交给 Alvina 修理。下一个早上 6 点后可来酒馆取回。").disableIf'))
 
 
 def alvina_lessons(patch):
@@ -122,6 +184,36 @@ public function alvinaCampStudy():void"""),
            """addButton(2, AlvinaInfernalOilAsked ? "领取药剂" : "Infernal Oil", alvinaPureInfernalOil)
             .hint(AlvinaInfernalOilAsked ? "领取 1 瓶贤者药剂，耗时 15 分钟。"
                 : "交给 Alvina 一瓶地狱酒，耗时 15 分钟。下次早上 6 点后可领取贤者药剂。")"""))
+
+
+def arian_gifts(patch):
+    # Preserve the effect preview when the item is missing. Reducto
+    # consumes the dose in the body-part menu, not on the first click.
+    hints = {
+        'giveIncubusDraftToArian': '"使用 1 份纯净淫魔饮剂，让 Arian 逐步转为男性。"',
+        'succubiMilkForArian': '"使用 1 份纯净魅魔乳，让 Arian 逐步转为女性。"',
+        'giveArianLactaid': '''flags[kFLAGS.ARIAN_BREASTS] == 0
+                ? "Arian 现在胸部平坦，催乳剂不会生效，仍会消耗 1 份。"
+                : "消耗 1 份催乳剂，耗时 1 小时。你可恢复 20% 生命、减轻 15 点疲劳并补充饱腹度。"''',
+        'giveArianReducto': '"先选择部位，再使用 1 份缩小膏。选部位时无法取消。"',
+        'giveArianReptilum': '''"使用 1 份爬虫化剂，耗时 1 小时。"
+                + (flags[kFLAGS.ARIAN_COCK_SIZE] > 0 && !flags[kFLAGS.ARIAN_DOUBLE_COCK]
+                    ? "Arian 有一半的机会长出第二根阴茎。" : "这次不会改变 Arian 的身体。")''',
+        'arianVitalityTincture': '''"使用 1 瓶活力酊剂，耗时 1 小时。健康值：" + arianHealth()
+                + " → " + Math.min(100, arianHealth() + 4) + " / 100。"''',
+    }
+    for index, color in enumerate(('原本的白底棕纹', '蓝绿色', '粉紫色', '彩虹色'), 1):
+        hints[f'giveArianScalesDyeVial{index}'] = f'"消耗 1 瓶染剂，耗时 1 小时。鳞片将变成{color}。"'
+    patch('classes/Scenes/NPCs/ArianScene.as',
+          ('"Give Item",giveArianAnItem);',
+           '''"Give Item",giveArianAnItem)
+            .hint("Arian 的健康值：" + arianHealth() + " / 100。"
+                + (arianHealth() < 10 ? "达到 10 才能服用活力酊剂，达到 20 才能接受其他物品。"
+                    : arianHealth() < 20 ? "目前只肯服用活力酊剂。达到 20 后可赠送其他物品。"
+                    : "选择要送给 Arian 的物品。"));'''),
+          *((f',{action})' if action == 'arianVitalityTincture' else f', {action})',
+             f', {action}).hint({hint})') for action, hint in hints.items()),
+          (''', "You don't have any.");''', r''', "++\n" + "You don't have any.");'''))
 
 
 def arian_lessons(patch):
@@ -401,12 +493,21 @@ def minx_shop(patch):
 
 
 def apply(c, patch, addhan, *, extras=True):
+    patch('classes/Scenes/NPCs/HelFollower.as',
+          ('"Swim in stream with Helia.")',
+           '''"Swim in stream with Helia." + (flags[kFLAGS.HEL_CAN_SWIM] == 0
+            ? "她还不会游泳，可以先问问她在怕什么。" : "耗时 1 小时。"))'''),
+          ('"Push It",pushHelToSwim);', '"Push It",pushHelToSwim).hint("问清她担心什么，再决定要不要教她。");'),
+          ('"Teach Her",teachHelToSwim);',
+           '"Teach Her",teachHelToSwim).hint("花 1 小时教会 Helia 游泳。以后再选「洗澡」就能一起下水了。");'))
     minx_shop(patch)
     encounter_choices(patch)
     evangeline_recovery(patch)
     kindra_archery(patch)
     lake_companions(patch)
     joy_gifts(patch)
+    alvina_gifts(patch)
+    arian_gifts(patch)
     alvina_lessons(patch)
     arian_lessons(patch)
     charybdis_training(patch)

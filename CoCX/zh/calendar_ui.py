@@ -28,6 +28,26 @@ def quest_hints(patch):
            ', disablePigSlut).hint("以后再去酒馆，也不会触发这场感恩节活动。");'))
 
 
+def holiday_choices(patch):
+    # The Valentine callbacks award a perk only on its first acquisition.
+    dates = (
+        ('cuddleWithScyllaVDay', 'PureAndLoving', '纯洁与爱', ''),
+        ('makeOutWithScyllaVDay', 'SensualLover', '多情恋人', ''),
+        ('feedScyllaVDay', 'OneTrackMind', '一根筋', ''),
+        ('pleasureAbbyVDay', 'PureAndLoving', '纯洁与爱', '欲望 +80。'),
+        ('fuckAbbyVDay', 'SensualLover', '多情恋人', '敏感度 −3。'),
+    )
+    patch('classes/Scenes/Holidays.as',
+          *((f', {action});',
+             f', {action}).hint("耗时 2 小时。{effect}" + (player.hasPerk(PerkLib.{perk})'
+             f' ? "已拥有「{name}」。" : "获得特质「{name}」。"));')
+            for action, perk, name, effect in dates),
+          (', goHomeFromVDay);', ', goHomeFromVDay).hint("和大家道别，返回营地。耗时 2 小时，欲望 +10。");'),
+          (', unwrapPolarPete);', ', unwrapPolarPete).hint("接受 Polar Pete 的亲密邀请，告别时获赠 1 瓶白薄荷液。");'),
+          (', leaveDisFukkinPolarBear);',
+           ', leaveDisFukkinPolarBear).hint("婉拒邀请，仍可带走 1 瓶白薄荷液。");'))
+
+
 def nieve_hints(patch):
     # The winter reunion asks about the old snowman. Only the original
     # build consumes items, even though the material labels are identical.
@@ -53,6 +73,7 @@ def nieve_hints(patch):
 
 def apply(c, patch, addhan):
     quest_hints(patch)
+    holiday_choices(patch)
     nieve_hints(patch)
     # The original reuses Jojo's button text for Amily's fireside embrace.
     patch('classes/Scenes/Holidays.as',

@@ -1166,11 +1166,44 @@ def _inflections(name, text):
     return text
 
 
-def _awards(text):
+def _awards(text, combat):
     text = text.replace('num2Text(player.totalNipples())', 'String(player.totalNipples())')
     a = text.index('public function handleAwardItemText(')
     b = text.index('public function prepareForCombat()', a)
-    block = text[a:b].replace(' + itype.longName +', ' + Han.tr(itype.longName,"item") +')
+    block = text[a:b].replace(' + itype.longName +', ' + Han.itemLabel(itype) +')
+
+    # The receipt is printed before Combat.awardPlayer credits the loot.
+    # Apply the same caps to local display amounts, not to the enemy's stats.
+    award = combat[combat.index('public function awardPlayer('):]
+    gem_cap = re.search(r'player\.gems = (\d+);\s*else player\.gems \+= monster\.gems;', award)[1]
+    xp_cap = re.search(r'if \(player\.XP < \((player\.requiredXP\(\)\*\d+)\)\)', award)[1]
+    start = block.index('if (this.gems == 1)')
+    end = block.index('\n', block.index('else if (this.gems == 0)', start))
+    receipt = block[start:end].replace('this.gems', 'wonGems').replace('this.XP', 'wonXP')
+    block = block[:start] + f'''var gemLimit:Number = {gem_cap};
+            var wonGems:Number = Math.max(0, Math.min(this.gems, gemLimit - player.gems));
+            var wonXP:Number = Math.max(0, this.XP);
+            var xpLimit:Number = {xp_cap};
+            if (flags[kFLAGS.EXP_BANKING] != 0) wonXP = Math.max(0, Math.min(wonXP, xpLimit - player.XP));
+            {receipt}
+            if (wonGems < this.gems) outputText("宝石已达持有上限。");
+            if (flags[kFLAGS.EXP_BANKING] != 0) {{
+                if (player.XP > xpLimit) outputText("当前经验超过战斗积累上限，结算后将降至 " + xpLimit + " 点。");
+                else if (wonXP < this.XP) outputText("战斗经验已达积累上限。");
+            }}''' + block[end:]
+
+    # A protected purse can still contain one gem. Only the actual loss
+    # justifies either of the two dungeon messages.
+    block = block.replace('if (player.gems > 1)', 'if (gemsLost > 0 && player.gems > 1)')
+    block = block.replace('if (player.gems == 1)', 'if (gemsLost > 0 && player.gems == 1)')
+    block = block.replace('else outputText(".");', 'else outputText("。");')
+    # Combat overrides the usual six hours after this callback returns.
+    short_rest = re.search(r'if \((player\.hasStatusEffect\(StatusEffects\.SoulArena\) \|\| \(monster is HellfireSnail .*)\) timePasses = 1;', combat)[1]
+    short_rest = short_rest.replace('monster is HellfireSnail',
+                                    'getQualifiedClassName(this) == "classes.Scenes.Dungeons.EbonLabyrinth::HellfireSnail"')
+    block = block.replace('if (!inDungeon) {', 'if (!inDungeon) {\n'
+                          f'                if ({short_rest}) outputText("\\n\\n你大约 1 小时后就能清醒");\n'
+                          '                else')
     return text[:a] + _specialize(block) + text[b:]
 
 
@@ -1350,7 +1383,8 @@ def apply(c, patch, addhan, *, extras=True):
         for label in ('HP', 'Lust', 'Wrath')
     ))
     monster = c / 'classes/Monster.as'
-    addhan(monster, _status_messages(_awards(monster.read_text(encoding='utf-8-sig'))))
+    combat = (c / 'classes/Scenes/Combat/Combat.as').read_text('utf-8-sig')
+    addhan(monster, _status_messages(_awards(monster.read_text(encoding='utf-8-sig'), combat)))
     patch('classes/Monster.as',
           (' + (!player.armor.isNothing ? player.armor.name : player.armorName) + "."',
            ' + Han.armor(!player.armor.isNothing ? player.armor.name : player.armorName) + "。"'))
@@ -1360,7 +1394,7 @@ def apply(c, patch, addhan, *, extras=True):
         r'if\s*\(player\.statusEffectv1\(StatusEffects\.(Cooldown\w+)\)\s*<=\s*0\)\s*\{\s*'
         r'player\.removeStatusEffect\(StatusEffects\.\1\);\s*}\s*else\s*\{?\s*'
         r'player\.addStatusValue\(StatusEffects\.\1,\s*1,\s*-1\);',
-        (folder / 'Combat.as').read_text('utf-8-sig')))
+        combat))
     for path in folder.rglob("*.as"):
         if 'MonsterSummons' in path.parts:
             continue

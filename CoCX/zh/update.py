@@ -533,7 +533,12 @@ def merge(folder):
    if p.name=="achievement.json":
     d["@achievement:"+t]=v
     continue
-   if p.stem in ('alerts','study','status','body','bodyedit','settings','playerui','battleui','debugui','buttons','map','raceui','keyhint','keyname','saveupdate','usehint','mutation'):
+   if p.stem=='debugui' or p.stem.startswith('debugui-'):
+    key='@debugui:'+t
+    if key in d:raise ValueError(f'{p.name} 场景目录键重复：{t}')
+    d[key]=v
+    continue
+   if p.stem in ('alerts','study','status','body','bodyedit','settings','playerui','battleui','buttons','map','raceui','keyhint','keyname','saveupdate','usehint','mutation'):
     d['@'+p.stem+':'+t]=v
     continue
    if t in d and d[t]!=v:clashes.append([p.name,t,d[t],v])

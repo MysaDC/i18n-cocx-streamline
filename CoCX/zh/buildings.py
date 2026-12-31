@@ -211,6 +211,39 @@ def _training(text):
     return text[:text.index('outputText(', start)] + panel + options + text[end:]
 
 
+def _gathering_runs(text):
+    # Mouse Town charges before the random roll. The camp's supply handlers
+    # discard any excess. Read the price and possible yields without rolling.
+    anchor = 'public function MouseTownMining():void {'
+    text = text.replace(anchor, r'''private function gatheringQuote(label:String, fee:int, stock:Number, cap:Number,
+        low:int, high:int):String {
+    var free:int = Math.max(0, cap - stock);
+    var minimum:int = Math.min(free, low * prosperityvar);
+    var maximum:int = Math.min(free, high * prosperityvar);
+    var note:String = label + "库存：" + stock + " / " + cap + "。";
+    if (free == 0) note += "已满，出发也无法入库。";
+    else if (minimum == maximum) note += "本次可入库 " + minimum + "。";
+    else note += "本次可入库 " + minimum + "～" + maximum + "。";
+    return note + "\n立即扣除 " + fee + " 颗宝石，4 小时后返营。" +
+        (player.gems < fee ? "\n宝石不足仍会扣款，余额将变为 " + (player.gems - fee) + " 颗。" :
+        "余 " + (player.gems - fee) + " 颗。");
+}
+''' + anchor)
+    for action, label, field, cap in (
+            ('Wood', '木材', 'WoodResc', 'Wood'), ('Nails', '钉子', 'NailsResc', 'Nails'),
+            ('Stone', '石料', 'StonesResc', 'Stones'), ('Scrap', '金属片', 'MetalPieces', 'MetalPieces')):
+        callback = 'Do' + action + 'Run'
+        start = text.index('function ' + callback + '():void')
+        body = text[start:text.index('\n}', start)]
+        fee = re.search(r'player\.gems -= (\d+);', body)[1]
+        yields = [int(n) for n in re.findall(r'= (\d+) \* prosperityvar;', body)]
+        button = ', ' + callback + ')'
+        text = text.replace(button + ';', button +
+                            f'.hint(gatheringQuote("{label}", {fee}, CampStatsAndResources.{field}, '
+                            f'camp.campUpgrades.checkMaterialsCap{cap}(), {min(yields)}, {max(yields)}));')
+    return text
+
+
 def _carpentry_prices(text):
     # The original dialogue quotes the base rate even after a bargaining
     # bonus. Reuse each sale's local arithmetic for the preview: only wood
@@ -243,6 +276,8 @@ def apply(c, patch, addhan):
     addhan(path, _training(_fishery(text)))
     patch('classes/PlayerInfo.as',
           ('+ camp.FisheryDailyProduction() +', '+ Math.max(0, camp.FisheryDailyProduction()) +'))
+    path = c / 'classes/Scenes/Places/RuinedTownRebuilt.as'
+    addhan(path, _gathering_runs(path.read_text('utf-8-sig')))
     path = c / 'classes/Scenes/Places/TelAdre.as'
     addhan(path, _carpentry_prices(path.read_text('utf-8-sig')))
     patch('classes/Scenes/Places/TelAdre.as',

@@ -368,7 +368,102 @@ private function rathazulStockNote():String {
            '''"Rathazul isn't currently producing this item or you can't afford to buy it." + rathazulStockNote());'''))
 
 
+def _curse_relief(patch):
+    # Match Creature.removeCurse without calling it: the three tiers have
+    # separate limits, and only sensitivity is harmful when positive.
+    preview = r'''private function curseRelief(mult:Boolean, limits:Array):String {
+    var stats:Array = ["str","spe","tou","int","wis","lib","sens"];
+    var names:Array = ["力量","速度","体质","智力","智慧","性欲","敏感度"];
+    var tags:Array = ["Weakened","Drained","Damaged"];
+    var changes:Array = [];
+    for (var index:int = 0; index < stats.length; index++) {
+        var sensitivity:Boolean = stats[index] == "sens";
+        if (mult && sensitivity) continue;
+        var stat:String = stats[index] + (mult ? ".mult" : "");
+        var relief:Number = 0;
+        for (var tier:int = 0; tier < limits.length; tier++) {
+            var value:Number = player.statStore.findBuffableStat(stat).valueOfBuff(tags[tier]);
+            var penalty:Number = sensitivity ? value : -value;
+            if (penalty > 0) relief += Math.min(limits[tier], penalty * (mult ? 100 : 1));
+        }
+        if (relief > 0) changes.push(names[index] + (sensitivity ? " −" : " +")
+            + Math.round(relief * 100) / 100 + (mult ? " 个百分点" : " 点"));
+    }
+    return "\n" + (mult ? "倍率" : "固定值") + "：" + (changes.length
+        ? changes.join("、") + "。" : "这次没有能减轻的诅咒。");
+}
+
+'''
+    for scene, method in (('NadiaFollower', 'CuringCurseScene1'),
+                          ('AyaneFollower', 'ayaneCuringCurse'),
+                          ('LunaFollower', 'nurseLuna')):
+        anchor = f'public function {method}():void {{'
+        patch(f'classes/Scenes/NPCs/{scene}.as', (anchor, preview + anchor))
+    patch('classes/Scenes/NPCs/NadiaFollower.as',
+          ('"Cure curses that affect stats non-multiplier bonuses.")',
+           '"Cure curses that affect stats non-multiplier bonuses." + curseRelief(false, [20, 20, 20]))'),
+          ('"Cure curses that affect stats multiplier bonsues.")',
+           '"Cure curses that affect stats multiplier bonsues." + curseRelief(true, [20, 20, 20]))'),
+          (', uncurseItemsMenu).disableIf',
+           ', uncurseItemsMenu).hint("查看背包和身上已鉴定的诅咒装备。只检查宝石余额，不会扣款。").disableIf'))
+    patch('classes/Scenes/NPCs/AyaneFollower.as',
+          ('"Cure curse effects.");',
+           '"Cure curse effects." + curseRelief(false, [15, 10, 5]) + curseRelief(true, [15, 10, 5]));'))
+
+
+def _camp_gifts(patch):
+    # Each scene uses a local button factory. Attach the preview before
+    # disableIf so the inventory warning is still shown for missing items.
+    patch('classes/Scenes/NPCs/AmilyScene.as',
+          ('return addButton(num, item.shortName, fun)',
+           '''var effect:String = "";
+                if (fun == giveAmilyAPinkEgg) effect = "让 Amily 的阴茎和睾丸消失。";
+                if (fun == giveAmilyAWhiteEgg) effect = "让 Amily 的乳头变长。";
+                if (fun == giveAmilyABrownEgg) effect = "让 Amily 的臀部更丰满。";
+                if (fun == giveAmilyAPurpleEgg) effect = "让 Amily 的胯部变宽。";
+                if (fun == giveAmilySomeReducto) effect = "先选要缩小的部位。确认部位后消耗 1 份缩小膏。";
+                if (fun == giveAmilySomePants) effect = "送给 Amily 一套衣服，换下她身上的破布。";
+                if (fun == makeTheMouseAMilkCowMoo) effect = "增加泌乳量。当前：" + flags[kFLAGS.AMILY_LACTATION_RATE] + " / 5。";
+                if (fun == giveAmilyPurifiedSuccubusMilk) effect = "让 Amily 的胸部变大。";
+                if (fun == giveAmilyPureIncubusDraft) effect = flags[kFLAGS.AMILY_WANG_LENGTH] > 0
+                    ? "增大 Amily 的阴茎。" : "让 Amily 长出阴茎。";
+                if (fun == giveAmilyPureSuccubusDelight)
+                    effect = flags[kFLAGS.AMILY_HAS_BALLS_AND_SIZE] > 0 ? "Amily 不想再增大睾丸，不会服用。"
+                        : flags[kFLAGS.AMILY_WANG_LENGTH] > 0 ? "确认后让 Amily 长出睾丸。" : "Amily 需要先长出阴茎才肯服用。";
+                if (fun == giveCorruptAmilySuccubusDelight)
+                    effect = flags[kFLAGS.AMILY_HAS_BALLS_AND_SIZE] >= 6 ? "睾丸已达上限。" : "让 Amily 长出睾丸，或使已有的睾丸变大。";
+                return addButton(num, item.shortName, fun).hint(effect, Han.tr(item.longName, "item"))'''),
+          ('''!player.hasItem(item), "You don't have any!"''',
+           r'''!player.hasItem(item), "++\n" + "You don't have any!"'''))
+    patch('classes/Scenes/NPCs/MarbleScene.as',
+          ('return addButton(num, item.shortName, fun)',
+           '''var effect:String = "";
+        if (item == consumables.PROBOVA)
+            effect = "永久强化牛类特征。已服用 " + flags[kFLAGS.MARBLE_BOVA_LEVEL] + " / 2 剂。确认后耗时 1 小时。";
+        if (item == consumables.P_LBOVA)
+            effect = "推进净化，耗时 1 小时。已服用 " + flags[kFLAGS.TIMES_GIVEN_MARBLE_PURE_LABOVA] + " 剂。";
+        if (item == consumables.P_DRAFT) effect = "让 Marble 长出阴茎，耗时 1 小时。";
+        if (item == consumables.PINKEGG || item == consumables.L_PNKEG)
+            effect = "让 Marble 的阴茎消失。两种大小的粉蛋效果相同，耗时 1 小时。";
+        if (item == consumables.P_S_MLK) effect = flags[kFLAGS.MARBLE_BREAST_SIZE] >= 3
+            ? "胸部已达上限，不会消耗魅魔乳。" : "确认后胸部增大一级，Marble 的欲望增加 5 点，最高 100 点。";
+        if (item == consumables.REDUCTO) effect = flags[kFLAGS.MARBLE_BREAST_SIZE] <= 0
+            ? "胸部已到下限，不会消耗缩小膏。" : "确认后胸部缩小一级，Marble 的欲望降低 5 点，最低 0 点。";
+        if (item == consumables.LACTAID) effect = flags[kFLAGS.MARBLE_PURIFICATION_STAGE] >= 5
+            ? "立即恢复奶量，Marble 的欲望增加 20 点。" : "耗时 1 小时，锻炼你的力量、体质和智力。";
+        return addButton(num, item.shortName, fun).hint(effect, Han.tr(item.longName, "item"))'''),
+          ('''!player.hasItem(item), "You don't have any!"''',
+           r'''!player.hasItem(item), "++\n" + "You don't have any!"'''),
+          (', breakUpWithMarble);', ', breakUpWithMarble).hint("分手前可再确认一次。分手后，Marble 不会再回到你身边。");'),
+          ('"Sleep With",marbleSleepToggle);',
+           '"Sleep With",marbleSleepToggle).hint("今后由 Marble 陪你入睡，替换当前的同寝安排。");'),
+          ('"Sleep Alone",marbleSleepToggle);',
+           '"Sleep Alone",marbleSleepToggle).hint("取消与 Marble 同寝的安排，不会分手。");'))
+
+
 def apply(c, patch, addhan, *, extras=True):
+    _curse_relief(patch)
+    _camp_gifts(patch)
     _rathazul_services(patch)
     _cabin_supplies(c, addhan)
     _garden_services(c, addhan)
@@ -436,6 +531,13 @@ def apply(c, patch, addhan, *, extras=True):
     for word, phrase in (('it', '它'), ('them', '它们'), ('is', '终于')):
         scene = scene.replace('outputText("' + word + '");', 'outputText("' + phrase + '");')
     text = text[:start] + scene + text[end:]
+    # In this reply the Chinese sentence continues without a pronoun.
+    # Other scenes also use the same two literals, with different referents.
+    text, replaced = re.subn(
+        r'if \(player\.cockTotal\(\) == 2\) outputText\("it"\);\s*'
+        r'else outputText\("them"\);\s*(?=outputText\("slowly\."\);)', '', text)
+    if replaced != 1:
+        raise ValueError('PhyllaScene: pronoun branch changed')
     begin = text.index('private function pureBJEnding(')
     end = text.index('var x:int = player.smallestCockIndex();', begin)
     scene = text[begin:end].replace('outputText(", ");', 'outputText("，");')
@@ -546,6 +648,11 @@ def apply(c, patch, addhan, *, extras=True):
             ''' + text[end:]
     addhan(p, text)
     patch('classes/Scenes/NPCs/KihaFollower.as',
+          # The gift stores 1 for panties and 2 for the loincloth.
+          ('KIHA_UNDERGARMENTS] == 0 ? "spider-silk panties"',
+           'KIHA_UNDERGARMENTS] == 1 ? "spider-silk panties"'),
+          (', giveKihaUndergarments, 1);', ', giveKihaUndergarments, 1).hint("送出 1 条蛛丝内裤，之后无法换成兜裆布。");'),
+          (', giveKihaUndergarments, 2);', ', giveKihaUndergarments, 2).hint("送出 1 条蛛丝兜裆布，之后无法换成内裤。");'),
           # After the lab, the original town conversation starts at the
           # first kill. The boss encounter needs 20 and Kiha in the party.
           ('addButton(2, "Town", KihaTalkTown);',
@@ -688,6 +795,10 @@ public function jojoFollowerMeditate(doClear:Boolean = true):void {'''),
 
     # Name the next action rather than showing the same guard toggle both ways.
     patch('classes/Scenes/NPCs/GhoulishVampireServant.as',
+          ('"Turn Male", ghoulishVampireServantMainTurnMale',
+           'player.statusEffectv3(StatusEffects.Familiar) == 1 ? "转为双性" : "转为男性", ghoulishVampireServantMainTurnMale'),
+          ('"Turn Female", ghoulishVampireServantMainTurnFemale',
+           'player.statusEffectv3(StatusEffects.Familiar) == 3 ? "转为双性" : "转为女性", ghoulishVampireServantMainTurnFemale'),
           ("""addButton(2, "Guard Camp", ghoulishVampireServantMainGuardCamp).hint("Set to 'defend / not defend' the camp.");""",
            """var onGuard:Boolean = player.statusEffectv1(StatusEffects.Familiar) != 0;
     addButton(2, onGuard ? "停止守夜" : "开始守夜", ghoulishVampireServantMainGuardCamp)

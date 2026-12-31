@@ -39,12 +39,19 @@ def apply(c, patch, addhan):
           ('for each(var item:XML in funsxml[type]){', '''for each(var item:XML in funsxml[type]){
                     if (type == "method" && isDisplayHelper(item)) continue;'''),
           ('var funs:Array = [];\n\t\t\tvar hidden:int = 0;',
-           'var funs:Array = [];\n            var requiredArgs:Object = {};\n            var hidden:int = 0;'),
+           '''var funs:Array = [];
+            var requiredArgs:Object = {};
+            var labels:Object = {};
+            var hidden:int = 0;'''),
           ('var isStatus:Boolean = String(m.@returnType) == "Boolean" && m.parameter.(@optional == "false").length() == 0;',
            '''requiredArgs[String(m.@name)] = m.parameter.(@optional == "false").length();
                 var isStatus:Boolean = String(m.@returnType) == "Boolean" && requiredArgs[String(m.@name)] == 0;'''),
+          ('funs.push(String(m.@name));', '''funs.push(String(m.@name));
+                labels[String(m.@name)] = directoryLabel(codeName, String(m.@name), by);'''),
           (r'outputText(Han.tr("<u><a href=\"event:fn:") + fn + "\">" + fn + Han.tr("</a></u>\n"));',
-           'outputText(directoryMethod(codeName, fn, "fn:", requiredArgs[fn]));'),
+           'outputText(directoryLink("fn:" + fn, fn, labels[fn], requiredArgs[fn]));'),
+          (r'''outputText(Han.tr("<b>") + fnName + Han.tr("</b> needs ") + needed + Han.tr(" extra input") + (needed > 1 ? "" : "") + Han.tr(" (for example which item or enemy) to run, so it can't be started from here without risking a crash.\n\nPick a different scene."));''',
+           'outputText(directoryWarning(obj, tsObjName, fnName, needed));'),
           ('selectedScene = selected;', '''selectedScene = selected;
             var owner:String = "";
             if (selected !== SceneLib) {
@@ -52,14 +59,20 @@ def apply(c, patch, addhan):
                     if (SceneLib[code] === selected) { owner = code; break; }
                 }
             }'''),
-          ('+type.toUpperCase()+', '+(type == "method" ? "函数" : scene === SceneLib ? "角色与地点" : "变量")+'),
+          ('getFun("variable",selected);', r'''outputText("按英文代码排序。点击场景名可查看下一级，点击函数会直接尝试运行。建议先另存一档。\n\n");
+            getFun("variable",selected);'''),
+          ('+type.toUpperCase()+', '+(type == "method" ? "函数" : scene === SceneLib ? "角色与地点" : "子场景与数据")+'),
           (r'outputText(Han.tr("<u><a href=\"event:")+fun.@name+"\">"+fun.@name+Han.tr("</a></u>\n"))',
            '''var id:String = String(fun.@name);
                     if (type == "method") {
-                        outputText(directoryMethod(owner, id, "", fun.parameter.(@optional == "false").length()));
+                        outputText(directoryLink(id, id, directoryLabel(owner, id, String(fun.@declaredBy)),
+                            fun.parameter.(@optional == "false").length()));
                     } else {
-                        outputText(directoryLink(id, id, scene === SceneLib ? directoryTitle(id) : id, 0));
+                        outputText(directoryLink(id, id, scene === SceneLib ? directoryTitle(id) :
+                            directoryLabel(owner, id, String(funsxml.@name)), 0));
                     }'''),
+          ('''outputText(Han.tr("<b>") + e.text + Han.tr("</b> needs ") + needed + Han.tr(" extra input(s) to run, so it can't be started from here."));''',
+           'outputText(directoryWarning(selectedScene, owner, e.text, needed));'),
           # EnemyList includes six callbacks from a commented-out override.
           # Diana actually inherits Monster.won/defeated in v3.
           ('if (e[2]) outputText(Han.tr("Scenes its win/lose code leads to:',

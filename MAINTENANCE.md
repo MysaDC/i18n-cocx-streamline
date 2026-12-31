@@ -7,7 +7,7 @@
 - `discovery_text.py` 按当前存档列出成就与图鉴进度。成就计数和缺项取自 `SaveUpdater` 与 `Combat` 的判定条件。「探窟学徒」与 xXx 11–15 的显示按实际颁发的成就 ID 查记录，`checkAll(true)` 仍按原版 ID 统计。
 - `geography.py` 从上游「寻敌Ⅰ」读取解锁等级，将 `CaveHunt.asinc` 接入诡秘洞窟。只有普通战后菜单能进入摧心招揽的敌人才参与抽取。拜物教众先设置原有子类型再创建敌人，招揽与进化仍由战后回调结算。
 - `settings_ui.py` 处理设置选项及其保存，`ControlText.asinc` 让按键设置和游戏指南按玩家的实际绑定显示键名。`navigation.py` 的存档帮助区分播放器单档、游戏内栏位备份和网页启动器 JSON；旧档升级、覆盖警告和补选外观的文本在 `lang/saveupdate.json`。`player_ui.py` 和 `battle_ui.py` 处理玩家及战斗面板的动态文本。
-- `lang/alerts.json` 收录游戏内提示和按钮异常的中文说明。`Han.alertText` 先匹配完整消息，再匹配最长的完整词前缀。场景异常保留原始信息与可用的调用栈，播放器自身的报错由播放器处理。
+- `lang/alerts.json` 收录游戏内错误说明。`Han.alertText` 按完整消息或最长的完整词前缀匹配，`alertKey` 处理紧接参数、对象名在前的异常。存读档报错用 `ss.` 加 `stateObjectName()` 的原值标出受影响的模块。原始信息和可用的调用栈仍保留，播放器自身的报错由播放器处理。
 - `Han.requirement` 按原版条件对象显示特质、突变和种族阶位要求。可替代体质判定的属性按当前角色取值。特质效果和习得说明在 `lang/perk.json`，原版 `withBuffs` 自动列出的数值不必在正文中重复。
 - `player_ui.py` 的 `_super_perks` 处理超级特质的分页、兑换和职业要求。生存、玄秘、魔法训练的阶位显示取自各自的 `PerkClass.value1`，预览和已学特质共用 `Han.trainingBonus`；英文特质名仍供游戏识别。
 - `player_ui.py` 的 `_recovery_panel` 分开显示回合、短时和整小时的基础自然恢复量，后两者在 `EventParser` 中走不同的结算分支。`_jojo_descriptions` 区分调息、净化掌和悟道的腐化条件。
@@ -16,16 +16,20 @@
 - `race_ui.py` 与 `RacePhrases.asinc` 负责种族评分、身体条件和阶位加成。两种列表布局使用同一套判定。仅附加版调整肤色、角、翼、皮肤纹样及摧心魔之脑的评分，具体条件见[附加修改清单](CoCX/EXTRAS.txt)。普通恶魔角的 `hornCount` 记录支数，高阶小恶魔角记录英寸数。字段用语在 `lang/raceui.json`。附加版的 `RacePreviewControls.asinc` 负责立绘切换，`RacePortrait.as` 只向模型渲染器提供部件和配色，不调用实际变身逻辑。
 - `portrait_runtime.py` 按需加载内置图集，身体编辑器和种族预览复用同一套图层。新模型缺少高阶小恶魔整身图，显示 `fullbodyBg/imp` 时临时使用旧模型图组；深色主题只在该图层调整过暗的四肢阴影。
 - `body_editor.py` 和 `BodyEditor.asinc` 负责身体编辑器右栏。`lang/bodyedit.json` 用部位类型和枚举 ID 区分同名选项，供身体编辑器、种族评分、化形和敌情详查共用。`appearance_text.py` 处理立绘旁的身体描述和剧情标签中的配色、外形与数量。
-- `debug_ui.py` 与 `DebugDirectory.asinc` 负责测试场景、敌人战后事件和变异目录，不把汉化补丁新增的文本函数列为可执行场景。`lang/debugui.json` 以 `SceneLib` 对象名和函数名为键，重名变异用 `tf.` 加内部标识区分。
+- `debug_ui.py` 与 `DebugDirectory.asinc` 负责测试场景、敌人战后事件和变异目录。`lang/debugui.json` 用 `title.对象名` 修正目录标题、`对象名.函数名` 区分 `SceneLib` 各入口、`tf.` 加内部标识区分同名变异。
+- 两种场景目录共用 `debugui` 词表。找不到对象名时，按声明类查 `类名.成员名`。`lang/debugui-*.json` 分区维护子场景、字段和继承方法；同名键只能定义一次。链接和参数检查仍用原代码。补丁新增的公共显示函数须列入 `DISPLAY_HELPERS`，避免出现在可执行场景中。
+- `navigation.py` 的 `_body_steps` 按单位设置显示尺寸改变量，`_trial_labels` 按原版回调区分人物名、招式名和实际对手。旧菜单的 `FightTheDummy` 生成牛头人，石像鬼手臂页的 `Human` 实际调用 `BatsWings`。
 - `metamorph_ui.py` 处理变身叙述、化形预览、消耗和飞升时永久保留化形的条件。变异描述中的部位、主副配色和穿着分支在拼句时翻译。皮肤、翅膀和基因记忆沿用英文键，旧版写入的「皮肤」「大型蚁状」「小型蚁状」也能识别。
 - `buildings.py` 与 `BuildingText.asinc` 按施工回调生成材料和工时提示，并处理渔场的实际入库量、训练假人和寻人模式说明。
 - `services_ak.py`、`services_lz.py`、`services_s.py`、`farm_services.py` 处理同伴与农场服务的动态用语。
-- `companion_events.py` 处理同伴日常和成长提示，`calendar_ui.py` 处理节日文本中的人数和语法，`selfcare_ui.py` 处理特殊行动及其关键道具提示。Urta 的腾跃攻击按实装的基础伤害倍率 ×2 显示。
+- `companion_events.py` 处理同伴日常和成长提示。`_curse_relief` 按虚弱、耗竭、受损三阶分别计算可解除的惩罚，固定值用点数，倍率用百分点。Urta 的腾跃攻击按实装的基础伤害倍率 ×2 显示。
+- `calendar_ui.py` 处理节日文本中的人数和语法，`selfcare_ui.py` 处理特殊行动及其关键道具提示。
 - 建角改动由 `CoCX/zh/creation.py` 接入，`OpeningChoices.asinc`、`OpeningSize.asinc`、`OpeningRules.asinc` 分管多选、尺寸与规则。天赋和出身描述沿用上游原文及 `p0.json` 译文。
 - `HeritageText.asinc` 显示飞升与转生的选项说明。可转换的 15 项出身、53 项后裔及 8 项前世职业对应关系由 `creation.py` 直接从原版结算分支提取。
 - 飞升稀有特质的说明在 `metamorph_ui.py`。预览传入目标阶位，购买结果读取已习得的 `PerkClass`。永久化形上限按重回飞升菜单时的 `genMemPatch` 计算，v3 在这里未计入扩展倍率。
 - `measures.py` 为译文中的长度、重量和美制液量生成公制版本，`Han.as` 按当前设置选用。动态长度在输出时换算；内部计算、条件和存档仍按原单位处理。
 - `item_display.py` 处理背包、提示框、附魔及调试页的道具生成器，`item_use.py`、`item_gear.py`、`item_shop.py` 分别处理消耗品与材料、装备和商店。物品词条在 `CoCX/zh/lang/item*.json`，物品 ID、存档字段不翻译。
+- 旧版生成器的按钮名未必对应实际物品。`item_display.py` 的 `_spawn_pages` 沿 `inventory.takeItem` 的连续回调列出物品及顺序，直接入库的营地材料用库存增量。`item_shop.py` 处理整批卖出、Lumi 的金属片入库与退款，以及河心岛修炼秘籍共用的支脉名额。
 - 五种典籍共用 `StudyText.asinc`。`lang/study.json` 以原版学习提示中的招式名为键，收录 77 条效果说明。属性门槛、习得标记、注魂前置和研读减轻诅咒的数值直接取自原版选项和结算代码。法师塔与 Dominika 的授课结果按习得标记查同一份招式名，避免把「武器充能」误写成「冲锋」。
 - `item_use.py` 从每本魂技、飞剑秘籍的使用逻辑提取前置条件、习得标记和重读回复量。`item_gear.py` 用原版御剑与飞剑攻击的计算式显示待购飞剑的费用。
 - `alchemy_ui.py` 显示试剂库存、提取损耗和配方不合的后果。`item_use.py` 从 `StatPillCrafting.PillRecipes` 读取六种属性丹的材料，有配方书时才显示对应配方。
@@ -45,6 +49,7 @@
 - `KeyItemHelp.asinc` 负责关键物品链接和当前数量、进度、改装级别。`lang/keyhint.json` 按原始物品名收录 353 条中文说明，依据 v3 获取、制作、使用和交付逻辑整理；`lang/keyname.json` 单独处理与装备同名的零件等显示名。两份词表都可用 `repack` 更新。
 - 战斗「查看」和调试模式的敌情详查共用 `CoCX/zh/MonsterReport.asinc`。身体部位、底层和外层、主色和副色与编辑器用词一致，也会列出敌人的远程武器。图像键和类名保留原文。
 - `battle_ui.py` 在原版处理完目标抗性后翻译伤害预览，区分每段和合计伤害。消耗说明在 `costDescription` 筛选完资源后生成，按血法师、最后手段、血修、灵质精华等条件区分扣除的资源。四项可升阶魂技的说明列出已用次数和升阶境界。
+- 战后提示先于奖励发放。`battle_ui.py` 的 `_awards` 从 `Combat.awardPlayer` 读取宝石与经验上限，按本次可入账的数值显示。`enemy_text.py` 处理免疫提示和部分首领战报，用受击前后的生命值之差区分实际损失与招式面板伤害。
 - 汲血疗伤和汲血回魔的按钮在 `lang/combat.json` 中按层数命名。`battle_ui.py` 用各按钮传给技能的层数显示基础回复量。强力攻击和强力射击的怒气消耗上限都取决于「强力攻击（Su）」和「风暴冥想」；「强力射击（Su）」影响伤害倍率。
 - `battle_ui.py` 的 `_focus_hints` 区分念力招式的按钮门槛与实际消耗；`companion_combat.py` 在战斗译文接入后补上队友行动、助战伤害和驯兽名册。v3 可手动指挥 1～18 号驯兽，19、20 号只显示状态。
 - `battle_ui.py` 按回调区分同名擒抱和纠缠招式，敌情面板按状态来源显示各类束缚、流血和中毒。常用栏保留原技能 ID。
