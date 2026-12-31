@@ -254,9 +254,100 @@ def _fury(name, text):
     return text
 
 
+def _grapple_ui(text):
+    # The same labels open different actions according to the current hold.
+    # The callback and the favourite ID must remain the original ones.
+    for original, callback, label in [
+        ('Coil', 'combat.HypnosisCoil', '催眠盘尾'),
+        ('Maintain', 'combat.HypnosisMaintain', '维持催眠'),
+        ('Hug', 'combat.bearHug', '熊抱挤压'),
+        ('Squeeze', 'SceneLib.desert.nagaScene.nagaSqueeze', '蛇尾绞紧'),
+        ('Squeeze', 'combat.ScyllaSqueeze', '触手绞紧'),
+        ('Constrict', 'combat.TongueSqueeze', '长舌绞紧'),
+        ('Constrict', 'combat.mummyConstrict', '绷带绞紧'),
+        ('Strangulate', 'combat.WhipStrangulate', '长鞭绞勒'),
+        ('Grab', 'SceneLib.desert.nagaScene.nagaPlayerConstrict', '蛇尾缠绕'),
+    ]:
+        text = text.replace(f'"{original}", {callback}', f'"{label}", {callback}')
+    # The v3 tongue and bandage menus reuse a tooltip about wrapping.
+    text = re.sub(r'(combat\.TongueSqueeze\)\.hint\()Han\.tr\("[^"]+","combat"\)',
+                  r'\1"用长舌勒紧敌人。基础伤害取决于敌人的生命上限。疲劳消耗："', text)
+    for callback, hint in [
+        ('HypnosisCoil', '用尾巴缠住对手。25% 的几率解除催眠；否则保留催眠，并以剩余催眠计数作为缠绕计数。'),
+        ('HypnosisMaintain', '继续催眠舞蹈，造成欲望伤害。不会重置催眠时间。'),
+        ('HypnosisHeal', '施放一次「治疗」，随后解除催眠。'),
+        ('HypnosisDarknessShard', '连续施放两次「暗影碎片」，随后解除催眠。'),
+        ('HypnosisDuskWave', '连续施放两次「暮色波」，随后解除催眠。'),
+        ('ScyllaLeggoMyEggo', '收回触手，解除触手擒抱，轮到对手行动。'),
+        ('CrabLeggoMyEggo', '松开蟹钳，解除蟹钳擒抱，轮到对手行动。'),
+        ('WhipLeggoMyEggo', '放开对手，解除长鞭擒抱，轮到对手行动。'),
+        ('TelekineticGrabLeggoMyEggo', '收回念力，解除念力抓取，轮到对手行动。'),
+        ('TongueLeggoMyEggo', '结束本次行动。此选项解除的是触手擒抱，长舌仍会缠着对手。'),
+    ]:
+        call = f', combat.{callback})'
+        text = text.replace(call + ';', f'{call}.hint("{hint}");')
+    text = text.replace(', combat.BearLeggoMyEggo);',
+                        """, combat.BearLeggoMyEggo).hint(monster.hasStatusEffect(StatusEffects.MummyBandage) ?
+                            "结束本次行动。此选项只解除熊抱，不能解开木乃伊绷带。" : "松开双臂，解除熊抱，轮到对手行动。");""")
+    text = text.replace(', combat.BreakOutWeb);',
+                        """, combat.BreakOutWeb).hint(monster.hasStatusEffect(StatusEffects.BloodWeb) ?
+                            "结束本次行动。此选项只解除秘法蛛网，不能解开血网。" : "解除秘法蛛网，轮到对手行动。");""")
+    text = text.replace(', combat.WhipStrangulate);',
+                        ', combat.WhipStrangulate).hint("勒紧武器。基础伤害为对手生命上限的 10%～24%。疲劳消耗：" + physicalCost(20));')
+    # The pincer checks the group cost first but debits the single cost.
+    text = re.sub(r'(combat\.Guillotine\)\.hint\()',
+                  r'\1(monster.plural ? "对付群体须预留 " + physicalCost(50) + " 点疲劳额度。" : "") + ', text)
+    return text
+
+
+def _grapple_specials(text):
+    for original, callback, label in [
+        ('Constrict', 'SceneLib.desert.nagaScene.nagaPlayerConstrict', '蛇尾缠绕'),
+        ('Grab', 'combat.CancerGrab', '蟹钳擒抱'),
+        ('Grab', 'bearGrab', '熊抱'),
+        ('Grapple', 'scyllaGrapple', '触手擒抱'),
+        ('Entangle', 'netEntangle', '战网投掷'),
+        ('Entangle', 'AlrauneEntangle', '魔花纠缠'),
+        ('Strangulate', 'AlrauneStrangulate', '魔花绞勒'),
+    ]:
+        text = text.replace(f'buttons.add("{original}", {callback})', f'buttons.add("{label}", {callback})')
+    # Show the actual strength and speed penalty where its multiplier is
+    # available. This move does not create the green spell's vine status.
+    begin = text.index('outputText(', text.index('public function AlrauneEntangle()'))
+    end = text.index('var EntangleNerf:Number;', begin)
+    text = text[:begin] + text[end:]
+    marker = 'player.createStatusEffect(StatusEffects.AlrauneEntangle,EntangleNerf,EntangleNerf,0,0);'
+    text = text.replace(marker, r"""outputText("你使出「魔花纠缠」，藤蔓攀上[themonster]的身体。力量和速度倍率各降低 " +
+            Math.round(EntangleNerf * 100) + " 个百分点。\n\n");
+        """ + marker)
+    return text
+
+
+def _release_messages(text):
+    # In v3 these three buttons clear a different hold or only one of two
+    # webs. Keep the actions untouched and avoid announcing a false release.
+    for callback, condition, message in [
+        ('TongueLeggoMyEggo', 'ConstrictedTongue', '你试着收回长舌，却没能松开对手。'),
+        ('BearLeggoMyEggo', 'MummyBandage', '你松开双臂，但绷带仍紧紧缠着对手。'),
+        ('BreakOutWeb', 'BloodWeb', '你试着放开对手，但血网还在。'),
+    ]:
+        start = text.index('public function ' + callback + '()')
+        opening = text.index('outputText(', start)
+        text = (text[:opening] + f'if (monster.hasStatusEffect(StatusEffects.{condition})) '
+                + f'outputText("{message}\\n\\n");\n    else ' + text[opening:])
+    return text
+
+
 def _combat_ui(text):
     # The skillId is also the save key. Localize only the preview of the slot.
-    text = text.replace('+favSkills[i]+', '+Han.tr(Han.tr(favSkills[i],"combat"),"battleui")+')
+    text = text.replace('+favSkills[i]+', '+favouriteName(favSkills[i])+')
+    marker = 'private function favManualMenu('
+    text = text.replace(marker, """private function favouriteName(key:String):String {
+        if (key == "Grab" || key == "Constrict") return Han.tr(key, "battleui");
+        return Han.tr(Han.tr(key, "combat"), "battleui");
+    }
+
+    """ + marker)
     text = text.replace('button(13).show("Manual Mode", function():void {',
                         'button(13).show(manualMode ? "关闭手动编辑" : "开启手动编辑", function():void {')
     text = text.replace('"Claws", combat.clawsRend', '"撕裂爪击", combat.clawsRend')
@@ -275,7 +366,7 @@ def _combat_ui(text):
     # The shortcuts are not available then, even if Shift is held down.
     begin = text.index('outputText(', text.index('private function favManualMenu('))
     end = text.index('menu();', begin)
-    text = text[:begin] + r'''outputText("<b>编辑常用栏</b>　" + Han.tr(Han.tr(skillId, "combat"), "battleui") + "\n\n");
+    text = text[:begin] + r'''outputText("<b>编辑常用栏</b>　" + favouriteName(skillId) + "\n\n");
         if (i >= 0) outputText("已放在第 " + (i + 1) + " 格。移除只会腾出栏位，不会遗忘技能。");
         else if (favCount == 0) outputText("没有常用栏位。请到「其他 → 快捷栏」分配栏位。");
         else if (favSkills.indexOf(null) < 0) outputText("常用栏已满。请先移除一项，或到「其他 → 快捷栏」增加栏位。");
@@ -487,6 +578,49 @@ def _report(text):
                     if (monster.hasStatusEffect(StatusEffects.InvisibleOrStealth) ||
                         monster.hasStatusEffect(StatusEffects.Camouflage)) statusTypes.push("正在搜寻你");
                 }''')
+    # Several unrelated statuses share each of the old umbrella labels.
+    # Keep this inside the existing Eyes of the Hunter / sensitivity gate.
+    # The counters in v1 are not generally a number of remaining turns.
+    families = {
+        'Constricted': {
+            'Constricted': '蛇尾缠绕', 'ConstrictedScylla': '触手擒抱', 'ConstrictedWhip': '长鞭擒抱',
+            'GrabBear': '熊抱', 'CancerGrab': '蟹钳擒抱', 'TelekineticGrab': '念力抓取',
+            'EmbraceVampire': '吸血鬼之拥', 'MysticWeb': '秘法蛛网', 'BloodWeb': '血网',
+            'GooEngulf': '黏液吞没', 'Pounce': '扑击压制', 'PouncedByCompanion': '被同伴扑倒',
+            'Swallowed': '被吞下', 'Straddle': '被跨坐压制', 'ManticorePlug': '蝎尾狮束缚',
+            'SlimeInsert': '黏液束缚', 'Entangled': '被藤蔓困住',
+        },
+        'Bleeding': {
+            'KamaitachiBleed': '镰鼬流血', 'Hemorrhage': '大出血', 'Hemorrhage2': '同伴支援·大出血',
+            'SharkBiteBleed': '鲨咬流血', 'IzmaBleed': '撕裂流血', 'GoreBleed': '角撞流血',
+            'CouatlHurricane': '飓风流血', 'Briarthorn': '荆棘刺·流血',
+        },
+        'Burned': {'BurnDoT': '灼烧', 'FirePunchBurnDoT': '火拳灼烧', 'ImmolationDoT': '献祭之焰·灼烧'},
+        'AcidBurned': {'AcidDoT': '酸蚀', 'AntAcid': '蚁酸灼伤', 'SandWormAcid': '沙虫酸液'},
+        'Poisoned': {'PoisonDoT': '中毒', 'PoisonDoTH': '同伴支援·中毒'},
+        'LustPoisoned': {'LustDoT': '催情毒', 'LustDoTH': '同伴支援·催情毒', 'LustStick': '催情唇膏'},
+    }
+    for check, labels in families.items():
+        field = rf'if \(monster\.monsterIs{check}\(\)\) statusTypes\.push\("[^"]+"\);'
+        lines = [f'if (monster.hasStatusEffect(StatusEffects.{effect})) statusTypes.push("{label}");'
+                 for effect, label in labels.items()]
+        if check == 'Constricted':
+            # Bind menus and the spell prerequisite use these directly,
+            # even when monsterIsConstricted() itself is false.
+            lines.extend([
+                'if (monster.hasStatusEffect(StatusEffects.ConstrictedTongue)) statusTypes.push("长舌擒抱");',
+                'if (monster.hasStatusEffect(StatusEffects.MummyBandage)) statusTypes.push("木乃伊绷带");',
+                'if (monster.hasStatusEffect(StatusEffects.EntangledByNet)) statusTypes.push("被战网缠住");',
+                'if (monster.hasStatusEffect(StatusEffects.EntangledBySpell)) statusTypes.push("纠缠·藤蔓法术");',
+                'if (monster.statStore.hasBuff("EntangleNerf")) statusTypes.push("魔花纠缠·力量与速度削弱");',
+            ])
+        text = re.sub(field, '\n                '.join(lines), text)
+    # Flying alone stays set when a net, nail or grounding effect forces
+    # the opponent down. The attack range check uses isFlying().
+    text = text.replace('if (monster.hasStatusEffect(StatusEffects.Flying)) statusTypes.push("Flying");',
+                        """if (monster.isFlying()) statusTypes.push("Flying");
+                if (monster.hasStatusEffect(StatusEffects.Nailed)) statusTypes.push("钉住");
+                if (monster.hasStatusEffect(StatusEffects.Grounded)) statusTypes.push("强制着地");""")
     # Below the sensitivity threshold an empty array doesn't mean no
     # status. Show the same requirement that guards the collection above.
     for group, minimum in (('generalTypes', 25), ('elementalTypes', 25), ('statusTypes', 75)):
@@ -1157,6 +1291,12 @@ def apply(c, patch, addhan, *, extras=True):
         if 'outputText(' in text:
             text = _inflections(name, text)
             text = ''.join(_message(line) for line in text.splitlines(keepends=True))
+        if name == 'CombatUI':
+            text = _grapple_ui(text)
+        elif name == 'PhysicalSpecials':
+            text = _grapple_specials(text)
+        elif name == 'Combat':
+            text = _release_messages(text)
         if text != old:
             addhan(path, text)
 
