@@ -41,7 +41,7 @@
  "@v3:796.1": "<b>当前区域没有可用的地图。</b>",
  "@v3:807.1": "<b><u>图例</u></b>",
  "@v3:808.1": "<font face=\"_typewriter\"><b>P</b></font> — 你的位置",
- "@v3:809.1": "<font face=\"_typewriter\"><b>L</b></font> — 锁住的门",
+ "@v3:809.1": "<font face=\"_typewriter\"><b>L</b></font> — 尚未打通的门或通道",
  "@v3:810.1": "<font face=\"_typewriter\"><b>S、s</b></font> — 楼梯",
  "@v3:812.1": "关闭地图"
 }

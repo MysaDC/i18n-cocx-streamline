@@ -30,6 +30,105 @@ def localize_places(dictionary, glossary):
             dictionary[key] = token.sub(render, text)
 
 
+def _place_hints(menu, extras):
+    # The same lookup ("Search the mountains.") is used for the salon,
+    # Minerva and the quarry. Pick the clue while the destination is known;
+    # leave the hidden button label and availability checks alone.
+    salon = '在「低山」找到美发沙龙。'
+    tower = '白天去「山地」找 Minerva。见过她 4 次后就能直达绿洲高塔。'
+    grove = '白天去「森林深处」寻找木精灵。如果你没有灵魂，或身体无法变异，就不会遇见她们。'
+    fair = '在「探索」菜单选择「探索」，有机会发现奇异集市。'
+    owca = '白天去「平原」寻找奥卡村。'
+    tree = '到「幽林」找 Aiko。见过她 4 次后就能直达巨树。'
+    for before, original, clue in [
+        ('!player.hasStatusEffect(StatusEffects.HairdresserMeeting)', 'Search the mountains.', salon),
+        ('addButtonDisabled(3, "???"', 'Search the mountains.', salon),
+        ('flags[kFLAGS.MET_MINERVA] < 4', 'Search the mountains.', tower),
+        ('addButtonDisabled(6, "???"', 'Search the mountains.', tower),
+        ('WoodElves.WoodElvesQuest < 5', 'Search the forest.', grove),
+        ('addButtonDisabled(13, "???"', 'Search the forest.', grove),
+        ('flags[kFLAGS.BAZAAR_ENTERED] <= 0', 'Explore the realm.', fair),
+        ('addButtonDisabled(6, "???"', 'Search the plains.', fair),
+        ('flags[kFLAGS.OWCA_UNLOCKED] != 1', 'Search the plains (at late afternoon to early evening hours).', owca),
+        ('addButtonDisabled(7, "???"', 'Search the plains.', owca),
+        ('addButtonDisabled(10, "???"', '???', tree),
+    ]:
+        menu = menu.replace(f'{before}, "{original}"', f'{before}, "{clue}"')
+
+    menu = menu.replace(f'"{owca}"', f'(flags[kFLAGS.OWCA_UNLOCKED] < 0 ? "已无法再去奥卡村。" : "{owca}")')
+    village = '让恶魔工厂停工，再回到「探索」菜单选择「探索」，寻找巨魔村。'
+    chicken = '带上催卵灵药，白天去「低山」或「山地」找鸡身女妖。见过两次后即可直达。'
+    trade = '至少带 1 瓶催卵灵药才能拜访。交换时要给她 2 瓶或 3 瓶。'
+    for original, clue in [
+        ('Explore the realm.', '在「探索」菜单选择「探索」，不必先到某个地区。'),
+        ('Search the desert.', '在「探索」菜单选择「探索」，寻找特尔阿德雷。'),
+        ('You have not visited this place yet.', village),
+        ('Clear the factory first.', village),
+        ('Search the lake.', '到「湖畔」寻找。'),
+        ('Search the lake on the boat.', '先到「湖畔」找到船，再选择「小船」探索湖面。'),
+        ('Search the battlefield. (After hearing an npc mention this place)', '和 Evangeline 聊聊她的父亲。听她提起破败神殿后，去「战场边缘」寻找。'),
+        ('Search the low mountains with ovi elixir.', chicken),
+        ('Search the high mountains with ovi elixir.', chicken),
+        ('You need to have at least 1-2 ovi elixirs to have reason to go look for her.', trade),
+        ('You need to have at least 1-2 ovi elixirs to have a reason to go look for her.', trade),
+        ('Visit Chicken Harpy in the High Mountains.', trade),
+        ('Visit Chicken Harpy in the Low Mountains.', trade),
+        ('Great Tree in big big wood ^^', tree),
+        ('Search the (outer) glacial rift.', '在「冰川裂隙外围」遇见 Yu 两次后，即可直达冬装店。'),
+        ('Definitely not Elza winter palace ;)', '白天到「冰川裂隙外围」寻找鸟神宫殿。'),
+    ]:
+        menu = menu.replace(f'"{original}"', f'"{clue}"')
+
+    # Only the resource-node slots still use these two generic hints.
+    for area, index, clue in [
+        ('forest', 1, '在森林外围、森林深处或幽林寻找伐木场。木材不能满仓，可带上木匠工具箱。'),
+        ('mountains', 2, '在「低山」寻找采石场。'),
+    ]:
+        progress = f'"{clue}已发现 " + player.statusEffectv{index}(StatusEffects.ResourceNode1) + " / 5 次。"'
+        menu = menu.replace(f'"Search the {area}."', progress)
+        menu = menu.replace(f'"You need to explore the {area.title()} more to unlock this place."', progress)
+    if not extras:
+        menu = menu.replace('"Visit the mindbreaker lair."', '"前往摧心魔的巢穴。"')
+    return menu
+
+
+def _area_labels(c, addhan):
+    # Only fully revealed nodes use label/hint. The same "New Area" can
+    # lead to three different destinations on a single cave map.
+    targets = {
+        'Forest': {'innerforest': 'Forest (I)', 'deepwoods': 'Deepwoods'},
+        'Mountain': {'lowmountains': 'Low Mountain', 'mountains': 'Mountain',
+                     'highmountains': 'High Mountain'},
+        'Caves': {'discoverashlands': 'Ashlands', 'discovertundra': 'Tundra',
+                  'discovertunnels': 'Tunnels', 'discovercliffs': 'Cliffs',
+                  'discoverlightlessreach': 'LightlessReach'},
+    }
+
+    def label(m):
+        destination = targets[m[4]][m[2]]
+        title = f'Han.scene("{destination}","Exploration")'
+        return m[1] + title + ', hint: ' + m[3] + ' + "：" + ' + title
+
+    # Tripxi's two mountain routes share a label but collect different
+    # weapons. Take the tooltip key from the encounter's own item check;
+    # the inventory already describes the repair time and shelf.
+    def parts(m):
+        key = m[2]
+        title = {'Lactoblasters': '"喷乳枪零件"', 'Derpnade Launcher': '"呆瓜榴弹炮零件"'}.get(key, m[1])
+        return title + f', hint: Han.keyHint("{key}")'
+
+    for path in (c / 'classes/Scenes/Areas').glob('*.as'):
+        source = path.read_text('utf-8-sig')
+        text = source
+        if path.stem in targets:
+            text = re.sub(r'(name\s*:\s*"([^"]+)",\s*label\s*:\s*)'
+                          r'(Han\.scene\("New Area","Areas/(\w+)"\))', label, text)
+        text = re.sub(r'(Han\.scene\("Gun Parts","Areas/\w+"\))'
+                      r'(?=,[^}]*?player\.hasKeyItem\("([^"]+)"\))', parts, text)
+        if text != source:
+            addhan(path, text)
+
+
 def _dungeon_hints(menu, source, patch):
     # Each tooltip is assembled from several English literals. Translating
     # the joined lines loses the two-part laboratory and tower endings.
@@ -60,10 +159,11 @@ def _dungeon_hints(menu, source, patch):
             text += reward(key, '飞升特质点·主区') + reward('checkHiddenCaveHiddenStageClear', '隐藏区域')
         elif key in awards:
             text += reward(key)
-        return '.hint(' + text + ');'
+        return '.hint(' + text + ')'
 
-    first = menu.index('private function dungeons():void')
-    menu = menu[:first] + re.sub(r'\.hint\(([^\n]+)\);', render, menu[first:])
+    # The overview uses multiline hints followed by .disableIf(), while
+    # the paged menu ends each hint with a semicolon.
+    menu = re.sub(r'\.hint\(([^;\n]*(?:\n[ \t]*\+[^;\n]*)*)\)(?=;|\s*\.disableIf\()', render, menu)
     entry = 'entranceToRiverDungeon);'
     patch('classes/Scenes/Places/HeXinDao.as',
           (entry, 'entranceToRiverDungeon).hint((flags[kFLAGS.NEISA_FOLLOWER] == 0 '
@@ -182,6 +282,9 @@ def _explore(s):
     s = s.replace('pocketwatchdiscoveryYes, Han.scene("Req. something \'super\'.","Exploration"), player.superPerkPoints > 0);',
                   'pocketwatchdiscoveryYes, Han.scene("Req. something \'super\'.","Exploration"), player.superPerkPoints > 0, '
                   '"献出 1 点超级特质点，获得怀表。在营地可用它合并特质。\\n剩余点数：" + player.superPerkPoints + " → " + (player.superPerkPoints-1));')
+    # The improved true golem reuses the basic golem's short label.
+    s = re.sub(r'(label: Han\.scene\("Improved True Golem","Exploration"\),\s*shortLabel: )'
+               r'Han\.scene\("Golem VI","Exploration"\)', r'\1"魔像Ⅶ"', s)
     return re.sub(r'"Next", (explorePage|goBackToPage)', r'"下一页", \1', s)
 
 
@@ -257,6 +360,7 @@ def _quest_journal(c, patch, addhan):
            'import classes.Scenes.API.AbstractQuest;\nimport classes.Scenes.Dungeons.DemonLab;'),
           ('public function printQuest(quest:AbstractQuest):void {',
            Path(__file__).with_name('MainQuestJournal.asinc').read_text('utf-8') +
+           Path(__file__).with_name('SideQuestJournal.asinc').read_text('utf-8') +
            '\n\t\tpublic function printQuest(quest:AbstractQuest):void {'),
           ('if (flags[kFLAGS.DEMON_LABORATORY_DISCOVERED] == 1) outputText(Han.scene("In Progress","Questlog"));',
            'if (flags[kFLAGS.DEMON_LABORATORY_DISCOVERED] == 1) outputText(Han.scene("In Progress","Questlog") + labObjectives());'),
@@ -315,10 +419,23 @@ def _quest_journal(c, patch, addhan):
             if (remaining.length) obj3[1] += "还需" + remaining.join("、") + "。";'''),
           ('obj2,\n\t\t\t\tobj3\n', 'obj2,\n\t\t\t\tobj3,\n\t\t\t\tobj4\n'))
 
-    # Read only the literal arguments to reward() at build time. Preserve
-    # the existing callback, button gating and each floor's own hint.
     p = c / 'classes/Scenes/Questlog.as'
     source = p.read_text('utf-8-sig')
+    # The original journal drops Twilight Grove back to "Not Started"
+    # after the satyr, and does not recognize the first room of the den.
+    # Read the actual discovery flags only in the journal's display branch.
+    for active, threshold, hint in [
+        ('DISCOVERED_WITCH_DUNGEON', '> 0', 'sandCaveObjectives'),
+        ('DISCOVERED_TWILIGHT_GROVE_DUNGEON', '> 0 && flags[kFLAGS.TWILIGHT_GROVE_PURIFICATION] < 3', 'groveObjectives'),
+        ('HIDDEN_CAVE_FOUND', '> 0', 'hiddenCaveObjectives'),
+        ('HIDDEN_CAVE_BOSSES', '>= 1', 'hiddenStageObjectives'),
+        ('DEN_OF_DESIRE_BOSSES', '> 1', 'denObjectives'),
+    ]:
+        source = source.replace(
+            f'else if (flags[kFLAGS.{active}] {threshold}) outputText(Han.scene("In Progress","Questlog"));',
+            f'else if (flags[kFLAGS.{active}] > 0) outputText(Han.scene("In Progress","Questlog") + {hint}());')
+
+    # Preserve the reward callback, button gating and each floor's own hint.
     rewards = {}
     for name, perks, stats, bonus in re.findall(
             r'public function (takeRewardFor\w+)\(\):void\s*\{[^{}]*?\breward\((\d+), (\d+)(?:, (\d+))?\);', source):
@@ -339,6 +456,29 @@ def _quest_journal(c, patch, addhan):
                             '"领取第 " + SceneLib.dungeons.nextAwardEL() + " 间的奖励：' +
                             rewards['takeRewardForEL'] + '");')
     addhan(p, source)
+
+
+def _hidden_cave_map(root, patch):
+    # These three links are drawn as open even when movement is disabled.
+    # Read only the corresponding button conditions; no room callbacks run.
+    cave = (root / 'HiddenCave.as').read_text('utf-8-sig')
+    gates = {}
+    for target, symbol, corridor in [('roomNTE', 'X', '—'), ('roomSStorage', 'Y', '|'),
+                                     ('roomSStaircase', 'Z', '—')]:
+        condition = re.search(r'if \((flags\[kFLAGS\.HIDDEN_CAVE_[^()\n]+)\) addButton\(\d+, [^\n;]+, '
+                              + target + r'\);', cave)[1]
+        gates[symbol] = f'{condition} ? "{corridor}" : "L"'
+
+    maps = (root / 'DungeonMaps.as').read_text('utf-8-sig')
+    marker = maps.index('DUNGEON_HIDDEN_CAVE_L_STORAGE_E')
+    floor = maps[maps.rindex('new DungeonMap(', 0, marker):maps.index('new DungeonMap(', marker)]
+    grid = floor.replace('[k]—[i]', '[k]X[i]').replace('         |           | ', '         Y           | ')
+    grid = grid.replace('[S]—[g]', '[S]Z[g]')
+    # The unused special-symbol entry on this floor points at the Sand
+    # Witch throne. The real throne map is in a different DungeonMap.
+    symbols = ',\n                    '.join(f"'{key}': {value}" for key, value in gates.items())
+    grid = grid.replace('\'L\': flags[kFLAGS.SANDWITCH_THRONE_UNLOCKED] > 0 ? "|": "L"', symbols)
+    patch('classes/Scenes/Dungeons/DungeonMaps.as', (floor, grid))
 
 
 def _map_titles(c, patch):
@@ -366,6 +506,10 @@ def _map_titles(c, patch):
                     continue
                 key = loc[1]
             rooms[key] = 'Han.scene(' + title[1] + ',false)'
+
+    _hidden_cave_map(root, patch)
+    for section, direction in enumerate(('东段', '中段', '西段')):
+        rooms[f'DUNGEON_HIDDEN_CAVE_TUNNEL_0{section}'] = f'"隧道（{direction}）"'
 
     # The laboratory has no room headings. Its three ballroom sections
     # appear south to north on the main map.
@@ -404,6 +548,7 @@ def apply(c, patch, addhan, *, extras=True):
     _shrine(patch)
     _quest_journal(c, patch, addhan)
     _map_titles(c, patch)
+    _area_labels(c, addhan)
     patch('classes/Scenes/Areas/Forest/WorldTree.as',
           (', AcceptTransform);', ', AcceptTransform).hint("聆听世界树的歌声，身体将向世界树形态转变。可重复选择，实际变化取决于当前形态。");'),
           (', DeclineWolrdTreeOffer);', ', DeclineWolrdTreeOffer).hint("这次先不变身。花 1 小时返回营地，日后仍可再来。");'),
@@ -428,11 +573,13 @@ def apply(c, patch, addhan, *, extras=True):
         ("Visit the demonic factory in the mountains.", "前往丘陵的恶魔工厂。"),
         ("Visit the demon laboratory in the mountains.", "前往山地的恶魔实验室。"),
         ("Visit the cave you found in the desert.", "前往沙漠外围的沙漠洞窟。"),
-        ("Visit the hidden cave in the hills.", "返回隐秘洞窟。"),
+        ("Visit the hidden cave in the hills.", "返回探索途中发现的隐秘洞窟。"),
         ("Visit the Ebon Labyrinth.", "前往隧道里的漆黑迷宫。"),
         ("Visit the den in blight ridge.", "前往枯萎山脊的欲望之巢。"),
     ]:
         menu = menu.replace('"' + key + '"', '"' + text + '"')
+    split = menu.index('private function dungeons():void')
+    menu = _place_hints(menu[:split], extras) + menu[split:]
     menu = _dungeon_hints(menu, s, patch)
     addhan(p, s[:first] + menu + s[last:])
     _restaurant(patch)
