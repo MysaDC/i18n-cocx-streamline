@@ -157,6 +157,7 @@ def apply(c, patch, addhan, *, extras=True):
     reply = r'"\"Ah! [name]... D-don’t stop…</i>\" Zenji moans.\n"'
     patch('classes/Scenes/NPCs/ZenjiScenes.as',
           (reply, '"<i>" + ' + reply),
+          (r'as you thrust into him")+".\n\n");', r'as you thrust into him")+"。\n\n");'),
           ('"Nightwatch", loverZenjiNightWatch).hint("Toggle Zenji’s night watch on or off.");',
            'ZenjiNightWatch == 0 ? "Nightwatch" : "停止守夜", loverZenjiNightWatch)'
            '.hint(ZenjiNightWatch == 0 ? "Toggle Zenji’s night watch on or off." : "让 Zenji 夜里休息，不必再看守营地。");'),
