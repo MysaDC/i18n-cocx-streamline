@@ -1,6 +1,9 @@
 """Chinese narration for incoming attacks. Keep the combat calculations upstream."""
 import re
 
+from bind import resolve
+from index import read
+
 
 # weaponVerb also holds weapon names, plural verbs and the occasional body
 # part. These phrases fit “对手的…”; weaponVerb itself is used in AI checks.
@@ -210,7 +213,74 @@ def _pack(text):
     })
 
 
+def _hit_reports(c, patch):
+    """The hit lands either way; immunity only prevents its secondary effect."""
+    blind = 'player.isImmuneToBlind()'
+    bleed = 'player.immuneToBleed()'
+    acid = 'player.immuneToAcid()'
+    resolute = 'player.hasPerk(PerkLib.Resolute)'
+    sting = '尾针里的催情剂让你浑身一颤。好在有「坚毅」，你没有陷入眩晕。'
+    ink = '张开触手，从正中喷出一团浓墨。墨汁在你四周散开，却没能蒙住你的双眼。'
+    hits = (
+        ('Areas/Bog/LizanRogue', '59.1', blind, '粉光一闪，蜥蜴人的长舌击中了你的眼睛。双眼火辣辣地疼，好在你免疫失明！'),
+        ('Areas/DeepSea/Kraken', '24.1', blind, '北海巨妖' + ink),
+        ('Areas/Ocean/Scylla', '26.1', blind, ink),
+        ('Dungeons/DeepCave/Zetaz', '48.1', blind, '。尘土直扑双眼，好在你免疫失明！'),
+        ('Dungeons/D3/Lethice', '656.1', blind, '浓烟扑面，呛得你连声咳嗽。好在你免疫失明，依然看得清对手。'),
+        ('Dungeons/D3/DriderIncubus', '436.1', blind, '他攻破了你的心防，旋转的粉雾中浮现出一幕幕露骨的剪影。好在你免疫失明，仍能看清眼前的景象。'),
+        ('Areas/Forest/Barometz', '40.1', bleed, '举起法杖，草木顿时生出尖利的毒刺，撕开你的皮肉！好在你免疫流血。'),
+        ('Areas/Ocean/UnderwaterSharkGirl', '33.1', bleed, '鲨鱼娘猛地转身，疾冲过来，张口狠狠咬住了你！好在你免疫流血。'),
+        ('Areas/Ocean/UnderwaterTigersharkGirl', '33.1', bleed, '虎鲨娘猛地转身，疾冲过来，张口狠狠咬住了你！好在你免疫流血。'),
+        ('Areas/Ocean/UnderwaterSharkGirlsPack', '33.1', bleed, '鲨鱼娘们猛地调头，从四面八方冲上来撕咬你！好在你免疫流血。'),
+        ('Dungeons/DemonLab/MutantIncubus', '102.1', bleed, '变异梦魔咬紧牙关，双剑一闪，穿过你的防线。你虽免疫流血，剑刃划过的地方却使不上劲了。'),
+        ('Monsters/Hollow', '75.1', bleed, '它咆哮着纵身扑来，利爪接连挥下，恨不得把你撕成碎片。好在你免疫流血。'),
+        ('Areas/Desert/SandWorm', '21.1', acid, '长矛般的尾针狠狠扎中了你！毒液灌入伤口，好在你免疫持续酸蚀。'),
+        ('Areas/Desert/SandWorm', '38.1', acid, '沙虫一口咬住了你。酸液渗进伤口，好在你免疫持续酸蚀。'),
+        ('Areas/GlacialRift/YukiOnna', '40.1', 'player.immuneToFrostBurn()', '雪女的冰枪刺穿了你。寒气透骨，好在你免疫冻伤。'),
+        ('Areas/Plains/Kirin', '71.1', resolute, '，踢了个正着。多亏有「坚毅」，你没被踢晕'),
+        ('Dungeons/BeeHive/BeeGuards', '26.1', resolute, sting),
+        ('Dungeons/BeeHive/DemonicBee', '25.1', resolute, sting),
+        ('Dungeons/BeeHive/TheCorruptedHandmaidens', '25.1', resolute, sting),
+    )
+    # Resolve the local v3 key, retaining the literal's original spacing and
+    # escapes. Only the scene expression changes, never the status roll.
+    for scope, key, condition, alternate in hits:
+        filename = 'classes/Scenes/' + scope + '.as'
+        original = resolve('@v3:' + key, 'classes/' + filename)
+        source = (c / filename).read_text('utf-8-sig')
+        literal = next(source[i:j] for text, i, j in read(source) if text == original)
+        site = f'Han.scene({literal},"{scope}")'
+        patch(filename, (site, f'({condition} ? "{alternate}" : {site})'))
+
+
+def _attack_endings(patch):
+    # In these two custom attack routines the Chinese verb follows the
+    # interpolated attacker or move, right before the damage number.
+    for scope, move in (
+            ('Dungeons/DenOfDesire/HeroslayerOmnibus', 'Han.enemy(this,weaponVerb)'),
+            ('Areas/Swamp/SpiderMorphMob', '"爪击"')):
+        heavy = f'Han.scene(" powerful ","{scope}") + {move}'
+        patch(f'classes/Scenes/{scope}.as',
+              ('Han.enemy(this,short) + "! "', 'Han.enemy(this,short) + "擦伤了！"'),
+              (heavy + ' + "! "', heavy + ' + "打得你皮开肉绽！"'),
+              (move + ' + "! "', move + ' + "打得你踉跄后退！"'))
+
+
+def _gnoll_pack(text):
+    # All three dodges interpolate the same club verb, even for thrown spears.
+    for name, move in (('baseAttack', '夹击'), ('SpearRush', '长矛突刺'), ('Javelins', '标枪')):
+        start = text.index(f'public function {name}():void')
+        end = text.index('else {', start)
+        dodge = text[start:end].replace('Han.enemy(this,weaponVerb)', f'"{move}"')
+        text = text[:start] + dodge + text[end:]
+    return text
+
+
 def apply(c, patch, addhan):
+    _hit_reports(c, patch)
+    _attack_endings(patch)
+    gnolls = c / 'classes/Scenes/Areas/Plains/GnollPack.as'
+    addhan(gnolls, _gnoll_pack(gnolls.read_text('utf-8-sig')))
     monster = c / 'classes/Monster.as'
     addhan(monster, _reactions(_monster(monster.read_text('utf-8-sig'))))
     # The axe-tail narration always claims bleeding, even when the
