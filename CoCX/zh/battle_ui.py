@@ -396,8 +396,18 @@ _ABILITY_HELPERS = r'''
         if (colon < 0) return Han.tr(raw,"battleui");
         var value:String = raw.substring(colon + 1);
         if (!/^\s*[\d,.]+\s*$/.test(value)) return Han.tr(raw,"battleui");
-        var key:String = raw.substr(0, colon + 1);
-        return Han.tr(key,"battleui") + value + (key == "Cooldown:" ? " 回合" : "");
+        return resourceLabel(raw.substr(0, colon + 1), Number(value.split(",").join("")));
+    }
+
+    protected function resourceLabel(key:String, amount:Number):String {
+        if (key == "Wrath Cost:") {
+            // All three ability families still check the minimum wrath.
+            if (player.checkTempestTrance())
+                return "需要怒气 " + amount + "（风暴冥想：不扣除）";
+            if (player.checkVitalStrike())
+                return "怒气：" + amount + "（要害打击：可回复 " + (amount * 4) + " 点生命值）";
+        }
+        return Han.tr(key,"battleui") + amount + (key == "Cooldown:" ? " 回合" : "");
     }
 
     private function battlePreview(raw:String):String {
@@ -414,6 +424,13 @@ _ABILITY_HELPERS = r'''
         // Flying swords use the lower-case element tag, including "blackice".
         var volley:Array = /^Deals ~([\d,.]+) (fire|ice|lightning|darkness|poison|wind|water|earth|acid|plasma|blackice|physical) damage\.$/.exec(raw);
         if (volley) return "造成约 " + volley[1] + " 点" + Han.tr(volley[2],"battleui") + "伤害。";
+        // Blood Missiles and Meteor Shower quote one hit. Both Blood
+        // Dewdrops variants already multiply their preview by four.
+        var chain:Array = /^~([\d,.]+)\(x(\d+)\) (magical|fire) damage\.?$/.exec(raw);
+        if (chain) return chain[2] + " 段，每段约 " + chain[1] +
+            (chain[3] == "fire" ? " 点火焰伤害。" : " 点魔法伤害。");
+        var drops:Array = /^~([\d,.]+) blood damage$/.exec(raw);
+        if (drops) return "4 段合计约 " + drops[1] + " 点物理伤害。";
         raw = raw.replace(/\bno rounds\b/g,"0 rounds").replace(/\bone round\b/g,"1 round");
         raw = raw.replace(/^-(\d+)% lust vuln., /, "目标的欲望易感倍率 +$1%，")
             .replace(/; \+([\d.]+) own lust/, "；自身基础欲望增加 $1 点")
@@ -433,6 +450,40 @@ _ABILITY_HELPERS = r'''
             .replace(/\s*([，。；])\s*/g,"$1").replace(/([\u3400-\u9fff])\.$/,"$1。");
     }
 '''
+
+
+def _resource_labels(patch):
+    # Mirror the resource selected by useResources without calling it.
+    # Blood soulskills bypass both alternatives in AbstractSoulSkill.
+    bodies = {
+        'AbstractSpell': '''if (key == "Mana Cost:") {
+            if (isBloodMagicApplicable && (player.hasStatusEffect(StatusEffects.BloodMage) ||
+                    player.hasPerk(PerkLib.BloodMage)))
+                return "血法师：消耗 " + amount + " 点生命值，不耗法力";
+            if (isLastResortApplicable && player.hasPerk(PerkLib.LastResort) && player.mana < amount)
+                return "法力：" + player.mana + "，生命值：" +
+                    (Math.round((amount - player.mana) * 100) / 100) + "（最后手段）";
+        }''',
+        'AbstractSoulSkill': '''if (key == "Soulforce Cost:" && !(this is AbstractBloodSoulSkill)) {
+            var cost:String = canUseBlood && player.hasStatusEffect(StatusEffects.BloodCultivator)
+                ? "血修：以承受 " + amount + " 点基础物理伤害代替消耗魂力"
+                : super.resourceLabel(key, amount);
+            if (player.perkv1(IMutationsLib.EctoplasmicEssenceIM) >= 4)
+                cost += "，灵质精华额外消耗 " + amount + " 点生命值";
+            return cost;
+        }''',
+        'AbstractSpecial': '''if (key == "Soulforce Cost:" && player.perkv1(IMutationsLib.EctoplasmicEssenceIM) >= 4)
+            return super.resourceLabel(key, amount) + "，灵质精华额外消耗 " + amount + " 点生命值";''',
+    }
+    anchor = 'override public function useResources():void {'
+    for name, body in bodies.items():
+        patch(f'classes/Scenes/Combat/{name}.as',
+              (anchor, '''override protected function resourceLabel(key:String, amount:Number):String {
+        ''' + body + '''
+        return super.resourceLabel(key, amount);
+    }
+
+    ''' + anchor))
 
 
 def _ability(text):
@@ -546,6 +597,7 @@ def _ranked_soulskill(name, text):
 
 
 def apply(c, patch, addhan, *, extras=True):
+    _resource_labels(patch)
     patch("coc/view/MonsterStatsView.as", *(
         ('= "' + label + ': " + Utils.formatNumber(',
          '= Han.tr("' + label + ': ","battleui") + Utils.formatNumber(')
@@ -598,6 +650,32 @@ def apply(c, patch, addhan, *, extras=True):
         elif name == 'LightningBoltSpell':
             text = text.replace('return ex ? "Lightning(Ex)" : "Lightning"',
                                 'return ex ? "闪电箭（Ex）" : "闪电箭"')
+        elif name == 'LifetapSpell':
+            # Life and mana use separate maxima. Necromancy only changes
+            # the second amount, so this is not a one-for-one transfer.
+            text = text.replace('return "" + numberFormat(hpCost()) + " HP to mana; " + calcBackfirePercent() + "% backfire"',
+                                '''var bonus:Boolean = player.hasPerk(PerkLib.Necromancy);
+        var restore:Number = Math.round(player.maxMana() * (bonus ? 0.375 : 0.25));
+        return "施法成功时最多恢复 " + numberFormat(restore) +
+            (bonus ? " 点法力（死灵术：法力上限的 37.5%）" : " 点法力（法力上限的 25%）") +
+            "；反噬几率 " + calcBackfirePercent() + "%。";''')
+        elif name == 'LifeSiphonSpell':
+            # This spell deducts HP directly on cast and again on each
+            # advance. Its leech bypasses the usual magic resistance roll.
+            text = re.sub(r'return "" \+ numberFormat\(calcDamage\(target, false, false\)\) \+ " HP leech for "\+\s*'
+                          r'numberOfThings\(calcDuration\(\),"round"\) \+\s*"; " \+ calcBackfirePercent\(\) \+ "% backfire"',
+                          '''return "立即汲取 " + numberFormat(calcDamage(target, false, false)) +
+            " 点生命值，随后每回合再汲取一次，持续 " + calcDuration() +
+            " 回合；反噬几率 " + calcBackfirePercent() + "%。";''', text)
+        elif name in ('EAspectEarthSkill', 'EAspectWoodSkill', 'EAspectMetalSkill'):
+            # These are flat additions to armorDef/armorMDef or unarmed,
+            # not a relative change in the damage reduction percentage.
+            stat = '徒手攻击' if name == 'EAspectMetalSkill' else '物防和魔防各'
+            heal = (' + "同时恢复 " + numberFormat(Math.round(calcDamage(monster))) + " 点生命值。"'
+                    if name == 'EAspectWoodSkill' else '')
+            text = re.sub(r'return "Increases [^\n]+numberFormat\(getBonus\(\)\)[^\n]+;',
+                          'return "' + stat + '提高 " + numberFormat(getBonus()) + " 点，持续 " + '
+                          'calcDuration() + " 回合。"' + heal + ';', text)
         elif name == 'SeedsOfDemiseSpell':
             # advance uses the accumulated damage itself. The half-damage
             # calcDamage() preview is not called by that resolution path.
