@@ -211,6 +211,7 @@ def _services(patch):
           ('player.gems -= 100;\n\t\t\tstatScreenRefresh();',
            r'''outputText("\n\n" + newItem.description);
             player.gems -= 100;
+            outputText("\n\n鉴定费：100 颗宝石。还剩 " + player.gems + " 颗。");
             statScreenRefresh();'''))
     patch('classes/Scenes/NPCs/NadiaFollower.as',
           (', uncurseItemsMenu2);',
