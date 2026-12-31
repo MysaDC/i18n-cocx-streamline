@@ -138,9 +138,6 @@ def michiko_appraisal(patch):
            r'''outputText("\n待鉴定：" + items.length + " 格　全部鉴定：" + (items.length * 100)
             + " 颗宝石　现有：" + player.gems + " 颗");
         if (items.length > 1) {'''),
-          ('player.gems -= 100;',
-           r'''player.gems -= 100;
-        outputText("\n\n鉴定费：100 颗宝石。还剩 " + player.gems + " 颗。");'''),
           ('player.gems -= items.length*100;',
            r'''player.gems -= items.length*100;
         outputText("\n\n已鉴定 " + items.length + " 格物品，花费 " + (items.length * 100) + " 颗宝石。还剩 " + player.gems + " 颗。");'''))
