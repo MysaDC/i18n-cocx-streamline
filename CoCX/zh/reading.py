@@ -16,7 +16,7 @@ Cai'Lin=CaiLin Callu Carol Chon_Lao=Chon Chylla Chi_Chi=ChiChi=Chichi Cimer Cinn
 Cotton Cremera Dane Dara Demetrial Derial Dominika Edryn Elenwen Elle Emerald
 Enki Erlking Erma Essrayle Essy Fera Fido Flitzy Frida Frosty Furxia Gabriel
 Giacomo Gobbles Godiva Greta Gul Gwynn Hakon Halkano Harriet Harry Hati Heckel
-Hel=Helia Helena Hemos Hen Hyou Ifris Ignis Isabeau Izzy Jabala Jabba Jasun
+Hel=Helia Helena Hemos Hen Hyou Ifris Ignis Isabeau Isabella=Izzy Jabala Jabba Jasun
 Jean-Claude Jean Joey Joyjoy Kami Kaiba Kaerb-Dnim Kal'ji Kath=Katherine Kelly
 Kelt Kinarial Kiri Krystal=Onyx Kuru Laika Lailah Lianna Loppe Lottie Lucia
 Lumi Lutien Lynnette Maddie Magnar Mai Mali Marcus Meila Mephi Merisiel Miko
@@ -27,6 +27,8 @@ RyuBi Sam Sanura Sapphire Scylla Sean Shaytan Shigure Sidonie Sirius Skoll
 Syrena Tamani Taoth Thflthkh'ngha Tripxi Uma Uriel Usagi Usa-chan Vala
 Venus Victoria Vicky Waiz'abi William Whitney Xenora Yang Yara Yenza Yu Yubi
 Yvonne Zetaz Zetsuko Zinny Zug Lethice Marae Forgefather Faravinn Mori=莫里 Merlin=梅林 Titania=蒂塔妮娅
+Abylon Annuna Charybdis=Chary Chelsea Fenrir=芬里尔 Holli=Hollicynthea=Hollicynthia=Hollicyntia
+Izumi Laybans Lilium Mathis Poisontail Puffy Raphael=Raph Rathazul=Rath Valeria=Val Xuviel
 """
 
 # A title or species is not a proper name. Avoid short everyday words (你、他、
@@ -52,16 +54,16 @@ shark-girl Shark-girl Shark-Girl goblin Goblin goblins Goblins guard Guard shopk
 PLACES = """
 营地 营地外围 营地边缘 湖畔 湖心岛 玛蕾湖 森林 森林外围 森林深处 幽林 低山 山地
 高山 丘陵 沙漠 沙漠外围 沙漠腹地 战场边缘 战场外围 战场腹地 平原 沼泽 泥沼
-枯萎山脊 亵渎峡谷 海滩 近海 远洋 海沟 冻原 冰川裂隙 冰川裂隙外围 冰川裂隙腹地
+枯萎山脊 亵渎峡谷 海滩 近海 远洋 深海 海沟 冻原 冰川裂隙 冰川裂隙外围 冰川裂隙腹地
 灰烬荒原 火山峭壁 无光之境 断崖 洞穴 隧道 诡秘洞窟 深邃洞窟 隐秘洞窟 沙漠洞窟
 暮光林地 欲望之巢 河流地下城 蜂巢 恶魔巢穴 恶魔工厂 魔王要塞 恶魔要塞 破败神殿
-妖狐神社 精灵林地 巨魔村 鼠镇 蛛人镇 支配者领地 东游客栈 冒险者公会 灵魂竞技场
+妖狐神社 精灵林地 巨魔村 鼠镇 蛛人镇 奥卡 奥卡村酒馆 支配者领地 东游客栈 冒险者公会 灵魂竞技场
 黑公鸡酒馆 滑溜溜按摩馆 自慰擂台 奇珍旧货铺 美发沙龙 绿洲高塔 鸟神宫殿 冬装店
 农场 伐木场 采石场 药园 法师塔 试炼场 魔法塔 竞技场 腐化之泉 献祭坑
 腐化林地 渔场 工厂 潘神迷宫 城镇废墟 魔像师商店 护甲店 武器店 神社 神殿 宝石金库
 Camp Forest Desert Mountain Lake Plains Swamp Battlefield Tundra Beach Caves Glacial_Rift
 High_Mountains Blight_Ridge Defiled_Ravine Ashlands Volcanic_Crag Lightless_Reach Eldritch_Caves
-Deep_Cave Sand_Cave River_Dungeon Troll_Village Mouse_Town Soul_Arena Adventurer_Guild
+Deep_Sea Deep_Cave Sand_Cave River_Dungeon Troll_Village Mouse_Town Soul_Arena Adventurer_Guild
 """
 
 # No ItemType for some quest objects or resources.
@@ -78,7 +80,8 @@ def _words(labels):
 
 def _index(c):
     lang = Path(__file__).with_name('lang')
-    places = _words(PLACES) | set(read_table(lang / 'geography.json'))
+    geography = read_table(lang / 'geography.json')
+    places = _words(PLACES) | set(geography) | set(geography.values())
     goods = _words(GOODS) | set(read_table(lang / 'keyhint.json')) | set(read_table(lang / 'keyname.json'))
     names = {}
     for p in (c / 'classes/Scenes/NPCs').glob('*.as'):
@@ -122,9 +125,24 @@ def apply(c, patch):
           ('Han.layout(text);', 'Reading.render(Han.layout(text), fmt.color == 0xffffff);'))
     patch('coc/view/ToolTipView.as', view,
           ('Han.block(newText) ||', 'Reading.render(Han.block(newText), false) ||'))
-    # Style the label before its fit-to-width pass. Keep the builder's raw colour
-    # for ButtonData, the flash tween and reused buttons.
+    # Preserve the actual ItemType icon binding across both button builders.
+    # Several crafting actions and the combat bag also use literal I_ icons.
+    patch('coc/view/ButtonData.as',
+          ('public var iconId:String = null;', 'public var iconId:String = null;\n    private var boundItemIcon:String;'),
+          ('iconId = item.iconId;', 'iconId = boundItemIcon = item.iconId;'),
+          ('iconId = "";', 'iconId = "";\n        boundItemIcon = null;'),
+          ('this.iconId = iconId;', 'this.iconId = iconId;\n        boundItemIcon = null;'),
+          ('.icon(iconId, iconQty)', '.icon(iconId, iconQty, boundItemIcon)'),
+          ('bd.iconId = iconId;', 'bd.iconId = iconId;\n        bd.boundItemIcon = boundItemIcon;'),
+          ('this.iconId = btn.iconId;', 'this.iconId = btn.iconId;\n        boundItemIcon = btn.boundItemIcon;'))
+    # Apply type before fitting to width. Preserve the builder's original colour.
     patch('coc/view/CoCButton.as', view,
+          ('public function icon(iconId:String, iconQty:String=""):CoCButton {',
+           '''internal var boundItemIcon:String;
+    public function icon(iconId:String, iconQty:String="", itemIconId:String=null):CoCButton {
+        boundItemIcon = itemIconId == iconId ? itemIconId : null;'''),
+          ('iconId = item.iconId;', 'boundItemIcon = item.iconId;\n        iconId = boundItemIcon;'),
+          ('public function reset():CoCButton {', 'public function reset():CoCButton {\n        boundItemIcon = null;'),
           ('rawButtonLabel=value||""; value=Han.button(rawButtonLabel);',
            '''rawButtonLabel = value || "";
         drawLabel(Han.button(rawButtonLabel));
@@ -134,8 +152,7 @@ def apply(c, patch):
     private function drawLabel(value:String):void {'''),
           ('var tf:TextFormat                  = this._labelField.defaultTextFormat;',
            '''var tf:TextFormat = this._labelField.defaultTextFormat;
-        Reading.styleButton(tf, value, _iconId && GameSettings.buttonIconsEnabled ? _iconId : null,
-                            requestedColor, _enabled && !_flashTween);'''),
+        Reading.styleButton(tf, value, boundItemIcon, requestedColor, _enabled && !_flashTween);'''),
           ('_enabled                      = value;',
            '''_enabled = value;
         if (rawButtonLabel) drawLabel(_labelField.text);'''),

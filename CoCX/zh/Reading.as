@@ -163,16 +163,22 @@ public final class Reading {
         return (dark ? DARK : LIGHT)[label.kind];
     }
 
-    public static function styleButton(tf:TextFormat, s:String, iconId:String, requested:uint, enabled:Boolean):void {
+    public static function styleButton(tf:TextFormat, s:String, itemIconId:String, requested:uint, enabled:Boolean):void {
         tf.color = requested;
         tf.bold = tf.italic = tf.underline = false;
         if (!enabled || requested || !s || !CoC.instance || !CoC.instance.flags) return;
+        // Actual item labels can be decorated with a price, enchantments or
+        // quantity. Their binding is stronger evidence than a text match.
+        if (itemIconId && itemIconId.indexOf("I_") == 0) {
+            tf.color = ItemInk.color(itemIconId,false);
+            tf.bold = tf.italic = true;
+            return;
+        }
         prepare();
         s = s.replace(/\s*[×x]\s*\d+$/, "");
         var label:Object = exact(active,s) || exact(words,s);
         if (!label) return;
-        tf.color = label.kind == ITEM && iconId && iconId.indexOf("I_") == 0 ?
-                   ItemInk.color(iconId,false) : ink(label,false);
+        tf.color = ink(label,false);
         tf.bold = label.kind != PLACE;
         tf.italic = label.kind == ITEM;
         tf.underline = label.kind == PLACE;
