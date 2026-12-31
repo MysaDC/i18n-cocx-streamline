@@ -1,0 +1,27 @@
+CoCX Streamline v3 简中补丁　{{EDITION}}
+{{DETAIL}}
+仅限成年人。部分对白、支线和动态文本仍是英文。
+
+第一次打补丁
+
+1. 准备未修改的 CoC_all_changes_v3.swf。没有原版就从这里下载，选 Assets 里的 .swf 文件。
+   https://github.com/JesseppiM/CoC-Xianxia-Streamline/releases/tag/v3
+2. 退出游戏，把原版 SWF 和存档各备份一份，放到游戏目录外。请保留原版，更新或换版还要用它。
+3. 完整解压补丁 ZIP，用新版桌面 Chrome 或 Edge 打开 Start.html。点「选择原版 SWF」，选第 1 步的文件。合并在本机完成，可断网操作。
+4. 点「保存汉化 SWF」。建议先保存到下载目录，和原版分开放。浏览器不会自动替换游戏文件。
+5. 将下载的文件移到游戏目录，替换原来的 CoC_all_changes_v3.swf。如果文件名多了 (1)，把它改回原名。
+6. 用原来的 SWF 播放器打开刚替换的文件。下次直接开 SWF，不用再开 Start.html。没有播放器可试用 Ruffle 桌面版。
+   https://ruffle.rs/downloads
+
+常见问题
+
+选哪个包？pure 只含汉化，extras 已含汉化和附加修改。两版二选一，差异见 EXTRAS.txt 的玩法说明。两版都按本文安装。
+文件不匹配？请重新下载上面的 v3 原版。请勿选源码 ZIP、旧版或打过补丁的 SWF。
+有方框或缺字？先安装随包的 CoCXHan.ttf，再彻底退出播放器并重新打开。
+从旧版网页启动器迁移？请保留旧目录和原有浏览器，先在游戏里存档，再点旧网页顶栏「导出备份」。导出的 JSON 只能用旧网页启动器恢复，不能直接作为 SWF 存档。补丁页不迁移存档。
+怎么换版或还原？请拿备份的原版重新打补丁，或直接换回原版 SWF。换回纯汉化不会撤销已写入存档的角色变化，跨版前请另存一档。
+
+原作归 Fenoxo 及贡献者，Xianxia 模组由 Ormael 及贡献者制作，Streamline 由 JesseppiM 维护。
+触手植物、蠕虫寄生、Giacomo 及相关物品事件署名 Dxasmodeus，专项授权见上游 WormsScene.as 与 TentacleBeastScene.as。
+CoCXHan 由 Noto Sans SC 调整度量并更名，见 OFL.txt。汉化新增内容见 LICENSE-zh.txt。
+https://github.com/MysaDC/i18n-cocx-streamline

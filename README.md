@@ -7,6 +7,14 @@
 | 纯汉化 | `pure` | 保留 v3 原有的建角、规则、存档行为和种族评分。 |
 | 汉化＋附加修改 | `extras` | 增加多选建角、种族预览、招揽寻敌、评分调整和菜单修复。[改动清单](CoCX/EXTRAS.txt) |
 
+## [下载简中补丁](https://github.com/MysaDC/i18n-cocx-streamline/releases/latest)
+
+1. 下载 `CoCX-v3-zhCN-pure.zip`（纯汉化）或 `CoCX-v3-zhCN-extras.zip`（汉化＋附加修改），二选一。请勿下载 Source code。
+2. 备份游戏和存档。解压补丁，用新版桌面 Chrome 或 Edge 打开 `Start.html`，选择[未修改的 v3 原版 SWF](https://github.com/JesseppiM/CoC-Xianxia-Streamline/releases/download/v3/CoC_all_changes_v3.swf)。
+3. 点「保存汉化 SWF」，用下载的文件替换原来的 `CoC_all_changes_v3.swf`。若文件名多了 `(1)`，请改回原名。用原来的 SWF 播放器打开。
+
+补丁在本机离线合并，不含游戏本体或播放器。中文缺字时请安装包内的 `CoCXHan.ttf` 并重启播放器。换版请从原版重新生成。旧网页启动器导出的 JSON 不能直接作为 SWF 存档，请保留旧目录和备份。
+
 ## 汉化进度
 
 两版共用译文。**建角、设置、存读档、背包、商店、战斗、种族评分、探索地图和任务日志等常用界面已有中文。** 人名通常保留原文。
@@ -24,7 +32,7 @@
 
 按 v3 源码逐文件扫描，排除更新日志后，194,129 条候选文本中有 170,320 条可直接查到译文（87.74%）。这是**词典命中率**，不等同于游玩时的汉化率。其余 23,809 条候选还包括程序标识、专名和由代码动态翻译的内容。[系统文本分组统计](CoCX/zh/coverage.csv)另按跨文件去重计算。
 
-## 从 v3 构建
+## 从 v3 构建本地离线版（开发者用）
 
 需要 Python 3.10 或更高版本、Java、Flex SDK 4.6.0 和 [Ruffle 自托管版](https://ruffle.rs/downloads)（测试使用 0.8.0）。请自备对应版本的上游源码，保持目录结构。以下在仓库根目录用 PowerShell 执行：
 

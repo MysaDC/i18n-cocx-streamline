@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>CoCX Streamline v3 · {{EDITION}} · 简中补丁</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f2e7;color:#292822;font:16px/1.8 system-ui,"Microsoft YaHei",sans-serif}
+main{width:min(92%,690px);margin:clamp(20px,7vh,76px) auto;padding:0 8px}
+header{display:flex;align-items:end;justify-content:space-between;border-top:3px solid;padding:22px 0 12px;gap:8px}
+h1{font:700 clamp(25px,5vw,40px)/1.15 Georgia,serif;margin:2px 0}
+header small{font:italic 16px Georgia,serif}
+svg{width:29%;height:auto;flex-shrink:0}
+h2{font:700 21px/1.6 "Songti SC",SimSun,serif;margin:0;padding:10px 0;border-block:1px solid}
+h2 span{color:#923727;font-size:17px;margin-left:1em;white-space:nowrap}
+p{margin:12px 0}code{font-size:.95em;overflow-wrap:anywhere}
+a{color:#883325;text-underline-offset:4px}
+a:hover{color:#531d12}
+button,.go{display:inline-block;font-weight:600;font-family:inherit;font-size:16px;line-height:1.6;
+background:#883325;color:#fffaf0;border:0;padding:10px 24px;text-decoration:none;cursor:pointer}
+button:hover,.go:hover{background:#682417;color:white}
+button:disabled{opacity:.6;cursor:wait}
+[hidden]{display:none!important}
+.actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:20px 0}
+#status{color:#575449;font-size:15px;overflow-wrap:anywhere}
+#status.error{color:#98271a}
+#choose.again{background:transparent;color:#883325;text-decoration:underline;padding-inline:0}
+details{border-top:1px solid #c2bba9;padding:10px 0;font-size:15px}
+summary{cursor:pointer;font-weight:600}
+footer{display:flex;gap:4px 20px;flex-wrap:wrap;border-top:1px solid;padding:10px 0;color:#5f594e;font-size:14px}
+footer span{margin-right:auto}
+@media(max-width:500px){svg{width:23%}header small{font-size:13px}h2 span{display:block;margin:0}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div><small>Corruption of Champions</small><h1>Xianxia Streamline</h1></div>
+<svg viewBox="0 0 210 86" aria-hidden="true">
+<circle cx="131" cy="27" r="21" fill="#af4934"/>
+<path fill="#aaa696" d="M0 75l24-16 12 3 34-31 10 8 8-8 12 4 19-13 32 31 23-8 36 29Z"/>
+<path fill="#373832" d="M0 78l25-6 22-20 8 1 31-39 6 4 3-9 24 34 7-2 19 18 11-8 13 1 18-25 9 15 14-1v36Z"/>
+<path fill="#f6f2e7" d="M47 64l39-47-5 16-9 5-4 12-3-5Zm48-51 4 18-6 8 9-5 2 6 15 7Zm65 52 26-34-4 15-7 3-1 6ZM0 76l94-6-51 6 167-3v6H0Z"/>
+<path fill="none" stroke="#373832" stroke-width="1.5" d="M18 24q5-1 8 3 2-6 8-7m4-8 5 2 5-5m27 73h64m11-1h23"/>
+</svg>
+</header>
+<h2>简中补丁<span>v3　{{EDITION}}</span></h2>
+<p>{{DETAIL}}</p>
+<p>请先备份游戏和存档。选择未修改的 <a href="https://github.com/JesseppiM/CoC-Xianxia-Streamline/releases/download/v3/CoC_all_changes_v3.swf">CoC_all_changes_v3.swf</a>，补丁会在本机生成一份新文件。原文件不会被改动。</p>
+<input type="file" id="file" accept=".swf" hidden>
+<div class="actions">
+<a id="save" class="go" download="CoC_all_changes_v3.swf" hidden>保存汉化 SWF</a>
+<button id="choose" type="button">选择原版 SWF</button>
+<output id="status" role="status">等待选择文件</output>
+</div>
+<p><b>生成后怎么用？</b> 点「保存汉化 SWF」，把下载的文件放回游戏目录，替换原文件。如果文件名多了 <code>(1)</code>，先改回原名。用原来的 SWF 播放器打开它，以后不用再开本页。</p>
+<details><summary>文件不匹配，或想换另一个版本？</summary>
+<p>请用上面链接里的 v3 原版。旧版、已汉化的 SWF 和源码 ZIP 都不能用。更换版本也要从原版重新生成，两版不能叠加。</p></details>
+<details><summary>没有播放器，或中文显示成方框？</summary>
+<p>可用 <a href="https://ruffle.rs/downloads">Ruffle 桌面版</a>打开 SWF。如果缺字，在系统中安装压缩包里的 CoCXHan.ttf，完全退出播放器后再打开。部分剧情仍是英文。</p></details>
+<footer><span>非官方汉化 · 仅限成年人</span><a href="使用说明.txt">使用说明</a><a href="EXTRAS.txt">版本差异</a></footer>
+<noscript>请在新版桌面 Chrome 或 Edge 中打开本页并启用 JavaScript。</noscript>
+</main>
+<script>
+'use strict';
+const patch = {{PATCH}};
+
+async function digest(data) {
+  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', data));
+  return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function transform(bytes, stream) {
+  const result = new Blob([bytes]).stream().pipeThrough(stream);
+  return new Uint8Array(await new Response(result).arrayBuffer());
+}
+
+async function inflate(text) {
+  let bytes;
+  if (typeof Uint8Array.fromBase64 === 'function') {
+    bytes = Uint8Array.fromBase64(text);
+  } else {
+    const s = atob(text);
+    bytes = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) bytes[i] = s.charCodeAt(i);
+  }
+  return transform(bytes, new DecompressionStream('deflate'));
+}
+
+// Each record adds a run to the old file, copies literals, then seeks in the old file.
+async function reconstruct(old, spec) {
+  const raw = await inflate(spec.control);
+  const control = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+  const diff = await inflate(spec.diff);
+  const extra = await inflate(spec.extra);
+  const out = new Uint8Array(spec.size);
+  let src = 0, dst = 0, d = 0, e = 0;
+  for (let i = 0; i < raw.length; i += 12) {
+    const count = control.getUint32(i, true);
+    const literal = control.getUint32(i + 4, true);
+    const jump = control.getInt32(i + 8, true);
+    if (dst + count + literal > out.length || d + count > diff.length || e + literal > extra.length)
+      throw new Error('差分数据长度异常，请重新下载补丁。');
+    for (let j = 0; j < count; j++) out[dst++] = (old[src++] ?? 0) + diff[d++];
+    out.set(extra.subarray(e, e + literal), dst);
+    e += literal;
+    dst += literal;
+    src += jump;
+  }
+  if (dst !== out.length || d !== diff.length || e !== extra.length || await digest(out) !== spec.target)
+    throw new Error('汉化文件校验失败，请重新下载补丁。');
+  return out;
+}
+
+async function applyPatch(file, progress) {
+  if (!globalThis.DecompressionStream || !globalThis.CompressionStream || !globalThis.crypto?.subtle)
+    throw new Error('请用新版桌面 Chrome 或 Edge 打开本页。');
+  if (file.byteLength !== patch.originalSize || await digest(file) !== patch.original)
+    throw new Error('文件不匹配。请使用上游 v3 原版 SWF，不能使用已汉化的文件。');
+  progress('正在合并并校验译文…');
+  let old = file;
+  if (file[0] === 67) {
+    old = new Uint8Array(new DataView(file.buffer, file.byteOffset).getUint32(4, true));
+    old.set(file.subarray(0, 8));
+    old.set(await transform(file.subarray(8), new DecompressionStream('deflate')), 8);
+  }
+  const data = await reconstruct(old, patch);
+  progress('正在生成 SWF…');
+  const body = await transform(data.subarray(8), new CompressionStream('deflate'));
+  return new Blob([data.subarray(0, 8), body], {type: 'application/octet-stream'});
+}
+
+const input = document.querySelector('#file');
+const choose = document.querySelector('#choose');
+const save = document.querySelector('#save');
+const statusLine = document.querySelector('#status');
+function statusText(text) { statusLine.textContent = text; }
+choose.onclick = () => input.click();
+input.onchange = async () => {
+  const file = input.files[0];
+  if (!file) return;
+  input.value = '';
+  if (save.href) URL.revokeObjectURL(save.href);
+  save.removeAttribute('href');
+  save.hidden = true;
+  choose.className = '';
+  choose.textContent = '选择原版 SWF';
+  choose.disabled = true;
+  statusLine.className = '';
+  try {
+    statusText('正在校验原版文件…');
+    if (file.size !== patch.originalSize) throw new Error('文件大小不匹配，请选择上游 v3 原版 SWF。');
+    const result = await applyPatch(new Uint8Array(await file.arrayBuffer()), statusText);
+    save.href = URL.createObjectURL(result);
+    save.hidden = false;
+    choose.className = 'again';
+    choose.textContent = '重新选择';
+    statusText('已生成{{EDITION}}版。点「保存汉化 SWF」下载。');
+  } catch (err) {
+    statusLine.className = 'error';
+    statusText(err.message);
+  } finally {
+    choose.disabled = false;
+  }
+};
+</script>
+</body>
+</html>
+

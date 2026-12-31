@@ -25,40 +25,50 @@ jobs:
         with:
           distribution: temurin
           java-version: '8'
-      - name: 构建并校验补丁
+      - name: 编译两版并用离线 Chrome 验证补丁
         env:
           PYTHONUTF8: '1'
         run: |
           set -euo pipefail
           mkdir dist
           cat > notes.md <<'EOF'
-          Windows x64 简中差分补丁，需自备[原版 v3 SWF](https://github.com/JesseppiM/CoC-Xianxia-Streamline/releases/download/v3/CoC_all_changes_v3.swf)。不含完整游戏。部分支线和动态文本仍为英文。
+          **简中离线补丁**，仅限成年人。部分剧情仍有英文。[查看两版差异](https://github.com/MysaDC/i18n-cocx-streamline/blob/main/CoCX/EXTRAS.txt)
 
-          - pure 为纯汉化，extras 含附加修改。选一个解压到独立新目录。
-          - 双击 Install.exe，选择原版 SWF。允许从 GitHub 获取配套资源，或手动选择[上游源码 ZIP](https://github.com/JesseppiM/CoC-Xianxia-Streamline/archive/5740010896c83dd5cf49f280d516d290e3edcdc5.zip)。将两个原版文件按原名放在 Install.exe 旁也可离线安装。
-          - 完成后用 Edge 或 Chrome 打开 CoCX/Start.html。更换目录或版本前请先导出存档备份。
+          1. 下载 `CoCX-v3-zhCN-pure.zip`（纯汉化）或 `CoCX-v3-zhCN-extras.zip`（汉化＋附加修改），二选一。请勿下载 Source code。
+          2. 备份游戏和存档。解压补丁，用新版桌面 Chrome 或 Edge 打开 `Start.html`，选择[未修改的 v3 原版 SWF](https://github.com/JesseppiM/CoC-Xianxia-Streamline/releases/download/v3/CoC_all_changes_v3.swf)。
+          3. 点「保存汉化 SWF」，用下载的文件替换原来的 `CoC_all_changes_v3.swf`。若文件名多了 `(1)`，请改回原名。用原来的 SWF 播放器打开。
+
+          补丁在本机离线合并，不含游戏本体或播放器。中文缺字时请安装包内的 `CoCXHan.ttf` 并重启播放器。换版请从原版重新生成。旧网页启动器导出的 JSON 不能直接作为 SWF 存档，请保留旧目录和备份。
           EOF
           curl -fsSL --retry 3 https://github.com/JesseppiM/CoC-Xianxia-Streamline/archive/5740010896c83dd5cf49f280d516d290e3edcdc5.zip -o source.zip
           curl -fsSL --retry 3 https://github.com/JesseppiM/CoC-Xianxia-Streamline/releases/download/v3/CoC_all_changes_v3.swf -o original.swf
           echo '9f36ecb5da3bf867a13f3787708df9a67a4e6ca90b18e157bdbaecbfee9c2346  original.swf' | sha256sum -c -
-          curl -fsSL --retry 3 https://github.com/ruffle-rs/ruffle/releases/download/v0.8.0/ruffle-0.8.0-web-selfhosted.zip -o runtime.zip
-          echo '9c08a0220a79dbe410435499d576d7ce6d0f146b4691ceb1e4e4d46ed2cf0bc4  runtime.zip' | sha256sum -c -
-          python -m zipfile -e runtime.zip runtime
           python -m zipfile -e source.zip upstream
           src=$(find upstream -mindepth 1 -maxdepth 1 -type d -print -quit)
-          runtime=$(dirname "$(find runtime -name ruffle.js -print -quit)")
           npm pack --silent --ignore-scripts flex-sdk@4.6.0-0
           tar -xzf flex-sdk-4.6.0-0.tgz
           flex=$(dirname "$(dirname "$(find package -name mxmlc.jar -print -quit)")")
           test -f "$flex/lib/mxmlc.jar"
-          python -m pip install --disable-pip-version-check pyinstaller==6.16.0 bsdiff4==1.2.6
-          python -m PyInstaller --clean --onefile --distpath installer --name Install --log-level WARN workstats/install.py
+          python -m pip install --disable-pip-version-check bsdiff4==1.2.6 playwright==1.56.0
           python CoCX/zh/bind.py "$src"
-          python CoCX/zh/update.py check
-          for edition in pure extras; do
-            python CoCX/zh/update.py build "$src" --flex "$flex" --runtime "$runtime" --variant "$edition" --out ".local/$edition"
-            python workstats/patch.py "$edition"
-          done
+          python -u workstats/patch.py "$src" "$flex"
+
+      - name: 核对两个版本的 ZIP 文件
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          expected = {f"CoCX-v3-zhCN-{edition}.zip" for edition in ("pure", "extras")}
+          assert {p.name for p in Path("dist").iterdir()} == expected
+          for name in sorted(expected):
+              with ZipFile(Path("dist") / name) as package:
+                  paths = [p.casefold() for p in package.namelist()]
+                  assert paths and len(set(paths)) == len(paths)
+                  assert not any(p.endswith((".exe", ".msi", ".bat", ".cmd", ".ps1", ".dll", ".py", ".vbs", ".swf", ".as", ".js")) for p in paths)
+                  assert package.testzip() is None
+                  print(name, len(paths), "files verified, no installer")
+          PY
 
       - name: 上传并校验 Release 附件
         env:
@@ -70,7 +80,7 @@ jobs:
           sha256sum *.zip > SHA256SUMS.txt
           cp ../notes.md .
           gh release create "$tag" *.zip SHA256SUMS.txt --draft --target "$GITHUB_SHA" \
-            --title "CoCX Streamline v3 简中差分补丁（测试版） · r${GITHUB_RUN_NUMBER}" --notes-file notes.md
+            --title "CoCX Streamline v3 简中补丁（离线 HTML） · r${GITHUB_RUN_NUMBER}" --notes-file notes.md
           gh release download "$tag" --dir verify
           cmp SHA256SUMS.txt verify/SHA256SUMS.txt
           (cd verify && sha256sum -c SHA256SUMS.txt)
