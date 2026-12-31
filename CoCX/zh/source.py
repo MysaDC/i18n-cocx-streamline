@@ -470,7 +470,7 @@ p=c/'classes/Parser/ParserTags.as'
 s=p.read_text().replace('return Han.tr(CoC.instance.player.', 'return Han.describe(CoC.instance.player.').replace('return CoC.instance.monster.a;', 'return Han.chineseText?"":CoC.instance.monster.a;')
 addhan(p,s)
 p=c/'classes/CharCreation.as'
-s=p.read_text().replace('label: specialCharacters.customs[t][0],','label: specialCharacters.customs[t][1] ? specialCharacters.customs[t][0] : Han.tr(specialCharacters.customs[t][0]),').replace('+ selectedItem.data[3]);', '+ Han.tr(selectedItem.data[3]));').replace(' + perk.name() + ', ' + Han.tr(perk.name(),"perk") + ').replace(' + perk.desc());',' + Han.tr(perk.desc(),"perk"));')
+s=p.read_text().replace('label: specialCharacters.customs[t][0],','label: specialCharacters.customs[t][1] ? specialCharacters.customs[t][0] : Han.tr(specialCharacters.customs[t][0]),').replace('+ selectedItem.data[3]);', '+ Han.tr(selectedItem.data[3]));')
 addhan(p,s)
 p=c/'classes/Creature.as'
 s=p.read_text().replace(' + gainText + ',' + Han.tr(gainText) + ').replace(' + loseText + ',' + Han.tr(loseText) + ').replace('+ptype.name()+','+Han.tr(ptype.name(),"perk")+').replace(' + ptype.desc() + ', ' + Han.tr(ptype.desc(),"perk") + ')
