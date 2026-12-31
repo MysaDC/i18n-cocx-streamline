@@ -132,7 +132,12 @@ def _area_labels(c, addhan):
         'Forest': {'Root': '你已看清露出地面的树根，可以直接跨过去，避免受伤。'},
         'Ocean': {'Fishing': '花 15 分钟钓一条鲜鱼。', 'Walk': '划船 30 分钟，有机会锻炼力量或速度。',
                   'New Area': '发现远洋航路。耗时 2 小时，之后可继续探索。'},
-        'Desert': {'Chest': '把储物箱搬回营地，增加 6 格储物空间。本次探索到此结束。'},
+        'Desert': {'Chest': '把储物箱搬回营地，最多增加 6 格储物空间（上限 16 格）。本次探索到此结束。',
+                   'Ruins': '搜寻埋在沙里的宝箱，可找到 150～199 颗宝石。'},
+        'Bog': {'M. Chest': '取出箱里的宝石，把箱子搬回营地，最多增加 4 格储物空间（上限 16 格）。'},
+        'GlacialRift': {'Chest': '首次找到华丽的箱子最多可增加 4 格储物空间（上限 16 格）。之后再来，能找到宝石或石料。'},
+        'BattlefieldBoundary': {'Scrap': '回收 2～3 块金属片，直接存入营地。'},
+        'BattlefieldOuter': {'Scrap': '回收 3～5 块金属片，直接存入营地。'},
     }
     root = c / 'classes/Scenes'
     for path in [*root.glob('Areas/*.as'), root / 'Places/Boat.as']:
@@ -143,6 +148,12 @@ def _area_labels(c, addhan):
                           r'(Han\.scene\("New Area","Areas/(\w+)"\))', label, text)
         text = re.sub(r'(Han\.scene\("Gun Parts","Areas/\w+"\))'
                       r'(?=,[^}]*?player\.hasKeyItem\("([^"]+)"\))', parts, text)
+        # The map can reveal a vein before the player commits to it.
+        # Reuse the area's own prompt, including its specific gem.
+        if path.stem in ('Beach', 'Ashlands', 'Caves', 'DefiledRavine', 'Tundra'):
+            mine = f'Han.scene("Mine","Areas/{path.stem}")'
+            prompt = f'Han.scene("Do you wish to mine it?","Areas/{path.stem}")'
+            text = text.replace(mine + ',', mine + ', hint: ' + prompt + ',')
         for original, note in notes.get(path.stem, {}).items():
             field = rf'''(\blabel\s*:\s*Han\.scene\(["']{re.escape(original)}["'],"(?:Areas|Places)/\w+"\))'''
             text = re.sub(field, rf'\1, hint: "{note}"', text)
@@ -263,10 +274,12 @@ def _dungeon_hints(menu, source, patch):
     return menu
 
 
-def _restaurant(patch):
+def _island_services(patch):
     # Meals share a single status. The first hour elapses when dining;
     # subsequent visits replace the previous course and its resistances.
     patch('classes/Scenes/Places/HeXinDao.as',
+          ('Han.scene("Arena","Places/HeXinDao"), soularena);',
+           'Han.scene("Arena","Places/HeXinDao"), soularena).hint("参加单挑、群战和挑战。每天 12:00～16:59 还可到「魂修讲堂」听课。");'),
           ('restaurantShiraOfTheEast);',
            '''restaurantShiraOfTheEast).hint("东方希拉餐馆。每餐 1 块灵石，耗时 1 小时。\\n现有灵石：" +
                 flags[kFLAGS.SPIRIT_STONES] + " 块　已用餐：" + SceneLib.chichiScene.RestaurantMeals + " 次。");'''),
@@ -459,9 +472,23 @@ def _quest_journal(c, patch, addhan):
            'the Basilisk Boss or the Mirror Demon)","Questlog") + keepObjectives());'),
           ('SceneLib.dungeons.nextAwardEL() + "。"',
            'SceneLib.dungeons.nextAwardEL() + " 间，当前最深到达第 " + flags[kFLAGS.EBON_LABYRINTH_RECORD] + " 间。"'),
+          # The tower has no discovery flag. Its original journal jumps
+          # directly from "not started" to "completed" even after accepting.
+          ('checkPhoenixTowerClear()) outputText(Han.scene("Completed","Questlog"));\n'
+           '\t\t\telse outputText(Han.scene("Not Started","Questlog"));',
+           'checkPhoenixTowerClear()) outputText(Han.scene("Completed","Questlog"));\n'
+           '\t\t\telse outputText(towerJournal());'),
           *((f'else if (SceneLib.dungeons.{check}()) outputText(Han.scene("Completed","Questlog"));',
              f'else if (SceneLib.dungeons.{check}()) outputText(Han.scene("Completed","Questlog") + "（待领奖）");')
-            for check in ('checkDemonLaboratoryClear', 'checkLethiceStrongholdClear')),
+            for check in ('checkDemonLaboratoryClear', 'checkLethiceStrongholdClear', 'checkSandCaveClear',
+                          'checkPhoenixTowerClear', 'checkBeeHiveClear', 'checkTwilightGroveClear',
+                          'checkHiddenCaveClear', 'checkHiddenCaveHiddenStageClear', 'checkDenOfDesireClear')),
+          ('flags[kFLAGS.DISCOVERED_BEE_HIVE_DUNGEON] < 3) outputText(Han.scene("In Progress","Questlog"));',
+           'flags[kFLAGS.DISCOVERED_BEE_HIVE_DUNGEON] < 3) outputText(Han.scene("In Progress","Questlog") + hiveObjectives());'),
+          (r'outputText(Han.scene("\n\n<u><b>River Dungeon Exploration</b></u>","Questlog"));',
+           r'outputText(Han.scene("\n\n<u><b>River Dungeon Exploration</b></u>","Questlog"));'
+           '\n\t\t\tvar riverHint:String = riverObjectives();'
+           '\n\t\t\tif (riverHint) outputText("\\n" + riverHint);'),
           ('outputText(Han.scene("\\n<b>End of Reign:</b> ","Questlog"));',
            '''if (flags[kFLAGS.DEMON_LABORATORY_DISCOVERED] == 0 && player.hasKeyItem("Zetaz's Map") >= 0)
                 outputText("。带着 Zetaz 的地图探索「山地」。");
@@ -641,6 +668,20 @@ def apply(c, patch, addhan, *, extras=True):
     _map_titles(c, patch)
     _area_labels(c, addhan)
     _travel_hints(c, patch, addhan)
+    # Glacial Rift rolls two different rewards. On repeat visits the
+    # second roll is credited, not the amount from the ornate chest.
+    patch('classes/Scenes/Areas/GlacialRift.as',
+          ('String(gemsFound) + Han.scene(" gems! ","Areas/GlacialRift")',
+           'String(gemsFound2) + Han.scene(" gems! ","Areas/GlacialRift")'))
+    patch('classes/Scenes/Areas/Desert.as',
+          ('"Areas/Desert") + String(gemsFound) + ")"', '"Areas/Desert") + String(gemsFound) + " 颗宝石。"'))
+    patch('classes/Scenes/Quests/UrtaQuest.as',
+          ('"Quests/UrtaQuest") + damage + ")"', '"Quests/UrtaQuest") + damage + " 点伤害。"'))
+    # Only the incomplete key at stage seven permits the special dark
+    # elemental. The original hint uses OR even after the key is consumed.
+    patch('classes/Scenes/Dungeons/RiverDungeon.as',
+          ('if (player.hasKeyItem("Key Of Darkness") < 0 || flags[kFLAGS.RIVER_DUNGEON_FLOORS_PROGRESS] <= 7) outputText(',
+           'if (player.hasKeyItem("Key Of Darkness") < 0 && flags[kFLAGS.RIVER_DUNGEON_FLOORS_PROGRESS] <= 7) outputText('))
     _labyrinth(patch)
     patch('classes/Scenes/Areas/Forest/WorldTree.as',
           (', AcceptTransform);', ', AcceptTransform).hint("聆听世界树的歌声，身体将向世界树形态转变。可重复选择，实际变化取决于当前形态。");'),
@@ -675,7 +716,7 @@ def apply(c, patch, addhan, *, extras=True):
     menu = _place_hints(menu[:split], extras) + menu[split:]
     menu = _dungeon_hints(menu, s, patch)
     addhan(p, s[:first] + menu + s[last:])
-    _restaurant(patch)
+    _island_services(patch)
     p = c / 'classes/Scenes/Exploration.as'
     exploration = p.read_text('utf-8-sig')
     if extras:
