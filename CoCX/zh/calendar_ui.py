@@ -47,8 +47,8 @@ def nieve_hints(patch):
            '"留下来吧", yesKeepNieve).hint("让 Nieve 留在营地过冬。可以在「恋人」菜单里找到这位冰灵。");'),
           ('"No", noNoKeepNieve);',
            '"送别", noNoKeepNieve).hint("谢绝 Nieve 的陪伴，营地里的积雪也会融化。");'),
-          (', nieveToFemale)', ', nieveToFemale).hint("消耗 1 瓶净化魅魔乳，让 Nieve 变成女性。")'),
-          (', nieveToMale)', ', nieveToMale).hint("消耗 1 瓶净化淫魔饮剂，让 Nieve 变成男性。")'))
+          (', nieveToFemale)', ', nieveToFemale).hint("消耗 1 瓶纯净魅魔乳，让 Nieve 变成女性。")'),
+          (', nieveToMale)', ', nieveToMale).hint("消耗 1 瓶纯净淫魔饮剂，让 Nieve 变成男性。")'))
 
 
 def apply(c, patch, addhan):
@@ -81,6 +81,6 @@ def apply(c, patch, addhan):
         camp = camp.replace(f'outputText({subject});',
                             f'outputText(flags[kFLAGS.MARBLE_BOYS] > 0 ? "{boy}" : "{girl}");')
     text = before + marker + camp
-    for test in ('> 1', '== 1'):
-        text = text.replace('if (player.cockTotal() ' + test + ') outputText("s");', '')
+    for test, suffix in (('> 1', 's'), ('== 1', 's'), ('> 1', 'es')):
+        text = text.replace(f'if (player.cockTotal() {test}) outputText("{suffix}");', '')
     addhan(path, text)
