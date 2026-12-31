@@ -1,7 +1,36 @@
 """Project farm item labels and companion stats without translating inventory keys."""
 
 
+def work_assignments(patch):
+    # "Go Camp" sends the companion back; the player stays at the farm.
+    for scene, name in (("IzmaScene", "Izma"), ("IsabellaFollowerScene", "Isabella")):
+        patch(f'classes/Scenes/NPCs/{scene}.as',
+              (', sendToFarm);',
+               f', sendToFarm).hint("让 {name} 去农场帮忙。之后可在农场的「恋人」菜单找到她。");'),
+              (', backToCamp);',
+               f', backToCamp).hint("让 {name} 回营地。你仍留在农场。");'))
+
+    # The daily balance includes Ceani's share. Apply the zero floor only
+    # after the change in crew, just as the midnight deposit does.
+    for scene in ("AuroraFollower", "IzmaScene"):
+        patch(f'classes/Scenes/NPCs/{scene}.as',
+              ('private function sendToFishery():void',
+               r"""private function fisheryWorkHint(change:int):String {
+    var daily:Number = camp.FisheryDailyProduction();
+    var workers:int = camp.FisheryWorkersCount();
+    var catchPerWorker:int = flags[kFLAGS.CAMP_UPGRADES_FISHERY] >= 2 ? 6 : 5;
+    return "渔场人手：" + workers + " → " + (workers + change) + " / " + camp.FisheryMaxWorkersCount()
+        + "。每天入库：" + Math.max(0, daily) + " → " + Math.max(0, daily + change * catchPerWorker) + " 条鱼。"
+        + (flags[kFLAGS.CEANI_FOLLOWER] > 0 ? "\n每天先留 5 条给 Ceani，剩余的才入库。" : "");
+}
+
+private function sendToFishery():void"""),
+              (', sendToFishery);', ', sendToFishery).hint(fisheryWorkHint(1));'),
+              (', backFromFishery);', ', backFromFishery).hint(fisheryWorkHint(-1));'))
+
+
 def apply(c, patch, addhan, *, extras=True):
+    work_assignments(patch)
     patch('classes/Scenes/NPCs/MarbleScene.as',
           ('return addButton(num, item.shortName, fun)',
            'return addButton(num, Han.tr(item.shortName, "item"), fun)'))

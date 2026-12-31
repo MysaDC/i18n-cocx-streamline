@@ -1,7 +1,28 @@
 """Camp services: show the same ingredients, charges and time as the action."""
 
 
+def hive_construction(patch):
+    # Construction starts strictly above the hatch threshold. At equality
+    # the original hint claimed that only the passage of time was needed.
+    hints = []
+    for room in ('Brewers', 'Forge'):
+        limit = 'BEES_FOR_' + room.upper()
+        old = f'(BeesHatched < {limit} ? "(Not enough sizzterz born yet)" : "(Not enough time passed yet)")'
+        hint = (f'({room}Timeout < 0 ? "(Not enough sizzterz born yet)" + BeesHatched + " / " + ({limit} + 1) + " 只蜂娘。"'
+                f' : "(Not enough time passed yet)" + {room}Timeout + " 小时。")')
+        hints.append((old, hint))
+    patch('classes/Scenes/NPCs/TifaHive.as', *hints)
+
+    patch('classes/Scenes/NPCs/TifaFollower.as',
+          ('addButton(1, "Talk", tifaMainMenuTalk);',
+           """addButton(1, "Talk", tifaMainMenuTalk)
+        .hint(SceneLib.tifaHive.HiveComplete ? "和 Tifa 聊聊她自己和蜂群的生活。"
+            : SceneLib.tifaHive.HiveTimeout < 0 ? "蜂巢开工进度：已孵化 " + SceneLib.tifaHive.BeesHatched + " / " + (TifaHive.BEES_FOR_HIVE + 1) + " 只蜂娘。"
+            : "蜂巢还需 " + SceneLib.tifaHive.HiveTimeout + " 小时建成。");"""))
+
+
 def apply(c, patch, addhan, *, extras=True):
+    hive_construction(patch)
     # Zenji's stored 15/24/32 represents half-inches. A refusal does not
     # spend the selected item. The two separate tusk states use whole inches.
     patch('classes/Scenes/NPCs/ZenjiScenes.as',

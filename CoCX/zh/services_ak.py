@@ -73,8 +73,97 @@ def charybdis_training(patch):
           (', charyFish);', ', charyFish).hint("随船垂钓，收获 2 至 5 条鲜鱼。");'))
 
 
+def alvina_lessons(patch):
+    # Basic study gates on trained values, not the totals on the stat panel.
+    # The ritual consumes the statue's crystal first if the player owns both.
+    patch('classes/Scenes/NPCs/AlvinaFollower.as',
+          ('public function alvinaCampStudy():void',
+           r"""private function alvinaStudyHint():String {
+    var stage:int = flags[kFLAGS.ALVINA_FOLLOWER];
+    var text:String = "需要持有 50 颗宝石，欲望至少 50。上课不扣宝石，耗时 6 小时。";
+    if (stage == 14 || stage == 15) {
+        text += "\n" + (stage == 14 ? "下一课要求" : "结业要求") + "：智力和性欲的训练值都要超过 "
+            + (stage == 14 ? 50 : 80) + "。当前训练值：智力 " + player.intStat.train.value + "，性欲 " + player.libStat.train.value + "。";
+    }
+    if (stage == 15 && player.gems >= 50 && player.lust >= 50 && (player.intStat.train.value <= 80 || player.libStat.train.value <= 80))
+        text += "现在上课会退回上一阶段。";
+    return text;
+}
+
+private function alvinaRitualHint(custom:Boolean):String {
+    var crystal:String = player.hasKeyItem("Stone Statue Lethicite") >= 0 ? "石像魂晶 1 枚" : "Marae 的魂晶 1 份";
+    return "立即消耗无瑕紫晶项链 1 条、催情饮剂 5 瓶、灵魂宝石 5 颗和" + crystal
+        + "。耗时 6 小时，获得「命匣」，腐化值不足 100 时升至 100。"
+        + (custom ? "\n自创仪式还会让你变成巫妖，改变外貌，并移除部分内在突变。" : "");
+}
+
+private function alvinaAdvancedHint():String {
+    if (!player.hasStatusEffect(StatusEffects.AlvinaTraining2))
+        return player.cor >= 50 ? "开始进阶课程，耗时 6 小时。" : "开始进阶课程需要腐化值至少达到 50。";
+    var stage:int = player.statusEffectv1(StatusEffects.AlvinaTraining2);
+    if (stage == 0) return "腐化值达到 100 后，向 Alvina 请教下一步。耗时 5 分钟。";
+    if (stage == 1) return "需要魔鬼、恶魔或小恶魔达到 1 阶。后两种形态还须有性别。耗时 5 分钟。";
+    if (stage == 2) return alvinaRitualHint(false);
+    return "交出 Siegweird 的圣徽，领取「极夜」法术卷轴。耗时 5 分钟。";
+}
+
+public function alvinaCampStudy():void"""),
+          (', alvinaCampStudy);', ', alvinaCampStudy).hint(alvinaStudyHint());'),
+          (', alvinaCampAdvancedStudy);', ', alvinaCampAdvancedStudy).hint(alvinaAdvancedHint());'),
+          (', alvinaCampTryACustomRitual);', ', alvinaCampTryACustomRitual).hint(alvinaRitualHint(true));'),
+          ('very powerful Lethicite before you can progress.");',
+           r"""very powerful Lethicite before you can progress."
+                + "\n现有：无瑕紫晶项链 " + player.itemCount(useables.AMETIST) + " / 1，催情饮剂 "
+                + player.itemCount(consumables.L_DRAFT) + " / 5，灵魂宝石 " + player.itemCount(useables.SOULGEM) + " / 5。"
+                + (player.hasKeyItem("Stone Statue Lethicite") >= 0 ? "已有石像魂晶。"
+                    : player.hasKeyItem("Marae's Lethicite") >= 0 && player.keyItemvX("Marae's Lethicite", 1) > 0 ? "已有 Marae 的魂晶。"
+                    : "还缺石像魂晶或 Marae 的魂晶。"));"""),
+          ('addButton(2, "Infernal Oil", alvinaPureInfernalOil)',
+           """addButton(2, AlvinaInfernalOilAsked ? "领取药剂" : "Infernal Oil", alvinaPureInfernalOil)
+            .hint(AlvinaInfernalOilAsked ? "领取 1 瓶贤者药剂，耗时 15 分钟。"
+                : "交给 Alvina 一瓶地狱酒，耗时 15 分钟。下次早上 6 点后可领取贤者药剂。")"""))
+
+
+def arian_lessons(patch):
+    # The lesson limit resets at midnight. A visit after the fourth lesson
+    # still advances the clock, but cannot grant another spell.
+    patch('classes/Scenes/NPCs/ArianScene.as',
+          ('private function arianMagicLessons():void {',
+           r"""private function arianLessonHint():String {
+    var lessons:int = flags[kFLAGS.ARIAN_LESSONS];
+    if (lessons >= 4) return "今天已上完 4 堂课。明天再来吧。现在请教仍会耗时 1 小时。";
+    var text:String = "今天已上 " + lessons + " / 4 堂课。每堂课 1 小时。\n";
+    if (player.inte < 25) return text + "学习魔法基础。智力达到 25 后可学「武器充能」。";
+    if (!player.hasStatusEffect(StatusEffects.KnowsCharge)) return text + "本课可学会「武器充能」。";
+    if (player.inte < 50) return text + "继续练习魔力引导。智力达到 50 后可学「致盲」。";
+    if (!player.hasStatusEffect(StatusEffects.KnowsBlind)) return text + "本课可学会「致盲」。";
+    if (player.inte < 75) return text + "继续练习造物术。智力达到 75 后可学「白焰」。";
+    if (!player.hasStatusEffect(StatusEffects.KnowsWhitefire)) return text + "本课可学会「白焰」。";
+    return text + "已学会全部三种法术。仍可上课锻炼智力。";
+}
+
+private function arianMagicLessons():void {"""),
+          (',arianMagicLessons);', ',arianMagicLessons).hint(arianLessonHint());'),
+          (',treatCorruption);',
+           ',treatCorruption).hint(flags[kFLAGS.ARIAN_TREATMENT] == 1 ? "今天已经治疗过了，明天再来吧。" : "每天一次，腐化值 −1，疲劳 +20。耗时 1 小时。");'),
+          ('"Arian is too weak")', '"Arian is too weak" + "健康值需达到 75，当前为 " + arianHealth() + "。")'),
+          ('addButton(6, "Cursed Item", removeCursedItem)',
+           'var wornCurses:Array = player.equippedKnownCursedItems();\n\t\taddButton(6, "Cursed Item", removeCursedItem)'),
+          ('your cursed item. Costs 500 gems. ")',
+           'your cursed item. Costs 500 gems. " + (wornCurses.length ? "将直接卸下：" + Han.itemLabel(wornCurses[0]) + "。装备本身仍有诅咒。" : ""))'),
+          ('.disableIf(player.equippedKnownCursedItems().length == 0,', '.disableIf(wornCurses.length == 0,'),
+          (',imbueTalisman);', ',imbueTalisman).hint("查看护符附魔配方。材料齐备的法术才会出现在下方。");'),
+          *((f'arianSpellPlace,"{spell} Spell");',
+             f'arianSpellPlace,"{spell} Spell").hint("消耗{items}，耗时 1 小时。");')
+            for spell, items in (("Shielding", "甲壳片 ×2、坚韧蛛丝 ×1"),
+                                 ("Immolation", "哥布林麦酒 ×2、粉蛛丝 ×1"),
+                                 ("Ice Prison", "冰锥 ×2、麻痹跳糖 ×1"))))
+
+
 def apply(c, patch, addhan, *, extras=True):
     joy_gifts(patch)
+    alvina_lessons(patch)
+    arian_lessons(patch)
     charybdis_training(patch)
     # The smith starts work immediately on some selections. Quote inputs
     # before the click; leave each recipe and its inventory callback intact.
