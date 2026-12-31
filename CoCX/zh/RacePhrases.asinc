@@ -8,6 +8,7 @@
         // translucent" are too long for a selector. Use a noun here.
         var family:String;
         if (part.list == Hair.Types) family = "hair.";
+        else if (part.list == Beard.Types) family = "beard.";
         else if (part.list == Skin.SkinTypes) family = "skin.";
         else if (part.list == Skin.PatternTypes) family = "pattern.";
         else if (part.list == Tail.Types) family = "tail.";
@@ -28,7 +29,6 @@
             var text:String = Han.tr(code, "bodyedit");
             if (text != code) return text;
         }
-        if (part.list == Beard.Types && part.id == "NORMAL") return "普通胡须";
         return Han.tr(part.name, "raceui").replace(/的$/, "");
     }
 

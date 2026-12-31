@@ -21,6 +21,10 @@ def _operand(m):
     if m['color']:
         return 'Han.color(' + m[0] + ',false)'
     if m['noun']:
+        # SkinChangeColor asks for the material alone on an uncoated body.
+        # A bare adjective such as "transparent" is not a noun in Chinese.
+        if m[0] == 'player.skinDesc':
+            return 'Han.phrase(player.skin.describe,"base",true,true)'
         return ('Han.wings(' if m[0] == 'player.wings.desc' else 'Han.tr(') + m[0] + ')'
     if m['fn']:
         args = ', ' + m['args'] if m['args'] else ''
@@ -61,7 +65,7 @@ def _changes(c, addhan):
     folder = c / 'classes/Transformations/Transformations'
     for path in folder.glob('*Transformations.as'):
         old = path.read_text('utf-8-sig')
-        text = old.replace('+adj+" "+color+', '+(color == "sable" ? "泛灰的浅沙色" : "乳白色")+')
+        text = old.replace('+adj+" "+color+', '+(color == "sable" ? "泛灰的浅沙色" : "奶白色")+')
         text = text.replace('player.mf("Oni", "Onna")', 'player.mf("鬼", "女鬼")')
         text = _narration(text)
         text = text.replace('Han.color(player.hairColor,false) + ".";', 'Han.color(player.hairColor,false) + "。";')
@@ -73,11 +77,17 @@ def _changes(c, addhan):
         text = text.replace('Utils.num2Text(tailCount) + "!"', 'tailCount + " 条！"')
         text = re.sub(r'\b(?:Utils\.)?num2Text\((newTails|tailCount|player\.tailCount|player\.balls|player\.bRows\(\) \+ 1|player\.totalNipples\(\))\)',
                       r'String(\1)', text)
+        if path.stem == 'TailTransformations':
+            # Fox, cinder fox and world tree share the same split/merge
+            # phrases. The standalone dictionary entry for "both" is 两者.
+            text = text.replace('(player.tailCount == 2 ? Han.tr("both") : Han.tr("all")) + Han.tr(" your tails")',
+                                '(player.tailCount == 2 ? "两条尾巴" : "所有尾巴")')
         if path.stem == 'RaceTransformations':
             text = text.replace('+ name + "</b>', '+ Han.tr(name,"raceui") + "</b>')
         if path.stem == 'RearBodyTransformations':
+            text = text.replace('import classes.BodyParts.*;', 'import classes.BodyData;\nimport classes.BodyParts.*;')
             text = text.replace('rear.name + " " + (rear.plural ? Han.tr("are") : Han.tr("is"))',
-                                'Han.tr(rear.name,"raceui")')
+                                'BodyData.bodyPartTitle(rear)')
         if old != text:
             addhan(path, text)
     path = c / 'classes/BodyParts/Face.as'
@@ -134,7 +144,20 @@ _COST = r'''public static function memoryLabel(mem:*, brief:Boolean = true):Stri
                 var text:String = Han.tr(mem.zhPart, "bodyedit");
                 if (text != mem.zhPart) return text;
             }
+            if (mem.list == RaceMem.Memories) return Han.tr(mem.name, "raceui");
+            // Use the same count phrasing in the picker and the unlock
+            // message. The English titles are codes or ambiguous short forms.
+            if (mem.list == CockCountMem.Memories || mem.list == VaginaCountMem.Memories ||
+                mem.list == BallsMem.Memories || mem.list == BreastMem.Memories)
+                return Han.tr(mem.name);
             return Han.tr(brief ? (mem.title || "") : (mem.name || mem.id));
+        }
+
+        public static function prerequisiteLabel(mem:*):String {
+            for each (var other:* in mem.list) {
+                if (other && other.id == mem.permReq) return memoryLabel(other);
+            }
+            return Han.tr(mem.permReq);
         }
 
         private function memoryHint(mem:*, cost:int, coverage:Boolean, blocked:Boolean):String {
@@ -144,7 +167,9 @@ _COST = r'''public static function memoryLabel(mem:*, brief:Boolean = true):Stri
             var unit:String = useMana ? "法力" : "魂力";
             var amount:int = useMana ? Math.round(player.maxMana() / 10) : cost;
             var balance:Number = useMana ? player.mana : player.soulforce;
-            var s:String = (blocked ? unit + "不足。" : "") + "消耗 " + amount + " 点" + unit + "，现有 " + balance + " 点。";
+            var s:String = "消耗 " + amount + " 点" + unit + "，现有 " + balance + " 点。";
+            if (amount > balance) s += "还差 " + (amount - balance) + " 点。";
+            else if (blocked && useMana) s += "当前法力不足上限的 10%，无法化形。";
             if (coverage && player.hasPerk(PerkLib.Soulless)) s += "\n调整皮肤覆盖度仍消耗魂力，不能用法力代付。";
             if (!blocked && amount > balance) s += "\n虽然可以选择，实际扣除的" + unit + "会超过现有储量。";
             if (mem.info) s += "\n\n" + Han.tr(mem.info);
@@ -168,6 +193,9 @@ def _memory_menu(c, addhan):
     preview = re.sub(r'\.hint\( player\.(cockDescript|vaginaDescript)\(i\)\)',
                      r'.hint(Han.phrase(player.\1,i))', preview)
     preview = preview.replace('"Cock "+(i+1)', '"阴茎 "+(i+1)').replace('"Vagina "+(i+1)', '"阴道 "+(i+1)')
+    for part, count in [('Cock', 'totCock'), ('Vagina', 'totVag')]:
+        preview = preview.replace(f'"You need to get a {part.lower()} first"',
+                                  f'"尚未解锁基因记忆「" + memoryLabel({part}CountMem.Memories[{count}]) + "」。"')
     s = s[:a] + preview + _COST + s[b:]
     s = s.replace('genMem.id.split(" Skin")[0]', 'memoryLabel(genMem)')
     s = s.replace('genMem.title || ""', 'memoryLabel(genMem)')
@@ -210,6 +238,8 @@ def _ascension(c, addhan):
     path = c / 'classes/CharCreation.as'
     s = path.read_text('utf-8-sig')
     s = s.replace('genMem.title || ""', 'Metamorph.memoryLabel(genMem)')
+    s = s.replace("You already permanentized this metamorphosis!", "已永久保留这种化形。")
+    s = s.replace("You can't permanentize a metamorphosis you didn't unlock!", "先解锁这种化形，才能永久保留。")
     s = s.replace('"You have permed <b>"+player.statusEffectv2(StatusEffects.TranscendentalGeneticMemory)',
                   '"已永久保留 <b>"+player.statusEffectv2(StatusEffects.TranscendentalGeneticMemory)')
     s = s.replace('"</b> from TranscendentalGeneticMemory tier "', '"</b> 项化形。超凡基因记忆阶位："')
@@ -225,7 +255,7 @@ def _ascension(c, addhan):
     s = s.replace(r'''"Cost: " + (genMem.permCost || 5) + " Ascension Perk Points" + (genMem.permInfo ? "\n\n" + genMem.permInfo : "")''',
                   r'''"永久保留需 " + (genMem.permCost || 5) + " 点飞升特质点。" + (genMem.permInfo ? "\n\n" + Han.tr(genMem.permInfo) : "")''')
     s = s.replace(r'''"Cost: " + (genMem.permCost || 5) + " Ascension Perk Points\n\n<b>Requirement</b>: Permanentize " + genMem.permReq''',
-                  r'''"永久保留需 " + (genMem.permCost || 5) + " 点飞升特质点。\n还须先永久保留「" + Han.tr(genMem.permReq) + "」。"''')
+                  r'''"永久保留需 " + (genMem.permCost || 5) + " 点飞升特质点。\n还须先永久保留「" + Metamorph.prerequisiteLabel(genMem) + "」。"''')
     s = s.replace('''"Cost: " + (genMem.permCost || 5) + " Ascension Perk Points (You don't have enough Ascension Perk Points to permanentize this metamorphosis!)"''',
                   '''"飞升特质点不足。永久保留需 " + (genMem.permCost || 5) + " 点，现有 " + player.ascensionPerkPoints + " 点。"''')
     s = s.replace(r'"\n\nCurrent level: " + player.perkv1(', r'"\n\n当前等级：" + player.perkv1(')
