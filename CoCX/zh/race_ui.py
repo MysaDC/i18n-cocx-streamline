@@ -248,6 +248,11 @@ def _extra_scores(patch):
     # Extend only the score predicates. The same source arrays also supply
     # transformation colors, and DemonSkinColors already includes fair.
     patch('classes/Races/DemonRace.as',
+          ('.hornType(Horns.DEMON, +1)',
+           '.hornType(ANY(Horns.DEMON, Horns.ARCH_IMP), +1)'),
+          ('.hornTypeAndCount(Horns.DEMON, GREATER_THAN(4), +4)',
+           '.hornTypeAndCount(ANY(Horns.DEMON, Horns.ARCH_IMP), GREATER_THAN(4), +4, 0, '
+           '"恶魔角超过 4 支，或高阶小恶魔角长于 4 英寸")'),
           ('.skinColor1(ANY(DemonSkinColors), +1)',
            '.skinColor1(ANY(DemonSkinColors, "milky white"), +1)'),
           ('.skinColor2(ANY(DemonSkin2Colors), +1)',
@@ -255,6 +260,13 @@ def _extra_scores(patch):
     # Imp has a single mandatory check (+1 or -1000), not two color slots
     # worth a point each. Keep the old sex-specific test for all other tones.
     patch('classes/Races/ImpRace.as',
+          # Arch-imp horns are always a pair; hornCount stores their length.
+          ('.hornTypeAndCount(Horns.DEMON, AT_MOST(2), +1)',
+           '''.customRequirement("horn", "恶魔角不超过 2 支，或高阶小恶魔角（不限长度）",
+                        function (body:BodyData):Boolean {
+                            return (body.hornType == Horns.DEMON && body.hornCount <= 2) ||
+                                body.hornType == Horns.ARCH_IMP;
+                        }, +1)'''),
           ('"Male red or Female purple skin"',
            '''function():String {
                             return "皮肤主色：男性或无性用" + BodyData.scoreColors(ImpSkinColorsMale) +
