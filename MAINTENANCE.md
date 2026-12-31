@@ -9,6 +9,7 @@
 - `lang/alerts.json` 收录游戏内提示和按钮异常的中文说明。`Han.alertText` 先匹配完整消息，再匹配最长的完整词前缀。场景异常保留原始信息与可用的调用栈，播放器自身的报错由播放器处理。
 - `Han.requirement` 按原版条件对象显示特质、突变和种族阶位要求。可替代体质判定的属性按当前角色取值。特质效果和习得说明在 `lang/perk.json`，原版 `withBuffs` 自动列出的数值不必在正文中重复。
 - `player_ui.py` 的 `_super_perks` 处理超级特质的分页、兑换和职业要求。生存、玄秘、魔法训练的阶位显示取自各自的 `PerkClass.value1`，预览和已学特质共用 `Han.trainingBonus`；英文特质名仍供游戏识别。
+- `player_ui.py` 的 `_recovery_panel` 分开显示回合、短时和整小时的基础自然恢复量，后两者在 `EventParser` 中走不同的结算分支。`_jojo_descriptions` 区分调息、净化掌和悟道的腐化条件。
 - 突变图鉴和注射菜单共用 `mutation_ui.py`、`MutationText.asinc`。`lang/mutation.json` 用 `MNAME:阶位` 收录 107 种可选突变的 408 条阶位说明。正文列出这一阶的总效果，属性加成按 `buffsForTier` 逐项显示。地狱犬火睾的原版函数只读当前阶位，预览按目标阶位换算。
 - `release_notes.py` 从原版更新日志构建可跳转的版本目录，正文由 `scenes/Changelog.json` 提供，纳入 05 组扫描与构建。
 - `race_ui.py` 与 `RacePhrases.asinc` 负责种族评分、身体条件和阶位加成。两种列表布局使用同一套判定。仅附加版调整肤色、角、翼、皮肤纹样及摧心魔之脑的评分，具体条件见[附加修改清单](CoCX/EXTRAS.txt)。普通恶魔角的 `hornCount` 记录支数，高阶小恶魔角记录英寸数。字段用语在 `lang/raceui.json`。附加版的 `RacePreviewControls.asinc` 负责立绘切换，`RacePortrait.as` 只向模型渲染器提供部件和配色，不调用实际变身逻辑。
@@ -21,11 +22,12 @@
 - `companion_events.py` 处理同伴日常和成长提示，`calendar_ui.py` 处理节日文本中的人数和语法，`selfcare_ui.py` 处理特殊行动及其关键道具提示。Urta 的腾跃攻击按实装的基础伤害倍率 ×2 显示。
 - 建角改动由 `CoCX/zh/creation.py` 接入，`OpeningChoices.asinc`、`OpeningSize.asinc`、`OpeningRules.asinc` 分管多选、尺寸与规则。天赋和出身描述沿用上游原文及 `p0.json` 译文。
 - `HeritageText.asinc` 显示飞升与转生的选项说明。可转换的 15 项出身、53 项后裔及 8 项前世职业对应关系由 `creation.py` 直接从原版结算分支提取。
+- 飞升稀有特质的说明在 `metamorph_ui.py`。预览传入目标阶位，购买结果读取已习得的 `PerkClass`。永久化形上限按重回飞升菜单时的 `genMemPatch` 计算，v3 在这里未计入扩展倍率。
 - `measures.py` 为译文中的长度、重量和美制液量生成公制版本，`Han.as` 按当前设置选用。动态长度在输出时换算；内部计算、条件和存档仍按原单位处理。
 - `item_display.py` 处理背包、提示框、附魔及调试页的道具生成器，`item_use.py`、`item_gear.py`、`item_shop.py` 分别处理消耗品与材料、装备和商店。物品词条在 `CoCX/zh/lang/item*.json`，物品 ID、存档字段不翻译。
 - 五种典籍共用 `StudyText.asinc`。`lang/study.json` 以原版学习提示中的招式名为键，收录 77 条效果说明。属性门槛、习得标记、注魂前置和研读减轻诅咒的数值直接取自原版选项和结算代码。法师塔与 Dominika 的授课结果按习得标记查同一份招式名，避免把「武器充能」误写成「冲锋」。
 - `item_use.py` 从每本魂技、飞剑秘籍的使用逻辑提取前置条件、习得标记和重读回复量。`item_gear.py` 用原版御剑与飞剑攻击的计算式显示待购飞剑的费用。
-- `alchemy_ui.py` 显示试剂库存、提取损耗和配方不合的后果。产物名称和配方遵循游戏原有的发现规则。
+- `alchemy_ui.py` 显示试剂库存、提取损耗和配方不合的后果。`item_use.py` 从 `StatPillCrafting.PillRecipes` 读取六种属性丹的材料，有配方书时才显示对应配方。
 - `RecoveryText.asinc` 显示食物、疗伤丹、回魂丹和奥术恢复剂的预计回复量。进食提示按饱腹度、过量进食阈值和战伤治疗上限计算。使用回魂丹与奥术恢复剂后的实际回复量取自原版结算。
 - `WeaponFitText.asinc` 显示持握条件和武器攻击系数，档位由 `item_gear.py` 从 `Weapon.attack` 读取。`GearRaceText.asinc` 按角色面板的种族阶位说明装备加成，区分护甲物防、盾牌格挡和攻击数值或百分比。
 - `GearSetText.asinc` 从装备栏读取套装件数，从实际状态和特质读取生效信息。装备通用说明与固定项链说明共用这套文本。
@@ -43,6 +45,7 @@
 - `battle_ui.py` 在原版处理完目标抗性后翻译伤害预览，区分每段和合计伤害。消耗说明在 `costDescription` 筛选完资源后生成，按血法师、最后手段、血修、灵质精华等条件区分扣除的资源。四项可升阶魂技的说明列出已用次数和升阶境界。
 - 汲血疗伤和汲血回魔的按钮在 `lang/combat.json` 中按层数命名。`battle_ui.py` 用各按钮传给技能的层数显示基础回复量。强力攻击和强力射击的怒气消耗上限都取决于「强力攻击（Su）」和「风暴冥想」；「强力射击（Su）」影响伤害倍率。
 - `battle_ui.py` 的 `_focus_hints` 区分念力招式的按钮门槛与实际消耗；`companion_combat.py` 在战斗译文接入后补上队友行动、助战伤害和驯兽名册。v3 可手动指挥 1～18 号驯兽，19、20 号只显示状态。
+- `battle_ui.py` 按回调区分同名擒抱和纠缠招式，敌情面板按状态来源显示各类束缚、流血和中毒。常用栏保留原技能 ID。
 - `TacticText.asinc` 处理防御、盾击、狂暴升阶、钻魂锥和飞行提示。`ImpactText.asinc` 按突变和对手状态显示物理特技的眩晕条件。钻魂锥从原版读取档位等级和每回合消耗；开战自动升空的资源门槛与手动飞行说明分开显示。
 - `CoCX/zh/SceneConditions.asinc` 处理原版解析器无法识别的特定文案条件，`CoCX/zh/winions.py` 负责仆从名称、分组、资源消耗与升阶提示。
 - 剧情按源码文件隔离：例如 `classes/classes/Scenes/Areas/Lake.as` 对应 `CoCX/zh/scenes/Areas/Lake.json`。Tel'Adre 四家商铺的 XML 叙事在 `CoCX/zh/scenes/XML/teladreshops.json`。
