@@ -216,6 +216,17 @@ def _mutations(s):
     s = s.replace('(player.hasPerk(PerkLib.Phylactery) ? "Phylactery":"chest") + " as your very soul begin shining.\\n\\n"',
                   r'(player.hasPerk(PerkLib.Phylactery) ? "命匣":"胸口") + "一同发光，连灵魂也亮了起来。\n\n"')
     s = re.sub(r'(\+\s*(?:\wapW|\w+graderestore[12]|\w*arcaneregen)\s*\+\s*)"\)"', r'\1"）"', s)
+    # The original messages show the dose, even at full mana/soulforce.
+    # Keep each call in place and report the controller's actual change.
+    s = re.sub(r'pc\.SoulforceChange\(\w+graderestore[12]\);', r'var soulRestored:Number = \g<0>', s)
+    s = re.sub(r'(\+\s*\w+graderestore[12]\s*\+\s*)"）"',
+               r'\1"；实际恢复 " + Math.round(soulRestored * 100) / 100 + "）"', s)
+    s = re.sub(r'pc\.ManaChange\(\w*arcaneregen\);',
+               r'''var soulBeforePotion:Number = player.soulforce;
+        var manaRestored:Number = \g<0>
+        var soulRestored:Number = player.soulforce - soulBeforePotion;
+        outputText("\\n实际恢复：法力 " + Math.round(manaRestored * 100) / 100 +
+            (soulRestored > 0 ? "，魂力 " + Math.round(soulRestored * 100) / 100 : "") + "。");''', s)
     return s
 
 
@@ -251,6 +262,55 @@ def _manuals(items):
     return '\n            '.join(cases)
 
 
+def _food_preview(items, lib, actions, text):
+    # These callbacks always reach the same meal, except for the three
+    # metal bars (checked separately) and the two egg sizes. Other items
+    # can transform the player or return early before the meal takes place.
+    meals = set('''
+        manUpBeer agilityElixir vixenTea coldFishSoup strawberryShortcake bigChocolateCake madmenKnowledge
+        boxChocolate giantChocolateCupcake winterPudding frothyBeer isabellaMilk excelliaMilk useMarbleMilk neonPinkEgg
+        godMead proMead zenjiHunt sheepMilk springWater eatEmberEgg fishFillet freshFish purityPeach
+        hardBiscuits trailMix stomiidaeFillet calamariSteak coelacanthJerky
+        softIronIngot lightBronzeBar ebonbloomAlloyIngot
+        Ginseng HealingHerb MoonGrass SnakeFlower Ironweed BladeFerns AlrauneNectar
+    '''.split())
+    eggs = {'brownEgg', 'purpleEgg', 'pinkEgg', 'blueEgg', 'whiteEgg', 'blackRubberEgg'}
+    doses = {}
+    for item, method, large in re.findall(
+            r'(?m)^\s*public const \w+:\s*Consumable\s*=\s*mk\s*\("([^"]+)",[^\n]+?\bm\.(\w+)(?:, (true|false))?', lib):
+        if method not in meals and method not in eggs:
+            continue
+        start = actions.index('function ' + method + '(')
+        end = actions.find('public function ', start + 1)
+        body = actions[start:end] if end >= 0 else actions[start:]
+        portions = re.findall(r'player\.refillHunger\((\d+)', body)
+        dose = portions[1 if method in eggs and large == 'true' else 0]
+        doses.setdefault((dose, body.count('player.slimeFeed();')), []).append(item)
+    for kind in ('AkbalSaliva', 'Mint', 'ScholarsTea', 'VitalityTincture'):
+        body = (items / 'Consumables' / (kind + '.as')).read_text('utf-8-sig')
+        item = re.search(r'super\("([^"]+)"', body)[1]
+        dose = re.search(r'player\.refillHunger\((\d+)', body)[1]
+        doses.setdefault((dose, body.count('player.slimeFeed();')), []).append(item)
+    # ElderStoreHut.itemsConsumed handles these two outside Mutations.
+    doses.setdefault(('18', 0), []).append('AjidAji')
+    doses.setdefault(('10', 0), []).append('D_Morad')
+    cases = []
+    for (dose, fluids), ids in doses.items():
+        cases.extend('case "' + item + '":' for item in ids)
+        cases.append(f'    return mealResult({dose}, {fluids});')
+    text = text.replace('// FOOD_PORTIONS', '\n            '.join(cases))
+
+    # Read only the overeating allowance. Reaching it retains the extra
+    # hunger points; crossing it resets hunger to max and can add weight.
+    player = (items.parent / 'Player.as').read_text('utf-8-sig')
+    start = player.index('var overeatingLimit:int', player.index('public function refillHunger('))
+    end = player.index('hunger += amnt;', start)
+    rules = re.sub(r'/\*.*?\*/', '', player[start:end], flags=re.S)
+    rules = re.sub(r'\b(hasPerk|perkv1|maxHunger|postConsumptionMlt)\(', r'player.\1(', rules)
+    rules = '\n        '.join(line.strip() for line in rules.splitlines() if line.strip())
+    return text.replace('// OVEREATING_ALLOWANCE', rules)
+
+
 def _recovery(items):
     text = Path(__file__).with_name('RecoveryText.asinc').read_text('utf-8')
     controller = (items.parent / 'PlayerController.as').read_text('utf-8-sig')
@@ -269,6 +329,7 @@ def _recovery(items):
         hunger = re.search(r'player\.refillGargoyleHunger\((\d+)\)', code)
         result = f'soulPillHint({amount}, {hunger[1]})' if hunger else f'manaPotionHint({amount})'
         cases.append(f'case "{item_id}": return {result};')
+    text = _food_preview(items, lib, actions, text)
     return text.replace('// POTION_STRENGTHS', '\n            '.join(cases))
 
 
@@ -278,6 +339,7 @@ def _consumable_details(items, patch):
     patch('classes/Items/Consumable.as',
           ('import classes.EngineCore;', '''import classes.EngineCore;
 import classes.Measurements;
+import classes.GlobalFlags.kFLAGS;
 import classes.PerkLib;
 import classes.StatusEffects;
 import classes.IMutations.IMutationsLib;
@@ -298,8 +360,11 @@ import classes.Races;'''),
                 var change:String = CoC.instance.settings.useMetrics == 1 ? "2.54～7.62 厘米" : "1～3 英寸";
                 desc += "\n<b>用途：</b>吃下后身高" + (growing ? "增加 " : "减少 ") + change
                      + (growing ? "，最高长到 " : "，最低缩到 ") + Measurements.footInchOrMetres(growing ? 132 : 42)
-                     + "。基础回复：饱腹度 10 点。";
-            }'''),
+                     + "。基础充饥 10 点。";
+                if (growing ? player.tallness >= 132 : player.tallness <= 42)
+                    desc += "当前身高不会改变，点心仍会消耗。";
+            }
+            desc += mealHint();'''),
           (r'desc += Han.tr("\nBase value: ","item") + String(value);',
            r'''if (isRefinable) desc += "\n" + SceneLib.crafting.ingredientHint(this);
             desc += Han.tr("\nBase value: ","item") + String(value);'''))
@@ -395,10 +460,17 @@ def apply(c, patch, addhan):
     _teachers(c, addhan, lessons)
     _reading(patch)
 
-    # Crafting materials are not consumables. Show the same note on hover
-    # and when inspecting them, without executing the item's callback.
+    # SimpleUseable.canUse returns false; the wand overrides it and
+    # catalyst crystals are ordinary Useables that actually get consumed.
     patch('classes/Items/Useable.as',
+          ('import classes.Scenes.SceneLib;', '''import classes.Scenes.SceneLib;
+import classes.Items.Other.SimpleUseable;
+import classes.Items.Alchemy.AlembicCatalyst;'''),
           ('var desc:String = Han.tr(_description,"item");',
-           'var desc:String = Han.tr(_description,"item") + Han.useHint(id);'))
+           r'''var desc:String = Han.tr(_description,"item") + Han.useHint(id);
+            if (this is SimpleUseable && id != "DbgWand")
+                desc += "\n在背包中查看不会消耗物品。";
+            if (this is AlembicCatalyst && SceneLib.crafting.hasCatalystSet())
+                desc += "\n<b>已有套装。再次使用会消耗晶体，不会强化套装。</b>";'''))
     patch('classes/Items/Other/SimpleUseable.as',
           ('outputText(canUseText);', 'outputText(Han.tr(canUseText,"item") + Han.useHint(id));'))

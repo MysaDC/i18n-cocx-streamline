@@ -237,6 +237,36 @@ def _preview(c, patch):
            'addButton(14, "New UI",curry(set_ui_version,true,true,true));\n\t\tif (clickedRace) previewRace(clickedRace);'))
 
 
+def _score_labels(c, patch, extras):
+    # The editor calls this field "Horn count", but deer count points
+    # and rhinos store a size step. Respect existing branch-specific names.
+    labels = {'DEMON': '恶魔角', 'ANTLERS': '鹿角分叉数', 'RHINO': '犀牛角大小', 'STONE_RHINO': '石犀角大小'}
+    operators = {'AT_LEAST': '至少', 'AT_MOST': '不超过', 'GREATER_THAN': '超过'}
+    rule = re.compile(r'\.hornTypeAndCount\(Horns\.(DEMON|ANTLERS|RHINO|STONE_RHINO), '
+                      r'(AT_LEAST|AT_MOST|GREATER_THAN)\((\d+)\), [+-]\d+\)')
+    for race in ('Imp', 'Demon', 'MoonReindeer', 'Wendigo', 'Rhino'):
+        path = f'classes/Races/{race}Race.as'
+        names = []
+        for m in rule.finditer((c / path).read_text('utf-8-sig')):
+            unit = ' 支' if m[1] == 'DEMON' else ''
+            title = f'{labels[m[1]]}{operators[m[2]]} {m[3]}{unit}'
+            names.append((m[0], m[0][:-1] + f', 0, "{title}")'))
+        if names:
+            patch(path, *names)
+
+    # The common rare colors are accepted even without the add-on.
+    extra_colors = ''' + "。主色或副色为" + Han.swatch("fair") +
+                                "或" + Han.swatch("milky white") + "也符合"''' if extras else ''
+    patch('classes/Races/ImpRace.as',
+          ('"Male red or Female purple skin"',
+           '''function():String {
+                            return "皮肤主色：男性或无性用" + BodyData.scoreColors(ImpSkinColorsMale) +
+                                "，女性用" + BodyData.scoreColors(ImpSkinColorsFemale) +
+                                "，双性可用上述任一色或灰黑色" +
+                                "；通用主色：" + BodyData.scoreColors(ImpRareSkinColors)''' + extra_colors + ''';
+                        }'''))
+
+
 def _extra_scores(patch):
     # v3 declares the secondary skin slot and scores it in DemonRace, but
     # skips it when refreshing the snapshot used by every score calculation.
@@ -248,6 +278,15 @@ def _extra_scores(patch):
     # Extend only the score predicates. The same source arrays also supply
     # transformation colors, and DemonSkinColors already includes fair.
     patch('classes/Races/DemonRace.as',
+          ('.hornType(Horns.DEMON, +1)',
+           '.hornType(ANY(Horns.DEMON, Horns.ARCH_IMP), +1)'),
+          ('.hornTypeAndCount(Horns.DEMON, GREATER_THAN(4), +4)',
+           '.hornTypeAndCount(ANY(Horns.DEMON, Horns.ARCH_IMP), GREATER_THAN(4), +4, 0, '
+           '"恶魔角超过 4 支，或高阶小恶魔角长于 4 英寸（10.16 厘米）")'),
+          ('.wingType(Wings.BAT_LIKE_TINY, +2)',
+           '.wingType(ANY(Wings.BAT_LIKE_TINY, Wings.IMP), +2)'),
+          ('.skinBasePattern(Skin.PATTERN_DEMONIC_PLEASURE_RUNE, +1)',
+           '.skinBasePattern(ANY(Skin.PATTERN_DEMONIC_PLEASURE_RUNE, Skin.PATTERN_ARCH_IMP_RUNIC_TATTOO), +1)'),
           ('.skinColor1(ANY(DemonSkinColors), +1)',
            '.skinColor1(ANY(DemonSkinColors, "milky white"), +1)'),
           ('.skinColor2(ANY(DemonSkin2Colors), +1)',
@@ -255,14 +294,13 @@ def _extra_scores(patch):
     # Imp has a single mandatory check (+1 or -1000), not two color slots
     # worth a point each. Keep the old sex-specific test for all other tones.
     patch('classes/Races/ImpRace.as',
-          ('"Male red or Female purple skin"',
-           '''function():String {
-                            return "皮肤主色：男性或无性用" + BodyData.scoreColors(ImpSkinColorsMale) +
-                                "，女性用" + BodyData.scoreColors(ImpSkinColorsFemale) +
-                                "，双性可用上述任一色或灰黑色" +
-                                "；通用主色：" + BodyData.scoreColors(ImpRareSkinColors) +
-                                "。主色或副色为" + Han.swatch("fair") + "或" + Han.swatch("milky white") + "也符合";
-                        }'''),
+          # Arch-imp horns are always a pair; hornCount stores their length.
+          ('.hornTypeAndCount(Horns.DEMON, AT_MOST(2), +1)',
+           '''.customRequirement("horn", "恶魔角不超过 2 支，或高阶小恶魔角（不限长度）",
+                        function (body:BodyData):Boolean {
+                            return (body.hornType == Horns.DEMON && body.hornCount <= 2) ||
+                                body.hornType == Horns.ARCH_IMP;
+                        }, +1)'''),
           ('return (body.hasCock && body.hasVagina ? Utils.InCollection(body.skinColor1,',
            '''if (Utils.InCollection(body.skinColor1, "fair", "milky white") ||
                                 Utils.InCollection(body.skinColor2, "fair", "milky white")) return true;
@@ -294,3 +332,4 @@ def apply(c, patch, addhan, *, extras=True):
         _extra_scores(patch)
         _mindbreaker_brain(patch)
         _preview(c, patch)
+    _score_labels(c, patch, extras)

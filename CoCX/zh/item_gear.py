@@ -78,6 +78,70 @@ _NECKLACE = r'''if (isNothing) return desc;
             return rows.join("\n");'''
 
 
+def _weapon_fit(c, patch):
+    # Build the breakpoints from Weapon.attack, independently of the size
+    # shown on the item: some massive weapons use the regular scale.
+    weapon = (c / 'classes/Items/Weapon.as').read_text('utf-8-sig')
+
+    def steps(kind):
+        start = weapon.index('case IELib.ScaleAttack_' + kind + ':')
+        end = weapon.index('case IELib.', start + 1)
+        rows = re.findall(r'if \(stat < (\d+)\) \{\s*scale \*= ([\d.]+);', weapon[start:end])
+        return '[' + ', '.join(f'[{threshold}, {round(float(rate) * 100)}]' for threshold, rate in rows) + ']'
+
+    hints = Path(__file__).with_name('WeaponFitText.asinc').read_text('utf-8')
+    for token, kind in [('MASSIVE_STEPS', 'StrXL'), ('NORMAL_STEPS', 'Str'), ('SPEED_STEPS', 'Spe')]:
+        hints = hints.replace(token, steps(kind))
+    racial = Path(__file__).with_name('GearRaceText.asinc').read_text('utf-8')
+    patch('classes/Items/Equipable.as',
+          ('import classes.ItemType;', 'import classes.ItemType;\nimport classes.Race;'),
+          ('var ipdesc:String = ie.description(this);', 'var ipdesc:String = gearEffectText(ie);'),
+          ('public function effectDescription():String {',
+           racial + '\n    public function effectDescription():String {'))
+    patch('classes/Items/Weapon.as',
+          ('override public function effectDescriptionParts():Array {',
+           hints + '\n    override public function effectDescriptionParts():Array {'),
+          ('var attack:Number = this.attack;',
+           '''var attack:Number = this.attack;
+            var grip:String = gripHint();
+            if (grip) list.push([54, grip]);
+            if (hasEffect(IELib.ScaleAttack_Spe) && hasEffect(IELib.ScaleAttack_Str) &&
+                !game.player.hasPerk(PerkLib.HiddenJobSwordImmortal))
+                list.push([55, "力量和速度的攻击系数相乘。"]);'''),
+          ('attack != baseAttack ?', 'id != "ReaperCheep" && attack != baseAttack ?'),
+          ('case "dualmassive_fail":',
+           '''case "dualmassive_fail":
+                    if (isLarge()) return "装备这对大型武器需要「四持」。";'''))
+
+
+def _clothing(patch):
+    # Only read the same fit predicates as the equip checks. Calling
+    # canEquip here could print a message even with doOutput=false.
+    patch('classes/Items/Armor.as',
+          ('override public function effectDescriptionParts():Array {',
+           '''private function underlayerHint():String {
+            var remove:Array = [];
+            if (!game.player.upperGarment.isNothing) remove.push(Han.itemLabel(game.player.upperGarment));
+            if (!game.player.lowerGarment.isNothing) remove.push(Han.itemLabel(game.player.lowerGarment));
+            return remove.length ? "请先脱下" + remove.join("和") + "。" : "不能与内衣裤同时穿戴。";
+        }
+
+        override public function effectDescriptionParts():Array {'''),
+          ('var list:Array = super.effectDescriptionParts();',
+           '''var list:Array = super.effectDescriptionParts();
+            if (!isNothing && !supportsUndergarment) list.push([54, underlayerHint()]);
+            if (!isNothing && game.player.hasPerk(PerkLib.Ethereal) &&
+                (perk == "Medium" || perk == "Heavy" || perk == "Light Ayo" || perk == "Heavy Ayo" || perk == "Ultra Heavy Ayo"))
+                list.push([55, "「以太之躯」无法穿戴中型、重型或 Ayo 护甲。"]);'''))
+    patch('classes/Items/Undergarment.as',
+          ('var desc:String = Han.tr(_description,"item");',
+           r'''var desc:String = Han.tr(_description,"item");
+            if (!isNothing && !game.player.armor.supportsUndergarment)
+                desc += "\n请先脱下" + Han.itemLabel(game.player.armor) + "，再穿这件内衣。";
+            if (!isNothing && type == UT_BOTTOM && LowerBody.lowerGarmentDisabled(game.player, perk))
+                desc += "\n你目前的下半身形态穿不了这件下装。";'''))
+
+
 def _ammunition(c, patch):
     # v3 multiplies the magazine first, then sets the separate throwing
     # stock. Derive both lists from the entry point used at combat start.
@@ -231,6 +295,8 @@ def apply(c, patch, addhan):
     _aether(c, addhan)
     _ammunition(c, patch)
     _shield(c, patch)
+    _weapon_fit(c, patch)
+    _clothing(patch)
     patch('classes/Items/Vehicles.as',
           ('var desc:String = Han.tr(_description,"item");',
            '''var desc:String = Han.tr(_description,"item");
@@ -271,7 +337,8 @@ import classes.StatusEffects;'''),
 
     patch('classes/Items/Weapon.as',
           ('Han.tr(type == WT_SPEAR ? "spear" : type,"item")',
-           'Han.tr(type == WT_SPEAR ? "spear" : type == WT_DUELING ? "Dueling weapon" : type == WT_EXOTIC ? "Exotic weapon" : type,"item")'))
+           '(type == WT_SWORD ? "剑" : type == WT_WHIP ? "鞭" : Han.tr(type == WT_SPEAR ? "spear" : '
+           'type == WT_DUELING ? "Dueling weapon" : type == WT_EXOTIC ? "Exotic weapon" : type,"item"))'))
     for path in (folder / 'Weapon.as', *(folder / 'Weapons').glob('*.as')):
         source = path.read_text(encoding='utf-8-sig')
         if 'function get descBase()' in source:

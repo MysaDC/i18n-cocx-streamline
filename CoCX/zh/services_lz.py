@@ -1,10 +1,34 @@
 """Camp services: show the same ingredients, charges and time as the action."""
 
 
+def hive_construction(patch):
+    # Construction starts strictly above the hatch threshold. At equality
+    # the original hint claimed that only the passage of time was needed.
+    hints = []
+    for room in ('Brewers', 'Forge'):
+        limit = 'BEES_FOR_' + room.upper()
+        old = f'(BeesHatched < {limit} ? "(Not enough sizzterz born yet)" : "(Not enough time passed yet)")'
+        hint = (f'({room}Timeout < 0 ? "(Not enough sizzterz born yet)" + BeesHatched + " / " + ({limit} + 1) + " 只蜂娘。"'
+                f' : "(Not enough time passed yet)" + {room}Timeout + " 小时。")')
+        hints.append((old, hint))
+    patch('classes/Scenes/NPCs/TifaHive.as', *hints)
+
+    patch('classes/Scenes/NPCs/TifaFollower.as',
+          ('addButton(1, "Talk", tifaMainMenuTalk);',
+           """addButton(1, "Talk", tifaMainMenuTalk)
+        .hint(SceneLib.tifaHive.HiveComplete ? "和 Tifa 聊聊她自己和蜂群的生活。"
+            : SceneLib.tifaHive.HiveTimeout < 0 ? "蜂巢开工进度：已孵化 " + SceneLib.tifaHive.BeesHatched + " / " + (TifaHive.BEES_FOR_HIVE + 1) + " 只蜂娘。"
+            : "蜂巢还需 " + SceneLib.tifaHive.HiveTimeout + " 小时建成。");"""))
+
+
 def apply(c, patch, addhan, *, extras=True):
+    hive_construction(patch)
     # Zenji's stored 15/24/32 represents half-inches. A refusal does not
     # spend the selected item. The two separate tusk states use whole inches.
     patch('classes/Scenes/NPCs/ZenjiScenes.as',
+          ('"Nightwatch", loverZenjiNightWatch).hint("Toggle Zenji’s night watch on or off.");',
+           'ZenjiNightWatch == 0 ? "Nightwatch" : "停止守夜", loverZenjiNightWatch)'
+           '.hint(ZenjiNightWatch == 0 ? "Toggle Zenji’s night watch on or off." : "让 Zenji 夜里休息，不必再看守营地。");'),
           ('addButton(3, "Leave him", loverZenjiShowoffYesLeaveHim);',
            'addButton(3, "让他自理", loverZenjiShowoffYesLeaveHim);'),
           ('public function loverZenjiGiveItem():void {',
@@ -245,6 +269,21 @@ def apply(c, patch, addhan, *, extras=True):
           ('addButton(2, "Use SFIB", useSouforceInfusedBlood);',
            'addButton(2, "Use SFIB", useSouforceInfusedBlood).hint("耗时 1 小时，消耗 150 点生命值和 50 点魂力。生长进度为普通浇水的 4 倍。");'))
     patch('classes/Scenes/NPCs/SiegweirdFollower.as',
+          (', siegweirdAdvancedStudy_0);',
+           ', siegweirdAdvancedStudy_0).hint(player.cor > 0 ? "腐化值须为 0 才能开始进阶课程。" : "了解制作圣徽所需的材料。耗时 5 分钟。");'),
+          (', siegweirdAdvancedStudy_1_choose);',
+           ', siegweirdAdvancedStudy_1_choose).hint("选择制作圣徽的材料：神圣树皮板或纯净珍珠。两种做法都要用掉完美钻石和银锭各 1 份。");'),
+          ('"You don\'t have any.", player.hasItem(useables.DBAPLAT, 1));',
+           '"You don\'t have any.", player.hasItem(useables.DBAPLAT, 1), "交出神圣树皮板、完美钻石和银锭各 1 份。耗时 5 分钟。");'),
+          ('"You don\'t have any.", player.hasItem(consumables.P_PEARL, 1));',
+           '"You don\'t have any.", player.hasItem(consumables.P_PEARL, 1), "交出纯净珍珠、完美钻石和银锭各 1 份。耗时 5 分钟。");'),
+          # The daily tick advances the knight from 7 (or 9 after purification) to 10.
+          ('(It may take around three days)");',
+           '(It may take around three days)" + (10 - flags[kFLAGS.SIEGWEIRD_FOLLOWER]) + "（每天午夜减 1）。");'),
+          (', siegweirdAdvancedStudy_2);',
+           ', siegweirdAdvancedStudy_2).hint("领取圣徽，耗时 5 分钟。");'),
+          (', siegweirdAdvancedStudy_3);',
+           ', siegweirdAdvancedStudy_3).hint((SceneLib.alvinaFollower.AlvinaPurified ? "" : "交出 Alvina 的破碎命匣，") + "领取《流星雨》法术典籍。耗时 5 分钟。");'),
           ('+ Math.round(soupRecovery() * 100) + "%."', '+ Math.round(soupRecovery() * 100) + "%。"'),
           ('addButton(5, "Soup", siegweirdCampSoup);',
            '''addButton(5, "Soup", siegweirdCampSoup).hint(player.hasStatusEffect(StatusEffects.SiegweirdSoup)

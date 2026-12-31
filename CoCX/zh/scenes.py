@@ -1358,6 +1358,19 @@ def apply_scenes(home, classes, save, *, extras=True):
     p = classes / 'classes/Stats/StatUtils.as'
     s = p.read_text('utf-8-sig')
     fields = json.dumps(buff_scopes, ensure_ascii=True)
-    s = s.replace('public function StatUtils()', 'private static const BUFF_SCOPES:Object = ' + fields + ';\n\tpublic function StatUtils()')
-    s = s.replace('+ buff.text +', '+ (BUFF_SCOPES[buff.text] is String ? Han.scene(buff.text,BUFF_SCOPES[buff.text]) : Han.tr(buff.text,"status")) +')
+    # Stat adjustments keep their source tags, even when the v3 label is
+    # blank. Match the curse tiers used by Creature.addCurse and the temple.
+    s = s.replace('public function StatUtils()', 'private static const BUFF_SCOPES:Object = ' + fields + ''';
+    private static function buffTitle(buff:Buff):String {
+        switch (buff.tag) {
+            case "PregGoblinoid": return "哥布林卵巢·孕期加成";
+            case "Weakened": return "虚弱（一级诅咒）";
+            case "Drained": return "耗竭（二级诅咒）";
+            case "Damaged": return "受损（三级诅咒）";
+        }
+        var scope:* = BUFF_SCOPES[buff.text];
+        return scope is String ? Han.scene(buff.text, scope) : Han.tr(buff.text, "status");
+    }
+    public function StatUtils()''')
+    s = s.replace('+ buff.text +', '+ buffTitle(buff) +')
     save(p,s)

@@ -1,0 +1,37 @@
+    // Gear descriptions run for the shop and backpack too. Read the
+    // character sheet's tiers; never equip the item to preview its effects.
+    protected function gearEffectText(ie:ItemEffect):String {
+        var race:Race = ie.value1 as Race;
+        if (!race) return ie.description(this);
+
+        var title:String = Han.tr(race.name, "raceui");
+        var stat:String;
+        var unit:String = "%";
+        var tier:int = game.player.racialTierCached(race);
+        switch (ie.type) {
+            case IELib.Spellpower_RaceX2:
+            case IELib.Tease_RaceX2:
+                stat = ie.type == IELib.Spellpower_RaceX2 ? "法术威力" : "挑逗威力";
+                return stat + " +" + ie.power + "%，达到" + title + "第 1 阶后，这项加成翻倍" +
+                    (tier > 0 ? "（当前 +" + (2 * ie.power) + "%）。" : "（尚未翻倍）。");
+            case IELib.Spellpower_RaceTier:
+                stat = "法术威力";
+                break;
+            case IELib.AttackBonus_RaceTier:
+            case IELib.AttackMult_RaceTier:
+                if (!(this is Weapon || this is WeaponRange)) return ie.description(this);
+                stat = "攻击";
+                if (ie.type == IELib.AttackBonus_RaceTier) unit = " 点";
+                break;
+            case IELib.DefenseMult_RaceTier:
+                if (!(this is Armor || this is Shield)) return ie.description(this);
+                stat = this is Shield ? "格挡" : "物防";
+                if (findEffect(ie.type) != ie)
+                    return title + "：" + stat + "加成不叠加，只计算本件装备的第一条种族防御附魔。";
+                break;
+            default:
+                return ie.description(this);
+        }
+        return title + "每阶：" + stat + " +" + ie.power + unit +
+            (tier > 0 ? "（当前 " + tier + " 阶，合计 +" + (tier * ie.power) + unit + "）。" : "（尚未达到第 1 阶）。");
+    }

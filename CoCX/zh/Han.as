@@ -113,9 +113,10 @@ public final class Han {
    var note:* = lookup("~@usehint:"+id.replace(/ +$/,""));
    return note is String ? "\n<b>用途：</b>"+note : "";
  }
- // These four IDs share two short names and two long names in v3.
- // Keep ordinary button keys intact until CoCButton translates them.
+ // The fixed and generated spears share "Spear" as their button key.
+ // Their actual names remain distinct even after loading a crafted spear.
  public static function itemLabel(item:ItemType,button:Boolean=false):String {
+   if (button && item.shortName == "Spear") return tr(item.name,"item");
    switch(item.id) {
      case "HollowMaskFrag": return button ? "虚面·吞食" : "虚面碎片（可吞食）";
      case "HollowMaskFragment": return button ? "虚面·材料" : "虚面碎片（材料）";

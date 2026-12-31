@@ -28,10 +28,10 @@
  "Androgyny": "中性外貌",
  "BonusXp": "额外经验",
  "TfImmunity": "变异免疫",
- "RaceTf": "种族变异",
- "RaceAttackBonus": "种族阶位：攻击",
- "RaceDefenseBonus": "种族阶位：防御",
- "RaceSpellPowerBonus": "种族阶位：法术威力",
+ "RaceTf": "逐步转变种族",
+ "RaceAttackBonus": "按种族阶位提高攻击",
+ "RaceDefenseBonus": "按种族阶位提高物防或格挡",
+ "RaceSpellPowerBonus": "按种族阶位提高法术威力",
  "ResistFire": "火焰抗性",
  "ResistIce": "寒冰抗性",
  "ResistDarkness": "黑暗抗性",
@@ -88,5 +88,10 @@
  "@v3:classes/classes/IMutations/TwinHeartMutation.as:41.1": "下身为四足兽身或蛛人型；或属于半人马、狮身人面兽、巨蟹、沙虫、植物羊；或独角兽／双角兽、鹿达到第 2 阶",
  "Vampire Thirst": "处于「吸血鬼口渴」状态",
  "@v3:classes/classes/IMutations/VenomGlandsMutation.as:50.1": "面部为蛇牙、蜘蛛獠牙、蛛化人獠牙或牛鬼型",
- "Might": "神力"
+ "Might": "神力",
+ "crown": "王冠",
+ "tome": "魔典",
+ "Neck": "项链",
+ "@v3:classes/classes/Items/EnchantmentLib.as:341.1": "种族匹配：法术加成翻倍",
+ "@v3:classes/classes/Items/EnchantmentLib.as:357.1": "种族匹配：挑逗加成翻倍"
 }

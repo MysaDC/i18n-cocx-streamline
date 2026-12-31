@@ -1,0 +1,41 @@
+    private function sandCaveObjectives():String {
+        var goals:Array = [];
+        if (flags[kFLAGS.SAND_WITCHES_FRIENDLY] <= 0 && flags[kFLAGS.SAND_WITCHES_COWED] <= 0)
+            goals.push("与沙漠女巫结好，或让她们臣服");
+        if (flags[kFLAGS.MET_ESSY] > 0 && flags[kFLAGS.ESSRAYLE_ESCAPED_DUNGEON] <= 0)
+            goals.push("回西区主廊（西段）解救 Essrayle");
+        return "。还需" + goals.join("、") + "。";
+    }
+
+    private function hiddenCaveObjectives():String {
+        var bats:int = flags[kFLAGS.HIDDEN_CAVE_LOLI_BAT_GOLEMS];
+        var groups:int = flags[kFLAGS.HIDDEN_CAVE_GOLEM_GROUPS];
+        if (bats < 4) return "。在上层的地下通道寻找蝙蝠魔像（" + bats + " / 4）。";
+        if (groups < 1) return "。从西南地下通道向南，进入小库房。";
+        if (bats < 5) return "。从西侧地下通道向西，到狭窄隧道寻找最后一尊蝙蝠魔像。";
+        if (groups < 3) return "。从狭窄隧道向北，依次清理大库房的西侧和东侧。";
+        return "。从小库房向西下楼，往北进隧道。一路向西走到底，再向南进入 Ted 的巢穴。";
+    }
+
+    private function hiddenStageObjectives():String {
+        if (flags[kFLAGS.HIDDEN_CAVE_2ND_FLOOR] == 0)
+            return "。掌握「魂识」后，回 Ted 的巢穴拉动床边的拉杆。";
+        var west:int = flags[kFLAGS.HIDDEN_CAVE_TAKEN_ITEMS_2];
+        var east:int = flags[kFLAGS.HIDDEN_CAVE_TAKEN_ITEMS_3];
+        var north:int = flags[kFLAGS.HIDDEN_CAVE_TAKEN_ITEMS_4];
+        if (west == 5 && east == 5 && north == 5) return "。回中型洞室迎战魔像群。";
+        return "。从下层隧道中段向北进入中型洞室，依次取空三间小洞室的回魂丹。西 " + west +
+            " / 5，东 " + east + " / 5，北 " + north + " / 5。";
+    }
+
+    private function groveObjectives():String {
+        var stage:int = flags[kFLAGS.TWILIGHT_GROVE_PURIFICATION];
+        if (stage < 2) return "。突破入口处的吸血荆棘丛。";
+        if (stage == 2) return "。向北深入林地，击败吹笛的羊人。";
+        return "。继续向北，前往池塘击败 Rafflesia。";
+    }
+
+    private function denObjectives():String {
+        if (flags[kFLAGS.DEN_OF_DESIRE_BOSSES] < 2) return "。从入口向北，到大厅迎战黑曜石石像鬼。";
+        return "。从大厅向北穿过实验室，击败英雄杀手双性魔。";
+    }

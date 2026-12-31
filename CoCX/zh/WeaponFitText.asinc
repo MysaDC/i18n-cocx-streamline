@@ -1,0 +1,57 @@
+    // A line describes one factor in Weapon.attack. A weapon can have
+    // both requirements, which multiply before the other combat bonuses.
+    override protected function gearEffectText(ie:ItemEffect):String {
+        if (ie.type == IELib.ScaleAttack_StrSpe)
+            return "标注门槛：力量与速度之和 " + ie.power + "。实际攻击不受这项门槛影响。";
+        if (ie.type != IELib.ScaleAttack_Str && ie.type != IELib.ScaleAttack_StrXL && ie.type != IELib.ScaleAttack_Spe)
+            return super.gearEffectText(ie);
+        // ReaperCheep overrides attack without calling super.attack.
+        if (id == "ReaperCheep")
+            return "标注速度 " + ie.power + "，实际攻击只随鼠镇繁荣度变化。";
+        var p:Player = game.player;
+        var speed:Boolean = ie.type == IELib.ScaleAttack_Spe;
+        var stat:String = speed ? "速度" : "力量";
+        if (p.hasPerk(PerkLib.HiddenJobSwordImmortal))
+            return "满威力需要" + stat + " " + ie.power + "。剑仙不受此限制。";
+        var current:Number = speed ? p.spe : p.str;
+        var progress:Number = current * 100 / ie.power;
+        var text:String = stat + " " + (Math.round(current * 100) / 100) + " / " + ie.power;
+        var steps:Array = speed ? SPEED_STEPS : ie.type == IELib.ScaleAttack_StrXL ? MASSIVE_STEPS : NORMAL_STEPS;
+        for (var i:int = 0; i < steps.length; i++) {
+            var step:Array = steps[i];
+            if (progress < step[0]) {
+                var next:Number = ie.power * step[0] / 100;
+                var nextRate:int = i + 1 < steps.length ? steps[i+1][1] : 100;
+                return text + "，攻击系数 " + step[1] + "%；" + stat + "达到 " + next + " 时升至 " + nextRate + "%。";
+            }
+        }
+        return text + "，此项已达满威力要求。";
+    }
+
+    private function gripHint():String {
+        if (isNothing) return "";
+        var p:Player = game.player;
+        // The inventory prefers the first empty slot. A weapon goes to
+        // the off hand if the main hand is full, even without Dual Wield.
+        if (!p.weapon.isNothing && p.weapon != this && p.weaponOff.isNothing &&
+            slots().indexOf(SLOT_WEAPON_MELEE_OFF) >= 0 && !p.hasPerk(PerkLib.DualWield))
+            return "主手已占用，副手需要「双持」。请先卸下" + Han.itemLabel(p.weapon) + "。";
+        if (isDual() && (isSmall() || isMedium())) {
+            if (!p.hasPerk(PerkLib.QuadWield) || !p.hasFourArms())
+                return "装备这对武器需要四条手臂和「四持」。";
+        } else if (isLarge()) {
+            if (isDual() && !isDualUnarmed()) {
+                if (!p.hasPerk(PerkLib.QuadWield)) return "装备这对大型武器需要「四持」。";
+            } else if (!p.isAbleToOneHandWieldLargeWeapon()) {
+                return "目前需要双手持握。装到主手时会尝试卸下盾牌和副手武器。";
+            }
+        } else if (isMassive() && !p.isAbleToOneHandWieldMassiveWeapon()) {
+            if (isDual() && !isDualUnarmed()) {
+                if (p.hasPerk(PerkLib.TitanGripSu) || !p.hasFourArms())
+                    return "目前无法装备这对巨型武器。「泰坦之握」可让你单手持握巨型武器。";
+            } else if (!p.isAbleToTwoHandWieldMassiveWeapon() && !p.isAbleToTwoHandWieldMassiveWeaponWithFourArms()) {
+                return "目前无法持握。需要「巨人之握」、「泰坦之握」、四臂配合「巨人之握（Su）」，或用已启动的 Ayo 护甲发动「外骨骼巨人之握」。";
+            }
+        }
+        return "";
+    }

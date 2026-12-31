@@ -361,6 +361,11 @@ def apply(c, patch, addhan, *, extras=True):
     # Neither the hot spring nor the fourth menu choice requires genitals.
     # Avoid sending a missing part to the parser on those two paths.
     patch('classes/Scenes/NPCs/Konstantin.as',
+          # The optional apprenticeship memory belongs to the player, not the smith.
+          ('outputText("You have to agree with him on this,',
+           'outputText("</i>”");\n\t\t\t\toutputText("You have to agree with him on this,'),
+          ('Well years of working in your past life. ");',
+           'Well years of working in your past life. ");\n\t\t\t\toutputText("“<i>");'),
           ('addButton(2, "69", KonstantinSexMenu69)', 'addButton(2, "六九式", KonstantinSexMenu69)'),
           ('outputText(", ");', 'outputText("，");'),
           ('if (player.cockTotal() > 1) outputText("s");', ''),
@@ -551,6 +556,27 @@ def apply(c, patch, addhan, *, extras=True):
           ('(player.gender > 0 ? ", " : "")', '(player.gender > 0 ? "，" : "")'),
           ('(player.gender == 3 ? " and " : "")', '(player.gender == 3 ? "，" : "")'),
           (', "You", jojoTalkYourOrigin)', ', "我的出身", jojoTalkYourOrigin)'),
+          ('public function meditateInForest():void {',
+           """private function jojoForestHint():String {
+    var count:int = player.statusEffectv1(StatusEffects.JojoMeditationCount);
+    var left:int = 5 - count % 5;
+    var text:String = "已一起冥想 " + count + " 次。";
+    if (flags[kFLAGS.FUCK_FLOWER_LEVEL] >= 4 && flags[kFLAGS.FUCK_FLOWER_KILLED] == 0)
+        return text + "营地里的妖树还在，Jojo 暂时不能来营地。";
+    if (player.hasStatusEffect(StatusEffects.EverRapedJojo) || flags[kFLAGS.JOJO_MOVE_IN_DISABLED] == 1)
+        return text + "即使提出邀请，Jojo 也不会搬进营地。";
+    return text + "再冥想 " + left + " 次，就能邀请 Jojo 搬进营地。";
+}
+
+public function meditateInForest():void {"""),
+          (', meditateInForest);', ', meditateInForest).hint(jojoForestHint());'),
+          (', SceneLib.jojoScene.meditateInForest);', ', SceneLib.jojoScene.meditateInForest).hint(jojoForestHint());'),
+          ('doYesNo(meditateInForest, explorer.done);',
+           r'outputText("\n\n" + jojoForestHint());' + '\n    doYesNo(meditateInForest, explorer.done);'),
+          ('"Join him in a training session.")',
+           r'"Join him in a training session." + "\n已训练 " + flags[kFLAGS.TIMES_TRAINED_WITH_JOJO] + " 次。"'
+           ' + (player.fatigue >= player.maxOverFatigue() - 150 ? "请先休息，疲劳值须低于 " + (player.maxOverFatigue() - 150) + "。"'
+           ' : player.cor >= 25 + player.corruptionTolerance ? "腐化值须低于 " + (25 + player.corruptionTolerance) + "，请先冥想。" : ""))'),
           ('public function jojoFollowerMeditate(doClear:Boolean = true):void {',
            '''private function jointMeditationHint():String {
     if (flags[kFLAGS.JOJO_LAST_MEDITATION] == model.time.days)
@@ -589,6 +615,13 @@ public function jojoFollowerMeditate(doClear:Boolean = true):void {'''),
     patch('classes/Scenes/NPCs/EtnaDaughterScene.as',
           ('addButton(0,"Talk",talkToEtnaDaughter);',
            'addButton(0,"Talk",talkToEtnaDaughter).hint("问问她今天做了什么。日常话题随机出现，可能解锁守夜。");'))
+
+    # Name the next action rather than showing the same guard toggle both ways.
+    patch('classes/Scenes/NPCs/GhoulishVampireServant.as',
+          ("""addButton(2, "Guard Camp", ghoulishVampireServantMainGuardCamp).hint("Set to 'defend / not defend' the camp.");""",
+           """var onGuard:Boolean = player.statusEffectv1(StatusEffects.Familiar) != 0;
+    addButton(2, onGuard ? "停止守卫" : "守卫营地", ghoulishVampireServantMainGuardCamp)
+        .hint("让" + flags[kFLAGS.GHOULISH_VAMPIRE_SERVANT_NAME] + (onGuard ? "结束值守。" : "开始守卫营地。"));"""))
 
     # The English sentence spans six output calls and interleaves several
     # gender-specific pronouns. Read the same stored form once for the page.

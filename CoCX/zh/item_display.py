@@ -49,6 +49,21 @@ def _inventory(patch, extras):
            'addButton(11, "Use Now", createCallBackFunction2(useItemNow, itype as Useable, source)).itemHints(itype);'))
 
 
+def _equipment_menu(patch):
+    # v3 uses one disabled message for both an empty slot and Rigidity.
+    # Preserve the button's condition and the equipped item's own tooltip.
+    reasons = []
+    for slot in ('weapon', 'weaponOff', 'weaponRange', 'shield', 'upperGarment', 'lowerGarment', 'vehicles'):
+        empty = 'player.vehicles == VehiclesLib.NOTHING' if slot == 'vehicles' else f'player.{slot}.isNothing'
+        disabled = f'.disableIf({empty} || player.hasPerk(PerkLib.Rigidity), '
+        action = '离开载具' if slot == 'vehicles' else '卸下这件装备'
+        reasons.append((disabled, disabled + f'!({empty}) ? "++\\n受「刚性」影响，你暂时无法{action}。" : '))
+    patch('classes/Scenes/Inventory.as',
+          *reasons,
+          ('addButton(13, "-2-", manageEquipment,', 'addButton(13, "饰品与头饰", manageEquipment,'),
+          ('addButton(13, "-1-", manageEquipment,', 'addButton(13, "武器与防具", manageEquipment,'))
+
+
 def _storage(patch):
     patch('classes/Scenes/Inventory.as',
           (', SkyPoisonPearlMenuv2);', ', SkyPoisonPearlMenuv2).hint(pearlHint() + "\\n物品可带入下一周目。");'),
@@ -144,10 +159,12 @@ def _enchantments(patch):
           ('+ statPerPower + ";+d}%"', '+ statPerPower + ";+d}"'))
     patch('classes/Items/Effects/RaceTfItemEffect.as',
           ('"每隔 " + effect.power + " 小时向" + Han.tr((effect.value1 as Race).name) + "变异。"',
-           '"装备后每隔 " + effect.power + " 小时，身体就会逐渐向" + Han.tr((effect.value1 as Race).name) + "转化。"'),
+           '"装备后每隔 " + effect.power + " 小时，身体就会逐渐向" + Han.tr((effect.value1 as Race).name,"raceui") + "转化。"'),
+          ('+race.name+Han.tr(', '+Han.tr(race.name,"raceui")+Han.tr('),
+          ('+(e.value1 as Race).name+Han.tr(', '+Han.tr((e.value1 as Race).name,"raceui")+Han.tr('),
           ('+ items[0].longName +', '+ Han.tr(items[0].longName,"item") +'))
     patch('classes/Items/Dynamic/Effects/RaceTfEnchantmentType.as',
-          ('+ race.nameFor(game.player.bodyData())', '+ Han.tr(race.nameFor(game.player.bodyData()))'),
+          ('+ race.nameFor(game.player.bodyData())', '+ Han.tr(race.nameFor(game.player.bodyData()),"raceui")'),
           ('+ i.longName + Han.tr(" turns into ","item") + i2.longName + "!"',
            '+ Han.tr(i.longName,"item") + "变成了" + Han.tr(i2.longName,"item") + "！"'))
 
@@ -252,7 +269,7 @@ def _generator(patch, extras):
           ('effectGrid.addTextField("Enchantment power/params");',
            'effectGrid.addTextField("强度 或 强度,种族ID");'),
           (r'outputText(item.shortName+Han.tr("\n")+item.longName+Han.tr("\n")+item.description);',
-           r'outputText(Han.tr(item.shortName,"item") + "\n" + Han.itemLabel(item) + "\n" + item.description);'),
+           r'outputText(Han.tr(Han.itemLabel(item,true),"item") + "\n" + Han.itemLabel(item) + "\n" + item.description);'),
           ('addButton(buttonPos, itemType.shortName, inventory.takeItem, itemType, curry(displayItemPage, array, page)).itemIcon(itemType);',
            'addButton(buttonPos, Han.itemLabel(itemType,true), inventory.takeItem, itemType, curry(displayItemPage, array, page)).itemIcon(itemType).itemHints(itemType);'))
 
@@ -340,6 +357,7 @@ def _ingnam_sales(text):
 
 def apply(c, patch, addhan, *, extras=True):
     _inventory(patch, extras)
+    _equipment_menu(patch)
     _storage(patch)
     _tooltips(patch)
     _enchantments(patch)

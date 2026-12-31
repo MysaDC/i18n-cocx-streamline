@@ -3,14 +3,14 @@
 所有相对路径均从 [CoCX/zh](CoCX/zh) 开始。改译一处文本时，先判断它来自场景、通用系统短语，还是由界面代码按运行状态拼接。位置键和构建方式见 [README](README.md)。
 
 - 系统词典、成就和术语：`CoCX/zh/lang/`、`CoCX/zh/terms.txt`。地点、地图和按钮的显示词表分别是 `geography.json`、`map.json` 和 `buttons.json`。人名通常保留原文。
-- `geography.py` 按原版房间标题和领奖条件生成地图图例与任务提示。主线和公会日志分别在 `MainQuestJournal.asinc`、`GuildJournal.asinc`；`discovery_text.py` 按当前存档列出成就及图鉴进度。
+- `geography.py` 按原版房间标题、通行条件和领奖条件生成地图图例与任务提示。地点菜单和探索地图的提示区分直达、继续探索和返营。主线、支线和公会日志分别在 `MainQuestJournal.asinc`、`SideQuestJournal.asinc` 和 `GuildJournal.asinc`；`discovery_text.py` 按当前存档列出成就及图鉴进度。
 - `geography.py` 从上游「寻敌Ⅰ」读取解锁等级，将 `CaveHunt.asinc` 接入诡秘洞窟。只有普通战后菜单能进入摧心招揽的敌人才参与抽取。拜物教众先设置原有子类型再创建敌人，招揽与进化仍由战后回调结算。
 - `settings_ui.py` 处理设置选项及其保存，`ControlText.asinc` 让按键设置和游戏指南按玩家的实际绑定显示键名。`navigation.py` 处理通用提示和存档界面，旧档升级、覆盖警告和补选外观的文本在 `lang/saveupdate.json`。`player_ui.py` 和 `battle_ui.py` 处理玩家及战斗面板的动态文本。
 - `lang/alerts.json` 收录游戏内提示和按钮异常的中文说明。`Han.alertText` 先匹配完整消息，再匹配最长的完整词前缀。场景异常保留原始信息与可用的调用栈，播放器自身的报错由播放器处理。
 - `Han.requirement` 按原版条件对象显示特质、突变和种族阶位要求。可替代体质判定的属性按当前角色取值。特质效果和习得说明在 `lang/perk.json`，原版 `withBuffs` 自动列出的数值不必在正文中重复。
 - 突变图鉴和注射菜单共用 `mutation_ui.py`、`MutationText.asinc`。`lang/mutation.json` 用 `MNAME:阶位` 收录 107 种可选突变的 408 条阶位说明。正文列出这一阶的总效果，属性加成按 `buffsForTier` 逐项显示。地狱犬火睾的原版函数只读当前阶位，预览按目标阶位换算。
 - `release_notes.py` 从原版更新日志构建可跳转的版本目录，正文由 `scenes/Changelog.json` 提供，纳入 05 组扫描与构建。
-- `race_ui.py` 与 `RacePhrases.asinc` 负责种族评分、身体条件和阶位加成。两种列表布局使用同一套判定；只有附加版启用肤色和摧心魔之脑评分调整及立绘预览。字段用语在 `lang/raceui.json`。`RacePreviewControls.asinc` 负责立绘切换，`RacePortrait.as` 只向模型渲染器提供部件和配色，不调用实际变身逻辑。
+- `race_ui.py` 与 `RacePhrases.asinc` 负责种族评分、身体条件和阶位加成。两种列表布局使用同一套判定。仅附加版调整肤色、角、翼、皮肤纹样及摧心魔之脑的评分，具体条件见[附加修改清单](CoCX/EXTRAS.txt)。普通恶魔角的 `hornCount` 记录支数，高阶小恶魔角记录英寸数。字段用语在 `lang/raceui.json`。附加版的 `RacePreviewControls.asinc` 负责立绘切换，`RacePortrait.as` 只向模型渲染器提供部件和配色，不调用实际变身逻辑。
 - `portrait_runtime.py` 按需加载内置图集，身体编辑器和种族预览复用同一套图层。新模型缺少高阶小恶魔整身图，显示 `fullbodyBg/imp` 时临时使用旧模型图组；深色主题只在该图层调整过暗的四肢阴影。
 - `body_editor.py` 和 `BodyEditor.asinc` 负责身体编辑器右栏。`lang/bodyedit.json` 用部位类型和枚举 ID 区分同名选项，供身体编辑器、种族评分、化形和敌情详查共用。`appearance_text.py` 处理立绘旁的身体描述和剧情标签中的配色、外形与数量。
 - `debug_ui.py` 与 `DebugDirectory.asinc` 负责测试场景、敌人战后事件和变异目录，不把汉化补丁新增的文本函数列为可执行场景。`lang/debugui.json` 以 `SceneLib` 对象名和函数名为键，重名变异用 `tf.` 加内部标识区分。
@@ -25,7 +25,8 @@
 - 五种典籍共用 `StudyText.asinc`。`lang/study.json` 以原版学习提示中的招式名为键，收录 77 条效果说明。属性门槛、习得标记、注魂前置和研读减轻诅咒的数值直接取自原版选项和结算代码。法师塔与 Dominika 的授课结果按习得标记查同一份招式名，避免把「武器充能」误写成「冲锋」。
 - `item_use.py` 从每本魂技、飞剑秘籍的使用逻辑提取前置条件、习得标记和重读回复量。`item_gear.py` 用原版御剑与飞剑攻击的计算式显示待购飞剑的费用。
 - `alchemy_ui.py` 显示试剂库存、提取损耗和配方不合的后果。产物名称和配方遵循游戏原有的发现规则。
-- `RecoveryText.asinc` 显示三种疗伤丹、四品单枚和瓶装回魂丹、三种奥术恢复剂的预计回复量。回复提示只读取数值与上限，不调用服用或回复操作。
+- `RecoveryText.asinc` 显示食物、疗伤丹、回魂丹和奥术恢复剂的预计回复量。进食提示按饱腹度、过量进食阈值和战伤治疗上限计算。使用回魂丹与奥术恢复剂后的实际回复量取自原版结算。
+- `WeaponFitText.asinc` 显示持握条件和武器攻击系数，档位由 `item_gear.py` 从 `Weapon.attack` 读取。`GearRaceText.asinc` 按角色面板的种族阶位说明装备加成，区分护甲物防、盾牌格挡和攻击数值或百分比。
 - `GearSetText.asinc` 从装备栏读取套装件数，从实际状态和特质读取生效信息。装备通用说明与固定项链说明共用这套文本。
 - `AetherText.asinc` 显示以太双子的喂食、进化与变形说明。`item_gear.py` 从原版的进化条件、喂食对象和变形回调生成所需清单及形态数值。
 - `item_gear.py` 从进战时的装填逻辑提取固定弹量，`AmmoText.asinc` 用它生成装备说明和战斗按钮提示。容量随库存或角色状态变化的武器单独标注。
@@ -36,8 +37,16 @@
 - `lang/usehint.json` 按物品 ID 收录 397 条用途说明：315 种消耗品、81 种材料与杂物、调试魔杖。仅查说明时去掉旧 ID 末尾的空格。3 种元素宝珠、4 种魂晶和 2 种身高点心由 `item_use.py` 按特质、回复量和单位设置生成说明。
 - `KeyItemHelp.asinc` 负责关键物品链接和当前数量、进度、改装级别。`lang/keyhint.json` 按原始物品名收录 353 条中文说明，依据 v3 获取、制作、使用和交付逻辑整理；`lang/keyname.json` 单独处理与装备同名的零件等显示名。两份词表都可用 `repack` 更新。
 - 战斗「查看」和调试模式的敌情详查共用 `CoCX/zh/MonsterReport.asinc`。身体部位、底层和外层、主色和副色与编辑器用词一致，也会列出敌人的远程武器。图像键和类名保留原文。
-- `battle_ui.py` 在计算完抗性后翻译技能预览。「爱之焰」「爱之冰锥」降低自身欲望，「兄弟之夜」「姐妹风暴」消耗怒气。四项魂技的说明列出已用次数和升阶境界。
+- `battle_ui.py` 在原版处理完目标抗性后翻译伤害预览，区分每段和合计伤害。消耗说明在 `costDescription` 筛选完资源后生成，按血法师、最后手段、血修、灵质精华等条件区分扣除的资源。四项可升阶魂技的说明列出已用次数和升阶境界。
 - `TacticText.asinc` 处理防御、盾击、狂暴升阶、钻魂锥和飞行提示。`ImpactText.asinc` 按突变和对手状态显示物理特技的眩晕条件。钻魂锥从原版读取档位等级和每回合消耗；开战自动升空的资源门槛与手动飞行说明分开显示。
 - `CoCX/zh/SceneConditions.asinc` 处理原版解析器无法识别的特定文案条件，`CoCX/zh/winions.py` 负责仆从名称、分组、资源消耗与升阶提示。
 - 剧情按源码文件隔离：例如 `classes/classes/Scenes/Areas/Lake.as` 对应 `CoCX/zh/scenes/Areas/Lake.json`。Tel'Adre 四家商铺的 XML 叙事在 `CoCX/zh/scenes/XML/teladreshops.json`。
 - 原文区分大小写，去掉首尾空白并把连续空白归为一个空格。中文保留变量、条件、标签、段落和实际数值。显示时按文件查词，程序标识、物品键与分支判断仍用原文。
+
+## 更新 README 中的进度
+
+`scan` 和 `build` 都在输出目录生成统计。系统词典条目数取 `lang/*.json` 各表的条数之和；场景按 `scene-coverage.csv` 的阶段分组，汇总「场景专译命中」和「命中英文词数」，只统计有命中的文件。03 是探索与任务，04 是角色与日常，05 是更新日志。
+
+全项目词典命中率按 `summary.json` 中当前原文的命中数除以命中与待审之和，分子、分母分别扣除 05 组的命中数和候选数。
+
+[系统文本分组统计](CoCX/zh/coverage.csv)只汇总 01、02 组，重复原文归入表中最靠前的分组，在该组任一出处查到译文即计为命中。此表跨文件去重，不能与场景报告相加。发布时将新生成的 `coverage.csv` 和构建目录内的 `CoCX/zh/minimum.json` 更新回仓库。
