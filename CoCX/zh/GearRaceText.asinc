@@ -4,6 +4,7 @@
         var race:Race = ie.value1 as Race;
         if (!race) return ie.description(this);
 
+        if (ie.type == IELib.RaceTf) return raceChangeHint(ie, race);
         var title:String = Han.tr(race.name, "raceui");
         var stat:String;
         var unit:String = "%";
@@ -34,4 +35,30 @@
         }
         return title + "每阶：" + stat + " +" + ie.power + unit +
             (tier > 0 ? "（当前 " + tier + " 阶，合计 +" + (tier * ie.power) + unit + "）。" : "（尚未达到第 1 阶）。");
+    }
+
+    // RaceTfItemEffect owns the shared timer. Only an identified enchantment
+    // adds this item effect, and only a matching race advances while equipped.
+    private function raceChangeHint(ie:ItemEffect, race:Race):String {
+        var text:String = ie.description(this);
+        var enchantment:Enchantment = enchantmentOfType(EnchantmentLib.RaceTf);
+        if (!enchantment || !enchantment.identified) return text;
+
+        // RaceTfEnchantmentType.disenchant keeps the original enchantment's
+        // power, not the number of hours stored in ie.power.
+        var attack:Boolean = this is Weapon || this is WeaponRange;
+        var defense:Boolean = this is Armor || this is Shield;
+        var label:String = attack ? "攻击" : this is Shield ? "格挡" : defense ? "物防" : "法术威力";
+        var rate:Number = (attack || defense ? 5 : 2) * enchantment.power;
+        text += "\n变异时若已达到该种族第 1 阶，诅咒便会解除。新附魔：该种族每阶" + label + " +" + rate + "%。";
+        if (!game.player.hasStatusEffect(StatusEffects.ItemEffectRaceTf)) return text;
+        var active:Race = Race.byId(game.player.statusEffectv2(StatusEffects.ItemEffectRaceTf));
+        if (active && active != race)
+            return text + "\n当前先向" + Han.tr(active.name, "raceui") + "转化，同一时间只向一个种族转化。";
+        if (game.player.blockingBodyTransformations()) return text + "\n身体变异受阻，计时和解咒均已暂停。";
+        var left:int = game.player.statusEffectv1(StatusEffects.ItemEffectRaceTf);
+        if (left > 0) text += "\n当前变异倒计时：" + left + " 小时。";
+        if (game.player.statusEffectv3(StatusEffects.ItemEffectRaceTf) > 1)
+            text += "同族附魔共用倒计时，变异后按最短间隔重新计时。";
+        return text;
     }

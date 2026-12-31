@@ -125,6 +125,29 @@ def _tooltips(patch):
           ('this.hd.x + this.hd.textHeight', 'this.hd.y + this.hd.textHeight + 4'))
 
 
+def _equip_limits(c, patch):
+    # Reuse the bound in each comparison, including corruption tolerance.
+    # Keep the item's own rejection text (including the special knife scene).
+    path = 'classes/Items/Equipable.as'
+    source = (c / path).read_text('utf-8-sig')
+    for reason, sign, label in [('too_corrupt', '>', '不超过'), ('too_pure', '<', '至少为')]:
+        comparison = 'if (game.player.cor ' + sign + ' '
+        limit = source.split(comparison, 1)[1].split(') {', 1)[0]
+        patch(path, (
+            f'outputText(getItemText("{reason}"))',
+            f'outputText(Han.tr(getItemText("{reason}"),"item") + "\\n装备条件：腐化值{label} " + '
+            f'({limit}) + "，当前为 " + game.player.cor + "。");'
+        ))
+    # The four relics reject the boundary itself before reaching canEquip.
+    for part in ('Shields/AncientConduit', 'Shields/BeautifulShield', 'WeaponsRange/BeautifulBow', 'WeaponsRange/Failnaught'):
+        relic = 'classes/Items/' + part + '.as'
+        lines = (c / relic).read_text('utf-8-sig').splitlines()
+        refusal = next(line.strip() for line in lines if 'if(doOutput) outputText(Han.tr("You grab hold' in line)
+        patch(relic, (refusal, refusal[:-2] + r' + "\n装备条件：腐化值须低于 " + (-33 + game.player.corruptionTolerance) + "，当前为 " + game.player.cor + "。");'))
+    patch(path, ('outputText(getItemText("legendary_fail"));',
+                 r'outputText(getItemText("legendary_fail") + "\n装备条件：至少 " + getLegendaryEquipLevel() + " 级，当前 " + game.player.level + " 级。");'))
+
+
 def _enchantments(patch):
     patch('classes/Items/DynamicItems.as',
           *((f'[{n},"{text}"]', f'[{n},Han.tr("{text}","item")]')
@@ -188,6 +211,7 @@ def _services(patch):
           ('player.gems -= 100;\n\t\t\tstatScreenRefresh();',
            r'''outputText("\n\n" + newItem.description);
             player.gems -= 100;
+            outputText("\n\n鉴定费：100 颗宝石。还剩 " + player.gems + " 颗。");
             statScreenRefresh();'''))
     patch('classes/Scenes/NPCs/NadiaFollower.as',
           (', uncurseItemsMenu2);',
@@ -361,6 +385,7 @@ def apply(c, patch, addhan, *, extras=True):
     _storage(patch)
     _tooltips(patch)
     _enchantments(patch)
+    _equip_limits(c, patch)
     _services(patch)
     _generator(patch, extras)
     _item_labels(patch)

@@ -118,8 +118,80 @@ def _perk_names(s):
                   r'\1\2.displayPerkName', s)
 
 
+_TRAINING = {'Survival': '', 'Mystical': '魂力', 'Magical': '法力'}
+
+
+def _super_perks(s):
+    start = s.index('public function superPerkBuyMenu(')
+    end = s.index('private function superPerkReverseConvertMenu()', start)
+    page = s[start:end]
+    page = page.replace('clearOutput();', r'''clearOutput();
+        var sections:Array = ["", "训练与兑换", "血魔", "阿修罗", "灰贤者", "剑仙", "强度党"];
+        outputText("<b>超级特质 · " + sections[page] + "</b>　" + page + " / 6\n");
+        if (page >= 2 && page <= 5)
+            outputText("隐藏职业槽位：" + player.currentHiddenJobs() + " / " + player.maxHiddenJobs() + " 已用。\n");
+        outputText(page == 5 ? "剑仙的三项特质均不消耗超级特质点。" : "每项消耗 1 点超级特质点。");''', 1)
+    page = page.replace('"Next", superPerkBuyMenu,', '"下一页", superPerkBuyMenu,')
+    # "Convert" is shared by unrelated items and spells. Only these two
+    # callbacks exchange points, immediately and at the same 3:1 ratio.
+    for name, label, action, hint in [
+        ('Re: Convert', '换特质点', 'superPerkReverseConvertMenu', '用 1 点超级特质点换取 3 点普通特质点。'),
+        ('Convert', '换超级点', 'superPerkConvertMenu', '用 3 点普通特质点换取 1 点超级特质点。'),
+    ]:
+        page = page.replace(f'"{name}",', f'"{label}",')
+        page = page.replace(f', {action});', f', {action}).hint("{hint}");')
+    # Show only missing requirements in the disabled button. The original
+    # condition and the job counters still decide whether it is enabled.
+    gate = re.search(r'if \((player\.str >= 150 [^\n]+)\) \{\s*addButton\(0, "DJ:M",', page)[1]
+    labels = {'str': '力量', 'tou': '体质', 'spe': '速度', 'inte': '智力', 'wis': '智慧',
+              'lib': '性欲', 'sens': '敏感度', 'currentBasicJobs()': '基础职业',
+              'currentAdvancedJobs()': '高级职业', 'currentPrestigeJobs()': '进阶职业',
+              'currentHiddenJobs()': '隐藏职业'}
+    lines = ['private function missingDeityRequirements():String {', 'var need:Array = [];']
+    for test in gate.split(' && '):
+        field, target = test.split(' >= ')
+        label = labels[field.removeprefix('player.')]
+        lines.append(f'if ({field} < {target}) need.push("{label} " + Math.floor({field}) + " / {target}");')
+    lines += [r'return "尚未满足：\n" + need.join("、") + "。";', '}', '']
+    page = re.sub(r'(addButtonDisabled\(0, "DJ:M", )"You do not meet the requirements:[^"]+"',
+                  r'\1missingDeityRequirements()', page)
+
+    def preview(match):
+        hint, family, rank = match.groups()
+        return ('.hint(Han.tr(' + hint + r') + "\n" + Han.trainingBonus(player.level, ' +
+                rank + ', "' + _TRAINING[family] + '"))')
+
+    page = re.sub(r'''\.hint\(("Choose the '(Survival|Magical|Mystical) Training \(Rank: (\d+)\)[^"\n]+")\)''',
+                  preview, page)
+    return s[:start] + '\n    '.join(lines) + page + s[end:]
+
+
 def _stats(s):
-    s = _perk_names(s)
+    s = _super_perks(_perk_names(s))
+    # The two "General" buttons open different views. "Clear" also names a
+    # lotion; here it reselects every filter instead of turning filtering off.
+    s = s.replace('addButton(5, "General", displayStats);', 'addButton(5, "属性总览", displayStats);')
+    s = s.replace('addButton(7, "NPC\'s", displayStatsNpcs);', 'addButton(7, "人物关系", displayStatsNpcs);')
+    s = s.replace('addButtonIfTrue(11, "General", curry(displayStatsAbilities,',
+                  'addButtonIfTrue(11, "通用能力", curry(displayStatsAbilities,')
+    s = s.replace('addButtonIfTrue(14, "Specials", curry(displayStatsAbilities,',
+                  'addButtonIfTrue(14, "特技", curry(displayStatsAbilities,')
+    s = s.replace('addButton(4,"Filter",changeFilter, 0)',
+                  'addButton(4, filterChoices[0] ? "关闭筛选" : "开启筛选", changeFilter, 0)')
+    s = s.replace('addButton(14,"Clear",clearFilter);',
+                  'addButton(14, "全部选中", clearFilter).hint("重新选中全部属性和「无属性要求」，保留筛选模式。");')
+    s = s.replace('if (filterChoices[0] == 1) perks = perks.filter(filterPerks);',
+                  r'''if (filterChoices[0] == 1) {
+            perks = perks.filter(filterPerks);
+            if (!perks.length) outputText("没有符合筛选条件的特质。请更换筛选项，或选择「全部选中」。\n");
+        }''')
+    s = s.replace('var primaryStats:Array = [player.strStat,player.touStat,player.speStat,player.intStat,player.wisStat,player.libStat];',
+                  r'''outputText("括号内为基础值加点前后的变化。总值还计入属性倍率、训练和额外加成。\n\n");
+        var primaryStats:Array = [player.strStat,player.touStat,player.speStat,player.intStat,player.wisStat,player.libStat];''')
+    s = s.replace('addButton(13, "Reset", resetAttributes);',
+                  'addButton(13, "重置", resetAttributes).hint("撤销本次分配，退回尚未确认的全部属性点。");')
+    s = s.replace('addButton(14, "Done", finishAttributes);',
+                  'addButton(14, "完成", finishAttributes).hint("确认本次加点。尚未使用的属性点会保留。");')
     # The basic job counter includes All-Rounder but not Soul Cultivator.
     s = s.replace(r'player.currentBasicJobs() + Han.tr(" / 13 (11 Jobs + All-Rounder Job and Soul Cultivator)\n")',
                   r'''player.currentBasicJobs() + " / 12（含全才）　魂修：" +
@@ -204,7 +276,7 @@ def _stats(s):
         s = s.replace("player.buff('" + title + "').getRemainingTicks()",
                       "player.buff('" + title.replace(' ', '') + "').getRemainingTicks()")
     s = s.replace(' + (player.statPoints == 1 ? "" : Han.tr("s"))', '')
-    s = s.replace("+rank+\")'.\"", '+rank+"阶。"')
+    s = s.replace("+rank+\")'.\"", '+rank+" 阶。"')
     s = s.replace(' + Han.tr(" attribute point")', ' + " 点属性点"')
     s = s.replace(r'" [font-green]Lover+[/font]\n";', r'Han.tr(" [font-green]Lover+[/font]\n","playerui");')
     s = s.replace('+ bowSkillGrade +', '+ Han.tr(bowSkillGrade,"playerui") +')
@@ -328,6 +400,10 @@ def _wisp_options(s):
 
 def _perks(s):
     s = _perk_names(s)
+    s = s.replace('addButton(0,"Prev",perkDatabase,', 'addButton(0,"上一页",perkDatabase,')
+    s = s.replace('addButton(1,"Next",perkDatabase,', 'addButton(1,"下一页",perkDatabase,')
+    s = s.replace('addButtonDisabled(0,"Prev");', 'addButtonDisabled(0,"上一页");')
+    s = s.replace('addButtonDisabled(1,"Next");', 'addButtonDisabled(1,"下一页");')
     s = s.replace('addButton(4, "Soul Fist", toggleSoulFist);',
                   '''addButton(4, "Soul Fist", toggleSoulFist)
                 .hint("开启后，战斗中每回合消耗 " + Math.round(Math.sqrt(player.maxSoulforce() * 0.01)) +
@@ -538,13 +614,25 @@ def _sidebar(c, addhan):
 
 
 def _event_messages(s):
-    # The blowhole paragraph is optional. Translate its fragments before
-    # gainOrLosePerk() concatenates them into an otherwise unknown key.
-    start = s.index('player.gainOrLosePerk(PerkLib.AquaticAffinity,')
-    end = s.index(' || needNext;', start)
-    block = lexer.sub(lambda m: 'Han.tr(' + m[0] + ')' if m[0].startswith('"') and len(m[0]) > 2 else m[0],
-                      s[start:end])
-    s = s[:start] + block + s[end:]
+    # These gains concatenate different fragments according to the body.
+    # Resolve the individual clauses before gainOrLosePerk sees the result.
+    for key in ('AquaticAffinity', 'BullStrength'):
+        start = s.index('player.gainOrLosePerk(PerkLib.' + key + ',')
+        end = s.index(' || needNext;', start)
+        block = lexer.sub(lambda m: 'Han.tr(' + m[0] + ')' if m[0].startswith('"') and len(m[0]) > 2 else m[0],
+                          s[start:end])
+        s = s[:start] + block + s[end:]
+    # The awarder already prints the perk description after the message.
+    s = s.replace('forest. "+PerkLib.QueenOfTheFairies.desc()', 'forest. "')
+    placeholder = '"Information Noona informs: Go yell for Lia on missing text here."'
+    for key, gained, lost in (
+        ('Icerunner', '哪怕脚下积雪没膝，你也能稳稳踏过去。', '积雪又会拖慢你的脚步了。'),
+        ('Skywalk', '你试着向前一跃，蹄下的空气竟像实地一样托住了你。', '你再也无法踏着空气奔跑了。'),
+    ):
+        start = s.index('player.gainOrLosePerk(PerkLib.' + key + ',')
+        end = s.index(' || needNext;', start)
+        s = s[:start] + s[start:end].replace(placeholder + ', ' + placeholder,
+                                             f'"{gained}", "{lost}"') + s[end:]
     # The dream dialogue composes pronouns before outputText runs. Only
     # local display variables are involved, not the player's gender or race.
     s = s.replace(' + textA + Han.tr(" seeds")', ' + Han.tr(textA) + "的精液"')
@@ -579,13 +667,19 @@ def apply(c, patch, addhan):
     _sidebar(c, addhan)
     _descriptions(c, addhan)
     _item_tooltips(c, addhan)
+    for family, pool in _TRAINING.items():
+        patch('classes/Perks/' + family + 'TrainingXPerk.as',
+              ('+ params.value1 * 10 + "%)";',
+               f'+ params.value1 * 10 + " 次。" + Han.trainingBonus(player.level, params.value1, "{pool}");'))
+    # v3's Magical Training name reads the Mystical Training rank. Display
+    # the rank carried by this PerkClass; do not change the name used in saves.
     label = "public function get perkDesc():String"
     patch("classes/PerkClass.as", (label, r'''public function get displayPerkName():String {
             var original:String = perkName;
             var title:String = Han.tr(original, "perk");
             if (title != original || !original) return title;
             var rank:Array = /^(.+ Training) \(Rank: (\d+)\)$/.exec(original);
-            if (rank) return Han.tr(rank[1], "playerui") + "（第" + rank[2] + "阶）";
+            if (rank) return Han.tr(rank[1], "playerui") + "（第 " + value1 + " 阶）";
             rank = /^(Ascension: .+|Elven Spear Dancing Flurry) (\d+)$/.exec(original);
             if (rank) return Han.tr(rank[1], "perk") + " " + rank[2];
             rank = /^Mindbreaker Brain (\w+)$/.exec(original);

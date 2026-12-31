@@ -114,6 +114,8 @@ public function loadSaveDisplay(saveFile:Object, slotName:String):String''')
                   'outputText("要改为读取" + slotCaption(slot) + "的游戏内备份吗？这不会恢复网页导出的 JSON。");')
     # A slot contains a name and notes, not a race. Leaving the box empty
     # copies the session note, which can differ from the destination slot.
+    s = s.replace('holding += ":  <b>";', 'holding += "：<b>";')
+    s = s.replace('holding += "</b> - <i>"', 'holding += "</b>　<i>"')
     s = s.replace('holding += saveFile.data.short;', 'holding += Han.literal(saveFile.data.short);')
     s = s.replace('(saveFile.data.notes=="No notes available."?"暂无备注":saveFile.data.notes)',
                   '(!saveFile.data.notes || saveFile.data.notes == "No notes available." ? "暂无备注" : Han.literal(saveFile.data.notes))')
@@ -238,9 +240,65 @@ def _pocket_watch(s):
     return s[:start] + helper + menu + s[end:]
 
 
+def _fusion_menu(c, s):
+    # Spell names depend on the element. A hover must not create ElementalBody
+    # just to ask an ability for its name, so read the same name tables here.
+    skills = c / 'classes/Scenes/Combat/SpecialsMagic'
+    forms = []
+    for suffix in ('1st', '2nd', '4th', '5th'):
+        source = (skills / f'FusionSpecial{suffix}Skill.as').read_text('utf-8-sig')
+        names = re.findall(r'\["([^"]+)", "[^"]+", StatusEffects\.SummonedElementals(\w+)E,', source)
+        forms.append({family: title for title, family in names})
+    # The fire stance is defined but not in ALL_ELEMENTAL_FUSION_ATTACKS.
+    special = {'Air': 'True Evasion', 'Earth': 'Adamantine Shell', 'Water': 'Moment of Clarity'}
+    start = s.index('private function druidMenu():void')
+    end = s.index('private function druidMenuFuseScene(', start)
+    menu = s[start:end]
+    for element, kind in [('Air', 'sylph'), ('Earth', 'gnome'), ('Fire', 'ignis'), ('Water', 'undine')]:
+        spells = [form[element] for form in forms]
+        spells.insert(2, special.get(element, ''))
+        labels = ', '.join(f'"{name}"' for name in spells)
+        hint = f'fusionHint("{kind}", StatusEffects.SummonedElementals{element}E, [{labels}])'
+        menu = re.sub(rf'(addButton\(\d+, "{element}", druidMenu(?:{element}|FuseScene, [^;]+)\));',
+                      rf'\1.hint({hint});', menu)
+    # "Corruption" ordinarily names the player's stat; "No" still starts
+    # the fusion, without bringing a second elemental into it.
+    menu = menu.replace('"Corruption",', '"腐化元素",').replace('"Purity",', '"纯洁元素",')
+    menu = menu.replace('"No", druidMenuFuseScene,', '"只融主元素", druidMenuFuseScene,')
+    menu = menu.replace('addButton(13, "Unfuse", druidMenuUnfuseScene);',
+                        'addButton(13, "Unfuse", druidMenuUnfuseScene).hint("解除元素形态与亲和效果，保留当前生命比例。");')
+    menu = menu.replace('outputText(Han.tr("Would you like to also add an aligned elemental to your fusion?","p0"));',
+                        r'''outputText(Han.tr("Would you like to also add an aligned elemental to your fusion?","p0"));
+        outputText("\n\n黄道灌注按当前腐化值提供的伤害加成：\n纯洁元素 +" +
+            (player.playerCorruption2() - player.playerCorruption()) +
+            "%　腐化元素 +" + player.playerCorruption() + "%。");''')
+    helper = r'''private function fusionHint(kind:String, status:StatusEffectType, names:Array):String {
+        var rank:int = player.statusEffectv2(status);
+        var tier:String = rank > 9 ? "primordial" : rank > 6 ? "greater" : rank > 3 ? "adept" : "lesser";
+        var text:String = "融合形态：" + Han.tr(tier + " " + kind, "raceui");
+        var known:Array = [], later:Array = [];
+        var minimum:Array = [1, 1, 5, 6, 8];
+        var ranks:Array = SceneLib.campMakeWinions.ELITE_ELEMENTAL_RANKS;
+        for (var i:int = 0; i < names.length; ++i) {
+            if (!names[i]) continue;
+            var title:String = Han.tr(names[i], "combat");
+            if (rank >= minimum[i]) known.push(title);
+            else later.push(title + Han.scene(ranks[minimum[i]], "Camp/CampMakeWinions"));
+        }
+        text += "\n融合特技：" + known.join("、");
+        if (later.length) text += "\n元素升阶后解锁：" + later.join("、");
+        if (player.hasPerk(PerkLib.SharedPower))
+            text += "\n力量共享：生命上限和伤害倍率 +" + (10 * druidMenuSharedPowerPerkCounting()) + "%。";
+        return text + (player.hasPerk(PerkLib.EclipticInfusion) ? "\n下一步可选择额外融入的元素。" : "\n点击立即融合。");
+    }
+
+    '''
+    return s[:start] + helper + menu + s[end:]
+
+
 def _camp(c, addhan):
     path = c / 'classes/Scenes/Camp.as'
-    s = _pocket_watch(path.read_text('utf-8-sig'))
+    s = _fusion_menu(c, _pocket_watch(path.read_text('utf-8-sig')))
     # The singular verb has a different role in each of these descriptions.
     s = s.replace('outputText(Han.tr("is ","p0"));', 'outputText("也");')
     s = s.replace('(gcc() > 1 ? Han.tr("s are","p0") : Han.tr(" is","p0"))', '"正"')
@@ -548,6 +606,7 @@ def _ascension_points(c, addhan):
 
     path = c / 'classes/CharCreation.as'
     s = path.read_text('utf-8-sig')
+    s = s.replace('"Next", ascensionPermeryMenu,', '"下一页", ascensionPermeryMenu,')
     # Show what "No" actually spends before the irreversible choice.
     for callback in ('ascensionMenu', 'darkAscensionMenu'):
         pos = s.index('addButton(1, "Yes", ' + callback + ').hint("Ascend WITH')

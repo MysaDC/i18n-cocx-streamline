@@ -21,18 +21,34 @@
             return text ? text : "暂无说明。";
         }
 
+        public function mutationResult():String {
+            var tier:int = player.perkv1(this);
+            var title:String = Han.tr(this.name(), "perk");
+            if (tier == 1) return "获得内在突变「" + title + "」（第 1 阶）。";
+            return "内在突变「" + title + "」已升至第 " + tier + " 阶。";
+        }
+
         // Caller loads pReqs for the player's current tier. A first mutation
         // can require a free slot; ranking up normally reuses that slot.
         public function mutationConditions(colored:Boolean):String {
-            var parts:Array = [];
+            var met:Array = [];
+            var missing:Array = [];
             for each (var cond:Object in requirements) {
                 var label:String = cond.type == "custom" && cond.text is String
                     ? Han.tr(cond.text, "playerui") : Han.requirement(cond, player);
-                if (colored) label = (cond.fn(player) ? "[font-green]" : "[font-red]") + label + "[/font]";
-                else if (!cond.fn(player)) label = "未满足：" + label;
-                parts.push(label);
+                if (cond.fn(player)) met.push(label);
+                else missing.push(label);
             }
-            return parts.length ? parts.join("；") : "无额外条件";
+            var lines:Array = [];
+            if (missing.length) {
+                var need:String = "未满足：" + missing.join("；");
+                lines.push(colored ? "[font-red]" + need + "[/font]" : need);
+            }
+            if (met.length) {
+                var done:String = "已满足：" + met.join("；");
+                lines.push(colored ? "[font-green]" + done + "[/font]" : done);
+            }
+            return lines.length ? lines.join("\n") : "无额外条件";
         }
 
         public function treatmentHint(allowed:Boolean, gems:Boolean, doubled:Boolean, stock:int):String {
@@ -46,7 +62,7 @@
             } else {
                 result += "\n尚不满足注射条件。";
             }
-            if (settings.mutationsSpoiler) result += "\n常规条件：" + mutationConditions(false);
+            if (settings.mutationsSpoiler) result += "\n常规注射条件\n" + mutationConditions(false);
             if (allowed || settings.mutationsSpoiler) result += "\n第 " + (tier+1) + " 阶：" + tierText(tier+1);
             return result;
         }

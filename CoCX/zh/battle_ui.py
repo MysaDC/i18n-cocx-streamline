@@ -257,6 +257,8 @@ def _fury(name, text):
 def _combat_ui(text):
     # The skillId is also the save key. Localize only the preview of the slot.
     text = text.replace('+favSkills[i]+', '+Han.tr(Han.tr(favSkills[i],"combat"),"battleui")+')
+    text = text.replace('button(13).show("Manual Mode", function():void {',
+                        'button(13).show(manualMode ? "关闭手动编辑" : "开启手动编辑", function():void {')
     text = text.replace('"Claws", combat.clawsRend', '"撕裂爪击", combat.clawsRend')
     text = text.replace('"Arouse", combat.SingArouse', '"催情曲", combat.SingArouse')
     text = text.replace('"Poison", combat.baseelementalattacks', '"毒素", combat.baseelementalattacks')
@@ -267,10 +269,28 @@ def _combat_ui(text):
     for line in text.splitlines(keepends=True):
         if 'outputText(' in line:
             line = _specialize(line)
-            if 'skillId' in line:
-                line = line.replace('skillId', 'Han.tr(Han.tr(skillId,"combat"),"battleui")').replace('"\'.\\n"', '"”。\\n"')
         lines.append(line)
-    return ''.join(lines)
+    text = ''.join(lines)
+    # Only in manual mode does an ordinary click open the editing menu.
+    # The shortcuts are not available then, even if Shift is held down.
+    begin = text.index('outputText(', text.index('private function favManualMenu('))
+    end = text.index('menu();', begin)
+    text = text[:begin] + r'''outputText("<b>编辑常用栏</b>　" + Han.tr(Han.tr(skillId, "combat"), "battleui") + "\n\n");
+        if (i >= 0) outputText("已放在第 " + (i + 1) + " 格。移除只会腾出栏位，不会遗忘技能。");
+        else if (favCount == 0) outputText("没有常用栏位。请到「其他 → 快捷栏」分配栏位。");
+        else if (favSkills.indexOf(null) < 0) outputText("常用栏已满。请先移除一项，或到「其他 → 快捷栏」增加栏位。");
+        else outputText("选择「加入」会将此项放入常用栏第 " + (favSkills.indexOf(null) + 1) + " 格。");
+        outputText("\n\n「使用」会施放技能或打开对应菜单。\n第一行操作后可继续编辑；第二行操作后会关闭手动编辑，恢复点击即使用。");
+        ''' + text[end:]
+    for action in ('add to', 'remove from'):
+        message = f'Shift+click to {action} favourites'
+        src = rf'Han.tr("\n\n{message}","battleui")'
+        note = r'"\n\n手动编辑已开启，点击选择操作。"'
+        if action == 'add to':
+            note += r' : favSkills.indexOf(null) < 0 ? "\n\n常用栏没有空位。可在「其他 → 快捷栏」调整栏位。"'
+        text = re.sub(r'bd\.toolTipText \+= [^\n]*' + re.escape(message) + r'[^\n]*;',
+                      lambda m: f'bd.toolTipText += (manualMode ? {note} : {src});', text)
+    return text
 
 
 def _breaths(text):
@@ -337,6 +357,58 @@ def _foxflame(text):
     ''' + anchor)
     text = re.sub(r'(, lightupFoxflamePelt, )[^\n;]+?\);', r'\1foxPeltHint(false));', text)
     return re.sub(r'(, extinguishFoxflamePelt\)\.hint\()[^\n;]+?\);', r'\1foxPeltHint(true));', text)
+
+
+def _focus_hints(name, text):
+    # The old and new combat menus check different resources for the same
+    # action. Keep those checks intact and distinguish them from the payment.
+    if name == 'Combat':
+        anchor = 'public function activateSwordIntentAura():void {'
+        text = text.replace(anchor, r'''public function focusUpkeep(sword:Boolean):String {
+        var charge:Number = physicalCost(sword ? 10 : costOfPsychoBarrier());
+        if (player.hasStatusEffect(StatusEffects.AlterBindScroll3) ||
+            player.hasStatusEffect(StatusEffects.AlterBindScroll5) || player.hasPerk(PerkLib.Undeath))
+            charge = 0;
+        var info:String;
+        var cost:String = "疲劳 +" + charge;
+        if (sword) {
+            var first:Boolean = player.hasPerk(PerkLib.SwordImmortalFirstForm);
+            info = "速度 +" + Math.round(player.speStat.core.value * (first ? 0.2 : 0.05)) +
+                "，附加伤害为原伤害的 " + (first ? 125 : 110) + "%。";
+            cost = "魂力 −" + int(10 * soulskillCost() * soulskillcostmulti()) + "、" + cost;
+        } else {
+            var superior:Boolean = player.hasPerk(PerkLib.SuperiorPsychicBarrier);
+            info = "护甲物防和魔防 +" + (superior ? 30 : 10) + "%，体质 +" +
+                Math.round(player.touStat.core.value * (superior ? 0.03 : 0.01)) + "。";
+            if (player.hasPerk(PerkLib.PsychicShield))
+                info += "精神抗性 +" + (player.hasPerk(PerkLib.SuperiorPsychicShield) ? 120 : 40) + " 个百分点。";
+        }
+        return "\n" + info + "\n开启时及每次敌人行动后：" + cost + "。开启当回合也要维持。";
+    }
+
+    ''' + anchor)
+    owner = '' if name == 'Combat' else 'combat.'
+
+    def label(match):
+        block, skill, checks = match.group(0), match[1], match[2]
+        for resource in re.findall(r'bd\.require(\w+)\(', checks):
+            caption = {'Fatigue': '所需剩余耐力', 'Mana': '法力门槛（不扣除）', 'Soulforce': '魂力门槛'}[resource]
+            block += f'\n            bd.toolTipText = bd.toolTipText.replace(Han.tr("\\n{resource} cost: "), "\\n{caption}：");'
+        if skill in ('SwordIntentAA', 'Psycho-Barrier/On'):
+            return block + '\n            bd.toolTipText += ' + owner + 'focusUpkeep(' + (
+                'true' if skill == 'SwordIntentAA' else 'false') + ');'
+        # Telekinetic Grab (including the vampire variant) and Stop Hitting
+        # Yourself call fatigue with USEFATG_MAGIC_NOBM, not useMana.
+        base = '200' if 'requireFatigue(200)' in checks else owner + 'psionicAttacksCostChange(100)'
+        return block + r'''
+            bd.toolTipText += "\n本次疲劳 +" + (player.hasPerk(PerkLib.Undeath) ||
+                player.hasStatusEffect(StatusEffects.AlterBindScroll3) ||
+                player.hasStatusEffect(StatusEffects.AlterBindScroll5) ? 0 : spellCost(''' + base + ')) + "。";'
+
+    text = re.sub(r'bd = buttons\.add\("(SwordIntentAA|Psycho-Barrier/On|Telekinetic Grab|Stop Hitting Yourself)",[^\n]+'
+                  r'((?:\s*bd\.require(?:Fatigue|Soulforce|Mana)\([^\n]+;)+)', label, text)
+    return text.replace('addButton(4, "Release", combat.TelekineticGrabLeggoMyEggo);',
+                        'addButton(4, "Release", combat.TelekineticGrabLeggoMyEggo).hint("解除念力抓取，轮到对手行动。");')
 
 
 def _vampire_hints(text):
@@ -1053,6 +1125,8 @@ def apply(c, patch, addhan, *, extras=True):
             text = ''.join(lines)
         if name in {'PhysicalSpecials', 'MagicSpecials'}:
             text = _venom(text)
+        if name in {'Combat', 'CombatUI', 'MagicSpecials'}:
+            text = _focus_hints(name, text)
         if name == 'MagicSpecials':
             text = _breaths(text)
             text = _foxflame(text)

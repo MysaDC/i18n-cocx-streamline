@@ -38,7 +38,7 @@ def _database(text):
                 (tier ? "[font-green]已获得" : "[font-red]未获得") + "[/font]　" + tier + " / " + mutation.maxLvl + " 阶\n");
             if (settings.mutationsSpoiler && tier < mutation.maxLvl) {
                 mutation.pReqs();
-                outputText((tier ? "升阶条件：" : "获取条件：") + mutation.mutationConditions(true) + "\n");
+                outputText((tier ? "升阶条件\n" : "获取条件\n") + mutation.mutationConditions(true) + "\n");
             }
             if (settings.mutationsSpoiler && player.perkv3(mutation) == 1) outputText("这项突变已强化，属性加成更高。\n");
             if (settings.mutationsSpoiler && settings.imdbDetails) {
@@ -68,7 +68,10 @@ def _clinic(text):
                 GoM == 1 ? player.gems : player.itemCount(useables.E_ICHOR));
             ''' + text[end:]
     text = text.replace('bd.add(mutations.name()', 'bd.add(Han.tr(mutations.name(),"perk")')
-    text = text.replace('+ mutations.name() +', '+ Han.tr(mutations.name(),"perk") +')
+    # costTaker clears the earlier acquisition text, then shows its own
+    # confirmation. Use the same new tier in both places.
+    text = text.replace(r'outputText(Han.scene("\n\n<b>You now have ","NPCs/EvangelineFollower")+ mutations.name() + Han.scene(".</b>","NPCs/EvangelineFollower"));',
+                        r'outputText("\n\n<b>" + mutations.mutationResult() + "</b>");')
     text = text.replace('IMutationsGemsOrMutagen, 1).disableIf(',
                         'IMutationsGemsOrMutagen, 1).hint("每次注射收取 500 颗宝石。现有 " + player.gems + " 颗。").disableIf(')
     return text.replace('IMutationsGemsOrMutagen, 2).disableIf(',
@@ -90,7 +93,10 @@ def apply(c, patch, addhan):
     a = text.index('public function explainBuffs(')
     b = text.index('public function pBuffs(', a)
     text = text[:a] + helpers + '\n        ' + text[b:]
-    text = text.replace('+ mutations.name() +', '+ Han.tr(mutations.name(),"perk") +')
+    text = text.replace('EngineCore.outputText(mutations.evolveText());',
+                        'EngineCore.outputText(Han.tr(mutations.evolveText(),"perk"));')
+    text = text.replace('Han.tr(" <b>Acquired ") + mutations.name() + Han.tr("!</b>")',
+                        '" <b>" + mutations.mutationResult() + "</b>"')
     text = text.replace('+ this.name());', '+ Han.tr(this.name(),"perk"));')
     addhan(path, text)
     for path, fn in [(folder / 'display/PerkMenu.as', _database),

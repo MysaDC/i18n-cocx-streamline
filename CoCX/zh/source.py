@@ -5,7 +5,7 @@ from scenes import apply_scenes, interpolate, joined_output, description_parts, 
 from winions import tamed_names
 from creation import apply_creation
 import geography, discovery_text, settings_ui, player_ui, navigation, mutation_ui, buildings
-import battle_ui, enemy_text, ranged_ui, melee_ui
+import battle_ui, companion_combat, enemy_text, ranged_ui, melee_ui
 import item_display, item_gear, item_shop, item_use, alchemy_ui
 import race_ui, portrait_runtime, body_editor, appearance_text, metamorph_ui, measures, debug_ui
 import services_ak, services_lz, services_s, farm_services, companion_events, calendar_ui, selfcare_ui
@@ -1081,6 +1081,7 @@ settings_ui.apply(c, patch, addhan, extras=extras)
 player_ui.apply(c, patch, addhan)
 mutation_ui.apply(c, patch, addhan)
 battle_ui.apply(c, patch, addhan, extras=extras)
+companion_combat.apply(c, patch, addhan)
 enemy_text.apply(c, patch, addhan)
 navigation.apply(c, patch, addhan, extras=extras)
 buildings.apply(c, patch, addhan)

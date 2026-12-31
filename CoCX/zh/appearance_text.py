@@ -86,7 +86,8 @@ def _tags(c, addhan):
         "colour": function ():* { return Han.partColor(CoC.instance.player.scaleColor); },''')
     s = re.sub(r'return (CoC\.instance\.(?:player|monster)\.skin\.(?:(?:base|coat)\.)?isAre\(.*?\));',
                r'return Han.chineseText ? "" : \1;', s)
-    for expression in ('CoC.instance.player.sheathDescription()', 'CoC.instance.player.weaponOffhandName',
+    for expression in ('CoC.instance.player.sheathDescription()', 'CoC.instance.monster.sheathDescription()',
+                       'CoC.instance.monster.maleFemaleHerm()', 'CoC.instance.player.weaponOffhandName',
                        'SceneLib.combat.weaponRangeAmmo', 'Appearance.hairShortDescription(CoC.instance.player)',
                        'CoC.instance.flags[kFLAGS.CAMP_CABIN_FURNITURE_BED] > 0 ? "bed" : "bedroll"',
                        'CoC.instance.flags[kFLAGS.CAMP_CABIN_PROGRESS] >= 10 ? "cabin" : "tent"'):
@@ -100,11 +101,39 @@ def _tags(c, addhan):
         s = s.replace('return ' + prop + ';',
                       'return (Han.chineseText || Han.onSheet) ? Han.tr(' + prop + ',"item") : ' + prop + ';')
     for word, term in [('cock', '阴茎'), ('dick', '肉棒'), ('prick', '肉棒'), ('head', '龟头')]:
-        original = f'(CoC.instance.player.cocks.length == 1) ? "{word}" : "{word}s"'
-        s = s.replace('return ' + original + ';', f'return Han.chineseText ? "{term}" : ({original});')
+        for subject in ('player', 'monster'):
+            original = f'(CoC.instance.{subject}.cocks.length == 1) ? "{word}" : "{word}s"'
+            s = s.replace('return ' + original + ';', f'return Han.chineseText ? "{term}" : ({original});')
+    s = s.replace('return CoC.instance.monster.plural?"":"s";',
+                  'return Han.chineseText || CoC.instance.monster.plural ? "" : "s";')
     s = re.sub(r'return Utils\.([nN]um2Text)\((CoC\.instance\.player\.(?:tailCount|legCount|statusEffectv1\(StatusEffects\.HydraTailsPlayer\)))\)',
                r'return Han.chineseText ? String(\2) : Utils.\1(\2)', s)
     addhan(path, s)
+
+
+def _beard(c, patch, addhan):
+    # Hair type contributes an optional texture, while the four styles are
+    # indexed by beardStyle. Translate both before joining the color and length.
+    path = c / 'classes/Appearance.as'
+    s = path.read_text('utf-8-sig')
+    start = s.index('public static function beardDescription(')
+    end = s.index('public static function tongueDescription(', start)
+    beard = s[start:end].replace('Han.describe(', 'Han.detail(')
+    beard = beard.replace('description += i_creature.hairColor + " ";',
+                          'description += Han.partColor(i_creature.hairColor) + (Han.chineseText || Han.onSheet ? "" : " ");')
+    beard = beard.replace('description += hairObj.beardDesc || "";',
+                          'description += Han.detail(hairObj.beardDesc || "");')
+    beard = beard.replace('description += beardStyles[i_creature.beardStyle];',
+                          'description += Han.detail(beardStyles[i_creature.beardStyle]);')
+    addhan(path, s[:start] + beard + s[end:])
+    # The alternate location used outputText, so it was printed before
+    # the sentence and even when checking for the presence of a beard.
+    patch('classes/PlayerAppearance.as',
+          ('beardDesc += Han.tr("You have a ") + beardDescript() + " ";',
+           'beardDesc += "你留着" + beardDescript();'),
+          ('beardDesc += Han.tr("covering your ");', 'beardDesc += "，盖住了";'),
+          ('else outputText(Han.tr("chin and cheeks"))', 'else beardDesc += "下巴和两颊";'),
+          ('beardDesc += Han.tr("protruding from your chin");', 'beardDesc += "，从下巴向外翘起";'))
 
 
 def _tails(c, addhan):
@@ -177,6 +206,7 @@ def apply(c, patch, addhan):
     _tag_warnings(patch)
     _tags(c, addhan)
     _warnings(c, addhan)
+    _beard(c, patch, addhan)
     _tails(c, addhan)
     _limbs(patch)
     # Early Chinese builds stored the translated noun. Canonicalize only
@@ -210,11 +240,17 @@ def apply(c, patch, addhan):
            'return (Han.chineseText || Han.onSheet) ? s_coat + "下的" + s_base : s_base + " under " + s_coat;'))
     patch('classes/BodyParts/SkinLayer.as',
           ('return Han.describe(c_adj)+Han.describe(c_color)+Han.describe(desc);',
-           '''if (c_adj == "milky" && c_color == "white") return "乳白色" + Han.describe(desc);
-            if (c_adj == "ashen" && c_color == "sable") return "泛灰的浅沙色" + Han.describe(desc);
-            return Han.describe(c_adj) + Han.partColor(c_color) + Han.describe(desc);'''))
+           '''var surface:String = Han.tr("surface." + desc, "body");
+            if (surface == "surface." + desc) surface = Han.describe(desc);
+            if (c_adj == "milky" && c_color == "white") return "奶白色" + surface;
+            if (c_adj == "ashen" && c_color == "sable") return "泛灰的浅沙色" + surface;
+            var texture:String = c_adj ? Han.skinTexture(c_adj) : "";
+            if (texture && texture.charAt(texture.length - 1) != "的") texture += "的";
+            return texture + Han.partColor(c_color) + surface;'''))
     patch('classes/BodyParts/Hair.as',
           ('Han.describe(creature.hairColor)', 'Han.partColor(creature.hairColor)'),
+          ('Han.partColor(creature.hairColor) + " " + formatDescription(',
+           'Han.partColor(creature.hairColor) + (Han.onSheet || Han.chineseText ? "" : " ") + formatDescription('),
           ('+creature.headjewelryName+', '+Han.describe(creature.headjewelryName)+'),
           ('return getHairLength(creature) + " head";',
            'return Han.describe(getHairLength(creature) + " head");'),
@@ -223,7 +259,8 @@ def apply(c, patch, addhan):
                 return "You have a completely " + getHairLength(creature) + " head, showing only shiny [color] [skin.type].";'''),
           ("(Styles[id].adjective + ' ' || '')", '(Han.describe(Styles[id].adjective) + (Han.onSheet || Han.chineseText ? "" : " "))'))
     patch('classes/BodyParts/Face.as',
-          ('return a + nounPhrase();', 'return a + Han.describe(nounPhrase());'),
+          ('return a + nounPhrase();', 'return (Han.chineseText || Han.onSheet ? "" : a) + Han.describe(nounPhrase());'),
+          ('desc += ".";', 'desc += Han.chineseText || Han.onSheet ? "。" : ".";'),
           ('return "beard";', 'return Han.describe("beard");'),
           ('(Han.onSheet?"，还留着":"and ")', '(Han.onSheet || Han.chineseText ? "，还留着" : "and ")'),
           ('''(Han.onSheet?"，相当英俊":"that's surely handsome")''',

@@ -87,13 +87,18 @@
 			result += "\n\n<b>战斗数据</b>\n";
 			result += "力量 " + strStat.core.value + "　体质 " + touStat.core.value + "　速度 " + speStat.core.value + "　智力 " + intStat.core.value
 				+ "　智慧 " + wisStat.core.value + "　性欲 " + libStat.core.value + "　敏感度 " + sens + "　腐化值 " + cor + "\n";
-			result += "武器：" + Han.enemy(this,weaponName) + "（" + Han.enemy(this,weaponVerb) + "）　攻击 " + weaponAttack + "　价值 " + weaponValue + "\n";
+			var melee:String = Han.enemy(this, weaponName);
+			var move:String = incomingMoveName();
+			result += "武器：" + (melee || "徒手") + (!weaponVerb || move == melee ? "" : "（" + move + "）") +
+				"　攻击 " + weaponAttack + "　价值 " + weaponValue + "\n";
 			if (weaponRangeName && weaponRangeName != "nothing") {
-				result += "远程武器：" + Han.enemy(this,weaponRangeName);
-				if (weaponRangeVerb) result += "（" + Han.enemy(this,weaponRangeVerb) + "）";
+				var ranged:String = Han.enemy(this, weaponRangeName);
+				var shot:String = incomingMoveName(true);
+				result += "远程武器：" + ranged;
+				if (weaponRangeVerb && shot != ranged) result += "（" + shot + "）";
 				result += "　攻击 " + weaponRangeAttack + "　价值 " + weaponRangeValue + "\n";
 			}
-			result += "护甲：" + (armorPerk ? Han.tr(armorPerk,"perk") + " " : "") + Han.enemy(this,armorName)
+			result += "护甲：" + (armorPerk ? Han.tr(armorPerk,"perk") + " " : "") + (Han.enemy(this,armorName) || "无")
 				+ "　物防 " + armorDef + "　魔防 " + armorMDef + "　价值 " + armorValue + "\n";
 			result += "生命值 " + HP + "/" + maxHP() + "　欲望 " + lust + "/" + maxLust() + "　疲劳 " + fatigue + "/" + maxFatigue() + "\n";
 			result += "怒气 " + wrath + "/" + maxWrath() + "　魂力 " + soulforce + "/" + maxSoulforce() + "　法力 " + mana + "/" + maxMana() + "\n";

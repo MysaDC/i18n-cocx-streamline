@@ -8,6 +8,7 @@
 - `settings_ui.py` 处理设置选项及其保存，`ControlText.asinc` 让按键设置和游戏指南按玩家的实际绑定显示键名。`navigation.py` 处理通用提示和存档界面，旧档升级、覆盖警告和补选外观的文本在 `lang/saveupdate.json`。`player_ui.py` 和 `battle_ui.py` 处理玩家及战斗面板的动态文本。
 - `lang/alerts.json` 收录游戏内提示和按钮异常的中文说明。`Han.alertText` 先匹配完整消息，再匹配最长的完整词前缀。场景异常保留原始信息与可用的调用栈，播放器自身的报错由播放器处理。
 - `Han.requirement` 按原版条件对象显示特质、突变和种族阶位要求。可替代体质判定的属性按当前角色取值。特质效果和习得说明在 `lang/perk.json`，原版 `withBuffs` 自动列出的数值不必在正文中重复。
+- `player_ui.py` 的 `_super_perks` 处理超级特质的分页、兑换和职业要求。生存、玄秘、魔法训练的阶位显示取自各自的 `PerkClass.value1`，预览和已学特质共用 `Han.trainingBonus`；英文特质名仍供游戏识别。
 - 突变图鉴和注射菜单共用 `mutation_ui.py`、`MutationText.asinc`。`lang/mutation.json` 用 `MNAME:阶位` 收录 107 种可选突变的 408 条阶位说明。正文列出这一阶的总效果，属性加成按 `buffsForTier` 逐项显示。地狱犬火睾的原版函数只读当前阶位，预览按目标阶位换算。
 - `release_notes.py` 从原版更新日志构建可跳转的版本目录，正文由 `scenes/Changelog.json` 提供，纳入 05 组扫描与构建。
 - `race_ui.py` 与 `RacePhrases.asinc` 负责种族评分、身体条件和阶位加成。两种列表布局使用同一套判定。仅附加版调整肤色、角、翼、皮肤纹样及摧心魔之脑的评分，具体条件见[附加修改清单](CoCX/EXTRAS.txt)。普通恶魔角的 `hornCount` 记录支数，高阶小恶魔角记录英寸数。字段用语在 `lang/raceui.json`。附加版的 `RacePreviewControls.asinc` 负责立绘切换，`RacePortrait.as` 只向模型渲染器提供部件和配色，不调用实际变身逻辑。
@@ -35,11 +36,13 @@
 - `KitsuneText.asinc` 共用于幽林与营地神社、狐珠、秘宝珠、红宝石晶体和沙漠莓的增尾说明。烬狐的种族名用 Kitsumori，旧的部位和存档标识仍用 Kitshoo。
 - `cultivation_ui.py` 从原版提取悟道和练武的层级门槛与进度公式。`CultivationText.asinc` 共用于本体修炼和分身任务，分别列出 8 小时的进度范围和每小时的进度。`navigation.py` 的 `_soul_training` 负责炼魂件数、上限和灵魂修复。悬停提示不进行随机抽取，也不结算修炼。
 - `navigation.py` 的 `_pocket_watch` 从各项合并回调提取要替换的特质和返还点数，只列出角色已拥有的特质。`source.py` 处理元素契约的升阶上限：普通元素阶位表的索引 1 对应 0 阶，升阶判定通过后索引加 1。
+- `navigation.py` 的 `_fusion_menu` 从融合特技的元素表读取招式名，用史诗元素的阶位预览形态与解锁条件。黄道灌注的两种伤害加成按当前腐化值显示。
 - `lang/usehint.json` 按物品 ID 收录 397 条用途说明：315 种消耗品、81 种材料与杂物、调试魔杖。仅查说明时去掉旧 ID 末尾的空格。3 种元素宝珠、4 种魂晶和 2 种身高点心由 `item_use.py` 按特质、回复量和单位设置生成说明。
 - `KeyItemHelp.asinc` 负责关键物品链接和当前数量、进度、改装级别。`lang/keyhint.json` 按原始物品名收录 353 条中文说明，依据 v3 获取、制作、使用和交付逻辑整理；`lang/keyname.json` 单独处理与装备同名的零件等显示名。两份词表都可用 `repack` 更新。
 - 战斗「查看」和调试模式的敌情详查共用 `CoCX/zh/MonsterReport.asinc`。身体部位、底层和外层、主色和副色与编辑器用词一致，也会列出敌人的远程武器。图像键和类名保留原文。
 - `battle_ui.py` 在原版处理完目标抗性后翻译伤害预览，区分每段和合计伤害。消耗说明在 `costDescription` 筛选完资源后生成，按血法师、最后手段、血修、灵质精华等条件区分扣除的资源。四项可升阶魂技的说明列出已用次数和升阶境界。
 - 汲血疗伤和汲血回魔的按钮在 `lang/combat.json` 中按层数命名。`battle_ui.py` 用各按钮传给技能的层数显示基础回复量。强力攻击和强力射击的怒气消耗上限都取决于「强力攻击（Su）」和「风暴冥想」；「强力射击（Su）」影响伤害倍率。
+- `battle_ui.py` 的 `_focus_hints` 区分念力招式的按钮门槛与实际消耗；`companion_combat.py` 在战斗译文接入后补上队友行动、助战伤害和驯兽名册。v3 可手动指挥 1～18 号驯兽，19、20 号只显示状态。
 - `TacticText.asinc` 处理防御、盾击、狂暴升阶、钻魂锥和飞行提示。`ImpactText.asinc` 按突变和对手状态显示物理特技的眩晕条件。钻魂锥从原版读取档位等级和每回合消耗；开战自动升空的资源门槛与手动飞行说明分开显示。
 - `CoCX/zh/SceneConditions.asinc` 处理原版解析器无法识别的特定文案条件，`CoCX/zh/winions.py` 负责仆从名称、分组、资源消耗与升阶提示。
 - 剧情按源码文件隔离：例如 `classes/classes/Scenes/Areas/Lake.as` 对应 `CoCX/zh/scenes/Areas/Lake.json`。Tel'Adre 四家商铺的 XML 叙事在 `CoCX/zh/scenes/XML/teladreshops.json`。
