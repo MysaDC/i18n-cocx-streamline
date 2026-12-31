@@ -78,6 +78,48 @@ _NECKLACE = r'''if (isNothing) return desc;
             return rows.join("\n");'''
 
 
+def _ring_effects(c, addhan):
+    # Player.jewelryAttackModifier / jewelryRangeModifier, CombatMagic and
+    # CombatSoulskills read each slot's effect ID but always use ring 1's
+    # magnitude. Do not change that calculation or equip a preview ring.
+    path = c / 'classes/Items/Jewelry.as'
+    text = path.read_text('utf-8-sig')
+    start = text.index('if (effectId) {', text.index('function effectDescriptionParts('))
+    end = text.index('if (_extraEffectDesc)', start)
+    report = text[start:end]
+    # Fixed crimstone/icestone rings already print their minlust stat buff.
+    # Random rings only carry the retired effect ID, not that stat buff.
+    a = report.index('case RINGEFF_MINLUST:')
+    b = report.index('case RINGEFF_SF:', a)
+    report = report[:a] + """case RINGEFF_MINLUST:
+                        if (this is IDynamicItem)
+                            desc += "这枚随机生成的戒指本身不改变欲望下限。";
+                        else desc = "";
+                        break;
+                    case RINGEFF_FERTILITY:
+                        desc += "仅第 1 格生效。精液产量和储量上限均 +" + effectMagnitude +
+                            "%，受孕能力 +" + effectMagnitude + "，使对方受孕的能力提高 " + effectMagnitude + " 个百分点（上限 100%）。";
+                        break;
+                    """ + report[b:]
+    report = report.replace('list.push([50, desc]);', 'if (desc) list.push([50, desc]);')
+    report = report.replace('case RINGEFF_PURITY:', 'case RINGEFF_PURITY:\n                        desc += "仅第 1 格生效。";')
+    for effect, label in [('ATTACK_POWER', '近战伤害'), ('R_ATTACK_POWER', '远程伤害'),
+                          ('SPELL_POWER', '法术威力'), ('SOUL_POWER', '魂技威力')]:
+        pos = report.index('case RINGEFF_' + effect + ':')
+        a = report.index('desc +=', pos)
+        b = report.index(';', a)
+        report = report[:a] + f'desc += ringPowerText("{label}")' + report[b:]
+    helper = """private function ringPowerText(stat:String):String {
+            var magnitude:Number = game.player.jewelryEffectMagnitude;
+            var current:String = magnitude > 0 ? "+" + magnitude : String(magnitude);
+            return stat + "：放在第 1 格时 +" + effectMagnitude + "%。放在第 2～4 格时按第 1 格戒指的数值计算（当前 " + current + "%）。";
+        }
+
+        """
+    anchor = 'override public function effectDescriptionParts():Array {'
+    addhan(path, (text[:start] + report + text[end:]).replace(anchor, helper + anchor))
+
+
 def _weapon_fit(c, patch):
     # Build the breakpoints from Weapon.attack, independently of the size
     # shown on the item: some massive weapons use the regular scale.
@@ -295,6 +337,7 @@ def apply(c, patch, addhan):
     _aether(c, addhan)
     _ammunition(c, patch)
     _shield(c, patch)
+    _ring_effects(c, addhan)
     _weapon_fit(c, patch)
     _clothing(patch)
     patch('classes/Items/Vehicles.as',
