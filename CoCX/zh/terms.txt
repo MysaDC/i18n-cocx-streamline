@@ -39,4 +39,6 @@ Yara 穿孔工作室：Lethite 仿魂晶，Fertite 孕石，Furrite 兽缘石，
 虚化阶段：Vacant 空虚者，Atarxis 阿塔克西斯，Mortarch 冥主，Mori 莫里。Soulforce Scaring 魂力烙痕。Avelynn 弩和 Evelyn 弩是两把不同的弩。Lumi 的机枪、液压系统、改良弹药配方、自动炮塔、强化人工智能以罗马数字标型号，存档中的 MK 编号不变。
 种族评分与选色：fair 白皙色，milky white 奶白色（旧译乳白色），creamy-white 奶油白。Mindbreaker Brain 摧心魔之脑。
 身体部位：高阶小恶魔角（ARCH_IMP）按长度记录，恶魔角（DEMON）按支数记录。小恶魔翼（IMP）与小型恶魔蝠翼（BAT_LIKE_TINY）是两种翼型。皮肤的 Base pattern 和 Coat pattern 分别称为底层纹样和外层纹样。
-元素特质：Elements of Mareth: Basics／Advanced 玛雷斯元素·基础／进阶，Dao of the Elements 元素之道。诅咒：Weakened 虚弱，Drained 耗竭，Damaged 受损。
+元素特质：Elements of the orthodox Path 正道元素，Elements of Mareth: Basics／Advanced 玛雷斯元素·基础／进阶，Dao of the Elements 元素之道。普通元素占 1 个召唤名额，史诗元素占 2 个。诅咒：Weakened 虚弱，Drained 耗竭，Damaged 受损。
+角色面板：Tone 肌肉度，Thickness 丰满度，Femininity 女性化程度，Undead Metabolism 亡灵代谢。Strengthen Body 强化肉身，Strengthen Magic 强化魔法，Cultivation Manual: Duality 修炼秘籍·两仪。
+血系招式：Vampire Thirst／VampirismSatiety 吸血饱足（以层数计），Health Tap 汲血疗伤，Mana Tap 汲血回魔，Sanguine Strength 鲜血之力，Sanguine Haste 鲜血加速，Blood Web 血网。

@@ -96,7 +96,7 @@ def _storage(patch):
             outputText("次元口袋会消失。" + (player.hasKeyItem("Sky Poison Pearl") >= 0 ?
                 "仍可通过天毒珠取用物品。\n" : "没有天毒珠就无法取用其中的物品。建议先取出需要的物品。\n"));
         if (player.hasPerk(PerkLib.LethiciteConnoisseur)) outputText("失去「魂晶鉴赏家」，返还 1 点特质点。\n");
-        if (player.statusEffectv1(StatusEffects.SoulCohesion) > 0) outputText("灵魂凝聚度将归零。\n");
+            if (player.statusEffectv1(StatusEffects.SoulCohesion) > 0) outputText("灵魂损伤将清零，灵魂凝聚度恢复至 100%。\n");
         addButtonIfTrue(1, "确认赎回", accessDemonicEnergyMenuReSoulYes,'''))
 
 

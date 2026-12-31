@@ -346,6 +346,13 @@ def apply(c, patch, addhan, *, extras=True):
     _cabin_supplies(c, addhan)
     _garden_services(c, addhan)
     _wedding_choices(patch)
+    patch('classes/Scenes/FollowerInteractions.as',
+          ('simpleChoices("Fix Him",',
+           r'''outputText("\n\n答应帮忙：腐化值 −5。交出纯净蜂蜜后，Jojo 会离开营地。\n赶走 Amily：腐化值 +10。");
+    simpleChoices("Fix Him",'''),
+          ('simpleChoices("Stop Her!",',
+           r'''outputText("\n\n说服 Amily 需要 40 点智力，当前为 " + player.inte + "。无论选哪一项，都要花 1 小时。");
+    simpleChoices("Stop Her!",'''))
     # Both answers follow an unfinished line of dialogue. The other
     # conversation only makes the pillow and nap optional, not the closing
     # sentence, which is needed even with silly mode off.
@@ -573,12 +580,28 @@ public function meditateInForest():void {"""),
           (', SceneLib.jojoScene.meditateInForest);', ', SceneLib.jojoScene.meditateInForest).hint(jojoForestHint());'),
           ('doYesNo(meditateInForest, explorer.done);',
            r'outputText("\n\n" + jojoForestHint());' + '\n    doYesNo(meditateInForest, explorer.done);'),
-          ('"Join him in a training session.")',
-           r'"Join him in a training session." + "\n已训练 " + flags[kFLAGS.TIMES_TRAINED_WITH_JOJO] + " 次。"'
-           ' + (player.fatigue >= player.maxOverFatigue() - 150 ? "请先休息，疲劳值须低于 " + (player.maxOverFatigue() - 150) + "。"'
-           ' : player.cor >= 25 + player.corruptionTolerance ? "腐化值须低于 " + (25 + player.corruptionTolerance) + "，请先冥想。" : ""))'),
+          ('"Join him in a training session.")', '"Join him in a training session." + monkTrainingHint(false))'),
+          ('"Join her in a training session.")', '"Join her in a training session." + monkTrainingHint(true))'),
           ('public function jojoFollowerMeditate(doClear:Boolean = true):void {',
-           '''private function jointMeditationHint():String {
+           r'''private function monkTrainingHint(withJoy:Boolean):String {
+    var count:int = flags[kFLAGS.TIMES_TRAINED_WITH_JOJO];
+    var progress:String = "\n已训练 " + count + " 次。";
+    if (!withJoy) {
+        if (player.fatigue >= player.maxOverFatigue() - 150)
+            return progress + "请先休息，疲劳值须低于 " + (player.maxOverFatigue() - 150) + "。";
+        if (player.cor >= 25 + player.corruptionTolerance)
+            return progress + "腐化值须低于 " + (25 + player.corruptionTolerance) + "，请先冥想。";
+    } else progress += "跟 Joy 训练不会增加这个次数。";
+    if (!player.hasPerk(PerkLib.Enlightened)) {
+        if (player.hasPerk(PerkLib.CleansingPalm))
+            return progress + "训练满 15 次且智力达到 70 时，可领悟「悟道」。当前智力：" + player.inte + "。";
+        if (player.hasPerk(PerkLib.ControlledBreath)) return progress + "第 10 次可习得「净化掌」。";
+        return progress + "第 5 次可习得「调息」。";
+    }
+    return progress + "可继续锻炼力量、智力和智慧。";
+}
+
+private function jointMeditationHint():String {
     if (flags[kFLAGS.JOJO_LAST_MEDITATION] == model.time.days)
         return "今天已一起冥想过。再冥想只会平复 30 点欲望。";
     return "平复 30 点欲望。今天第一次一起冥想，还能降低腐化、锻炼属性。"
@@ -590,6 +613,17 @@ public function jojoFollowerMeditate(doClear:Boolean = true):void {'''),
            r'''if (flags[kFLAGS.TIMES_TALKED_WITH_JOJO] < 4)
         outputText("\n\n再交谈 " + (4 - flags[kFLAGS.TIMES_TALKED_WITH_JOJO]) + " 次，就能讲起自己的出身并请教武艺。");
     addButton(0, "Village", jojoTalkVillage)'''))
+
+    # All three consultations take the same time, but only the alchemist
+    # advances the quest. The other conversations then become unavailable.
+    for scene, npc, clue in (
+        ('JojoScene', 'JoJo', '问问武僧，能不能用咒文净化蛛人卵。'),
+        ('ArianScene', 'Arian', '问问 Arian，能不能用法术净化蛛人卵。'),
+        ('Rathazul', 'Rathazul', '请 Rathazul 想办法净化蛛人卵。谈妥后，其他同伴的相关话题将关闭。'),
+    ):
+        callback = f', TyrantiaEggQuest{npc})'
+        patch(f'classes/Scenes/NPCs/{scene}.as',
+              (callback + ';', callback + f'.hint("{clue}耗时 15 分钟。");'))
 
     # Only the age panel hardcodes the default name. Use the same parser
     # field as the greetings so the chosen name survives save/load.
@@ -636,7 +670,40 @@ public function jojoFollowerMeditate(doClear:Boolean = true):void {'''),
     if (form == 3) outputText("面容英俊，下颌方正，胸膛平坦。他的阴茎长 " + Han.dimension(15) + "，正满怀期待地渗着前液，等你随意摆布。");
     ''' + source[end:])
 
+    # The request at breakfast and the postponed trip use the same timer.
+    trip = '.hint("Marble 会离营探亲，约 10 天后才会有消息。若正与她同睡，之后需要重新邀请。")'
+    patch('classes/Scenes/NPCs/MarblePurification.as',
+          (',"Go",marbleFamilyGo);', ',"Go",marbleFamilyGo)' + trip + ';'),
+          (',"Stay",stayHereAndDontGoGetYerSisterShesABitch);',
+           ',"Stay",stayHereAndDontGoGetYerSisterShesABitch).hint("暂缓探亲。之后可以在营地找 Marble 选择「回家探亲」。");'))
+
+    # Below four, timeChange increments the same counter twice per hour
+    # for purified Marble. Nursing and the milking stall reset it together.
     patch('classes/Scenes/NPCs/MarbleScene.as',
+          (', marblePurification.marbleFamilyGo);', ', marblePurification.marbleFamilyGo)' + trip + ';'),
+          (', marblePurification.nursingFromPureMarble);',
+           ''', marblePurification.nursingFromPureMarble)
+            .hint(flags[kFLAGS.MARBLE_TIME_SINCE_NURSED_IN_HOURS] < 4 ? marbleMilkWait()
+                : "直接喝奶，耗时 1 小时。可恢复 20% 生命，减轻 30 点疲劳，欲望 +15。与「挤奶」共用 2 小时的恢复期。");'''),
+          ('private function marbleTalkOverhaul():void {',
+           '''private function marbleMilkWait():String {
+    var left:int = Math.ceil((4 - flags[kFLAGS.MARBLE_TIME_SINCE_NURSED_IN_HOURS]) / 2);
+    return "还得等 " + left + " 小时才有足够的奶。";
+}
+
+private function marbleTalkOverhaul():void {'''),
+          (', milkMarble);',
+           ''', milkMarble).hint("陪 Marble 去 Whitney 的农场挤奶。"
+                + (flags[kFLAGS.MARBLE_PURIFICATION_STAGE] >= 5 ? "挤奶后得等她重新产奶，才能再选「喝奶」。" : ""));'''),
+          ('"Visit her later... maybe when she\'s horny enough and not milked for some time?");',
+           '''flags[kFLAGS.MARBLE_PURIFICATION_STAGE] >= 5 ? marbleMilkWait()
+            : "Marble 的欲望须达到 20，当前为 " + Math.floor(flags[kFLAGS.MARBLE_LUST]) + "。");'''),
+          (', gotMilk);', ', gotMilk).hint("取一瓶奶放进背包，不会重置「喝奶」和「挤奶」的等待时间。");'),
+          (', marbleGathered)', ', marbleGathered).hint("领取 Marble 找到的物品，耗时 5 分钟。")'),
+          ('"Marble doesn\'t have anything for you yet.");',
+           '''"Marble doesn't have anything for you yet." +
+                (player.hasStatusEffect(StatusEffects.MarbleItemCooldown)
+                    ? "还需 " + player.statusEffectv1(StatusEffects.MarbleItemCooldown) + " 小时，之后才有机会找到新礼物。" : ""));'''),
           # approxHeight is also used by the next dialogue branch. Do
           # not translate that variable until it reaches the text window.
           ('outputText(approxHeight + " ");',

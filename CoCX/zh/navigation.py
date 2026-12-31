@@ -1,5 +1,6 @@
 """Shared controls and browser-specific instructions, after the scene pass."""
 import re
+from cultivation_ui import clone_text, study_text
 from scenes import joined_output
 
 
@@ -205,9 +206,41 @@ def _cheats(c, addhan):
     addhan(path, s)
 
 
+def _pocket_watch(s):
+    # The menu tests only the prerequisite, not every perk that the watch
+    # replaces. Read the removals and refund from each v3 callback.
+    start = s.index('public function mainPagePocketWatch(')
+    end = s.index('private function mainPagePocketWatchDaoOfTheElementsPerkLayer1(', start)
+    menu = s[start:end].replace('"Next", mainPagePocketWatch, page + 1', '"下一页", mainPagePocketWatch, page + 1')
+    helper = r'''private function watchHint(replaced:Array, points:int):String {
+        var names:Array = [];
+        for each (var perk:PerkType in replaced) {
+            if (player.hasPerk(perk)) names.push(Han.tr(perk.name(), "perk"));
+        }
+        return "返还 " + points + " 点特质点。" +
+            (names.length ? "\n将替换：" + names.join("、") + "。" : "");
+    }
+
+    '''
+    for match in re.finditer(r'private function (mainPagePocketWatch\w+)\(\):void \{(.*?)\n\s*\}', s[end:], re.S):
+        action, body = match.groups()
+        removed = re.findall(r'player\.removePerk\((PerkLib\.\w+)\);', body)
+        refund = re.search(r'player\.perkPoints(?:\+\+| \+= (\d+));', body)
+        if not removed or not refund:
+            continue
+        hint = 'watchHint([' + ', '.join(removed) + '], ' + (refund[1] or '1') + ')'
+        if action.endswith('DaoOfTheElementsPerkLayer1'):
+            # addButtonIfTrue supplies the reason instead when disabled.
+            menu = re.sub(r'(addButtonIfTrue\([^\n]+, ' + action + r', [^\n]+)\);',
+                          r'\1, ' + hint + ');', menu)
+        else:
+            menu = menu.replace(', ' + action + ')', ', ' + action + ').hint(' + hint + ')')
+    return s[:start] + helper + menu + s[end:]
+
+
 def _camp(c, addhan):
     path = c / 'classes/Scenes/Camp.as'
-    s = path.read_text('utf-8-sig')
+    s = _pocket_watch(path.read_text('utf-8-sig'))
     # The singular verb has a different role in each of these descriptions.
     s = s.replace('outputText(Han.tr("is ","p0"));', 'outputText("也");')
     s = s.replace('(gcc() > 1 ? Han.tr("s are","p0") : Han.tr(" is","p0"))', '"正"')
@@ -320,29 +353,9 @@ def _camp(c, addhan):
     s = re.sub(r'outputText\(Han\.tr\("You pick up one of your empty pill bottles[^\n]+',
                'outputText("你把 10 枚" + Han.tr(pills.longName,"item") + "装进空丹瓶，盖紧瓶塞，收进背包。");', s)
 
-    # The clone's effect is zero-based; the roster and buttons are one-based.
-    s = re.sub(r'Soulforce\.daos(?:not)?\[\w+\]\[0\]', r'Han.scene(\g<0>,"Soulforce")', s)
-    s = s.replace('"Contempl. (" + (clone + 1) + ")"', '"分身 " + (clone + 1)')
-    s = s.replace('"Task your clone (" + (clone + 1) + ") with contemplating one of the Daos you know."',
-                  '"派分身 " + (clone + 1) + " 参悟你已掌握的道。"')
-    s = s.replace('"Req. fully formed clone (" + (clone + 1) + ")."',
-                  '"分身 " + (clone + 1) + " 尚未成形。"')
-    s = s.replace('Han.tr("Maybe your clone (","p0")+clone+") could contemplate one of the Daos you know while you adventure outside the [camp]? But which one should it be?"',
-                  '"你离开[camp]外出冒险时，想让分身 " + (clone + 1) + " 参悟哪一种道？"')
-    for suffix, phrase in [('this Dao.', '正在参悟此道。'), ('this.', '正在修习这一项。')]:
-        s = s.replace('"Your clone ("+clone+") is currently contemplating ' + suffix + '"',
-                      '"分身 " + (clone + 1) + " ' + phrase + '"')
-    s = s.replace('"Your clone ("+clone+") is currently not contemplating any Dao."',
-                  '"分身 " + (clone + 1) + " 目前没有参悟任何道。"')
-    s = s.replace('"You need to regain your power before you can create another clone. Unrecovered levels: " + player.negativeLevel',
-                  '"先恢复损失的等级才能再创造分身。尚未恢复：" + player.negativeLevel + " 级。"')
-    s = s.replace('"You cannot have more than " + maximumClonesCount() + " clone" + (maximumClonesCount() > 1 ? "s" : "") + " right now."',
-                  '"目前最多只能拥有 " + maximumClonesCount() + " 个分身。"')
-    s = s.replace('"You cannot have more than " + maximumClonesCount() + " clones."',
-                  '"最多只能拥有 " + maximumClonesCount(true) + " 个分身。"')
     for text in [r'"\"<i>Good night, sis.</i>\"\n\n"', r'"\"<i>Good night.</i>\"\n\n"']:
         s = s.replace(text, 'Han.tr(' + text + ',"p0")')
-    addhan(path, s)
+    addhan(path, clone_text(s))
 
 
 def _soul_training(c, addhan):
@@ -566,6 +579,7 @@ def apply(c, patch, addhan, *, extras=True):
     _save_updates(c, addhan)
     _cheats(c, addhan)
     _camp(c, addhan)
+    study_text(c, addhan)
     _ascension_points(c, addhan)
     _training_perk(c, addhan)
     if extras:

@@ -15,6 +15,11 @@ def apply(c, patch, addhan, *, extras=True):
                '"继续收这种蛋，保留库存和当前进度。" : "每 7 天留一枚。更换蛋种会清空未领的蛋，并重新计时。");'),
               ('selected.toLowerCase()', 'Han.tr(eggTypes[eggColors.indexOf(selected)].shortName,"item")'))
 
+    patch('classes/Scenes/NPCs/SophieFollowerScene.as',
+          (',kissSophieRecruitment);', ',kissSophieRecruitment).hint("回应 Sophie 的心意。之后还可以决定是否让她留下。");'),
+          (',getOutSophieRecruitment);', ',getOutSophieRecruitment).hint("让 Sophie 回高山去。以后她不会再主动来营地请求留下。");'),
+          (',sophieRecruitmentFinale);', ',sophieRecruitmentFinale).hint("邀请 Sophie 入住营地，之后可以在「追随者」菜单中找到她。");'))
+
     # v3 used only the Bimbo array, leaving regular Sophie’s eggs uncollectable.
     # The collection screen and takeItems share this single lookup.
     if extras:

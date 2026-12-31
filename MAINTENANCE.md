@@ -3,7 +3,7 @@
 所有相对路径均从 [CoCX/zh](CoCX/zh) 开始。改译一处文本时，先判断它来自场景、通用系统短语，还是由界面代码按运行状态拼接。位置键和构建方式见 [README](README.md)。
 
 - 系统词典、成就和术语：`CoCX/zh/lang/`、`CoCX/zh/terms.txt`。地点、地图和按钮的显示词表分别是 `geography.json`、`map.json` 和 `buttons.json`。人名通常保留原文。
-- `geography.py` 按原版房间标题、通行条件和领奖条件生成地图图例与任务提示。地点菜单和探索地图的提示区分直达、继续探索和返营。主线、支线和公会日志分别在 `MainQuestJournal.asinc`、`SideQuestJournal.asinc` 和 `GuildJournal.asinc`；`discovery_text.py` 按当前存档列出成就及图鉴进度。
+- `geography.py` 按原版房间标题、通行条件和领奖条件生成地图图例与任务提示。地点菜单和探索地图的提示区分直达、继续探索和返营。主线、支线和公会日志分别在 `MainQuestJournal.asinc`、`SideQuestJournal.asinc` 和 `GuildJournal.asinc`。蜂巢、凤凰塔和河流地下城的下一步提示按当前楼层、同伴进度及关键物品生成。`discovery_text.py` 按当前存档列出成就及图鉴进度。
 - `geography.py` 从上游「寻敌Ⅰ」读取解锁等级，将 `CaveHunt.asinc` 接入诡秘洞窟。只有普通战后菜单能进入摧心招揽的敌人才参与抽取。拜物教众先设置原有子类型再创建敌人，招揽与进化仍由战后回调结算。
 - `settings_ui.py` 处理设置选项及其保存，`ControlText.asinc` 让按键设置和游戏指南按玩家的实际绑定显示键名。`navigation.py` 处理通用提示和存档界面，旧档升级、覆盖警告和补选外观的文本在 `lang/saveupdate.json`。`player_ui.py` 和 `battle_ui.py` 处理玩家及战斗面板的动态文本。
 - `lang/alerts.json` 收录游戏内提示和按钮异常的中文说明。`Han.alertText` 先匹配完整消息，再匹配最长的完整词前缀。场景异常保留原始信息与可用的调用栈，播放器自身的报错由播放器处理。
@@ -33,11 +33,13 @@
 - `melee_ui.py` 和 `ranged_ui.py` 分别从 `Combat.basemeleeattacks`、`Combat.fireBow` 提取攻击次数的计算式。`MeleeText.asinc` 和 `RangeText.asinc` 只在局部变量中预估次数，不执行攻击或消耗资源。
 - 玩家近战战报按 `lang/combat.json` 的整句翻译，`enemy_text.py` 单独处理敌方出招和防御结果。`lang/status.json` 中驯兽、公会委托和资源点的括注与原版状态值的顺序对应。
 - `KitsuneText.asinc` 共用于幽林与营地神社、狐珠、秘宝珠、红宝石晶体和沙漠莓的增尾说明。烬狐的种族名用 Kitsumori，旧的部位和存档标识仍用 Kitshoo。
-- `navigation.py` 的 `_soul_training` 复用原版炼魂件数、修炼上限和灵魂修复公式。悬停只计算预估值；冥想后才会累积进度和结算「修行之道」。
+- `cultivation_ui.py` 从原版提取悟道和练武的层级门槛与进度公式。`CultivationText.asinc` 共用于本体修炼和分身任务，分别列出 8 小时的进度范围和每小时的进度。`navigation.py` 的 `_soul_training` 负责炼魂件数、上限和灵魂修复。悬停提示不进行随机抽取，也不结算修炼。
+- `navigation.py` 的 `_pocket_watch` 从各项合并回调提取要替换的特质和返还点数，只列出角色已拥有的特质。`source.py` 处理元素契约的升阶上限：普通元素阶位表的索引 1 对应 0 阶，升阶判定通过后索引加 1。
 - `lang/usehint.json` 按物品 ID 收录 397 条用途说明：315 种消耗品、81 种材料与杂物、调试魔杖。仅查说明时去掉旧 ID 末尾的空格。3 种元素宝珠、4 种魂晶和 2 种身高点心由 `item_use.py` 按特质、回复量和单位设置生成说明。
 - `KeyItemHelp.asinc` 负责关键物品链接和当前数量、进度、改装级别。`lang/keyhint.json` 按原始物品名收录 353 条中文说明，依据 v3 获取、制作、使用和交付逻辑整理；`lang/keyname.json` 单独处理与装备同名的零件等显示名。两份词表都可用 `repack` 更新。
 - 战斗「查看」和调试模式的敌情详查共用 `CoCX/zh/MonsterReport.asinc`。身体部位、底层和外层、主色和副色与编辑器用词一致，也会列出敌人的远程武器。图像键和类名保留原文。
 - `battle_ui.py` 在原版处理完目标抗性后翻译伤害预览，区分每段和合计伤害。消耗说明在 `costDescription` 筛选完资源后生成，按血法师、最后手段、血修、灵质精华等条件区分扣除的资源。四项可升阶魂技的说明列出已用次数和升阶境界。
+- 汲血疗伤和汲血回魔的按钮在 `lang/combat.json` 中按层数命名。`battle_ui.py` 用各按钮传给技能的层数显示基础回复量。强力攻击和强力射击的怒气消耗上限都取决于「强力攻击（Su）」和「风暴冥想」；「强力射击（Su）」影响伤害倍率。
 - `TacticText.asinc` 处理防御、盾击、狂暴升阶、钻魂锥和飞行提示。`ImpactText.asinc` 按突变和对手状态显示物理特技的眩晕条件。钻魂锥从原版读取档位等级和每回合消耗；开战自动升空的资源门槛与手动飞行说明分开显示。
 - `CoCX/zh/SceneConditions.asinc` 处理原版解析器无法识别的特定文案条件，`CoCX/zh/winions.py` 负责仆从名称、分组、资源消耗与升阶提示。
 - 剧情按源码文件隔离：例如 `classes/classes/Scenes/Areas/Lake.as` 对应 `CoCX/zh/scenes/Areas/Lake.json`。Tel'Adre 四家商铺的 XML 叙事在 `CoCX/zh/scenes/XML/teladreshops.json`。

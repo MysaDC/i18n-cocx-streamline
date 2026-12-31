@@ -1,10 +1,10 @@
 		private function chooseEndowment():void {
 			var gifts:Array = [
-				{name:"力量", gain:setEndowmentStrength, detail:"力量倍率 +50%，肌肉紧实度 +7，丰腴度 +3。近战更有力，也更容易挣脱擒抱。"},
-				{name:"体质", gain:setEndowmentToughness, detail:"体质倍率 +50%，肌肉紧实度与丰腴度各 +5。提高生命上限，选定后补满生命值。"},
-				{name:"速度", gain:setEndowmentSpeed, detail:"速度倍率 +50%，肌肉紧实度 +10。更擅长闪避、追击和逃跑。"},
-				{name:"智力", gain:setEndowmentSmarts, detail:"智力倍率 +50%，丰腴度 −5。增强法术威力，利于操作机械。"},
-				{name:"智慧", gain:setEndowmentWise, detail:"智慧倍率 +50%，丰腴度 −5。更善于驾驭魂力、施展魂技。"},
+				{name:"力量", gain:setEndowmentStrength, detail:"力量倍率 +50%，肌肉度 +7，丰满度 +3。近战更有力，也更容易挣脱擒抱。"},
+				{name:"体质", gain:setEndowmentToughness, detail:"体质倍率 +50%，肌肉度与丰满度各 +5。提高生命上限，选定后补满生命值。"},
+				{name:"速度", gain:setEndowmentSpeed, detail:"速度倍率 +50%，肌肉度 +10。更擅长闪避、追击和逃跑。"},
+				{name:"智力", gain:setEndowmentSmarts, detail:"智力倍率 +50%，丰满度 −5。增强法术威力，利于操作机械。"},
+				{name:"智慧", gain:setEndowmentWise, detail:"智慧倍率 +50%，丰满度 −5。更善于驾驭魂力、施展魂技。"},
 				{name:"性欲", gain:setEndowmentLibido, detail:"性欲倍率 +50%。每小时由性欲引起的欲望自然增长量额外提高 25%。"},
 				{name:"敏感", gain:setEndowmentTouch, detail:"敏感度 +50，更容易受到触碰和某些法术的影响。"},
 				{name:"淫荡", gain:setEndowmentPerversion, detail:"腐化值 +5。部分剧情所需的腐化值降低，并非所有腐化增长都会加快。"}

@@ -296,8 +296,8 @@ def display_site(scope, key, prefix, suffix, stack):
         return True
     if scope == 'Areas/Lake/GooGirl' and re.search(r'\breturn\s*$', prefix):
         return True
-    if scope in ('Areas/VolcanicCrag', 'Areas/Ashlands') and re.search(
-            r'\bintroOreMerchant\s*[(,]\s*$',prefix):
+    if scope.startswith('Areas/') and re.search(
+            r'\bsalamanderOreMerchants\.introOreMerchant\s*[(,]\s*$', prefix):
         return True  # area is used only in the peddler's opening line
     if scope == 'Areas/VolcanicCrag/LavaHotspring' and re.search(r'\btempstr\s*\+=[^;\n]*$',prefix):
         return True
@@ -670,8 +670,11 @@ def interpolate(s, scope):
                 rest = re.match(r'(?:,"(?:combat|p0)")?\)\s*',line[m.end():])
                 if rest and DESCRIPTOR.match(line,m.end()+rest.end()):
                     literal = literal[:-1].rstrip(' ') + literal[-1]
-            if scope is not None and literal in ('"s"', '"es"') and (line[:m.start()].rstrip().endswith(('+','?',':')) or
-                                             re.search(r'cockMultiple\(\s*""\s*,\s*$',line[:m.start()])):
+            # Some split plural endings also carry the space before the
+            # next English word. Only drop them in translated expressions.
+            if scope is not None and re.fullmatch(r'"e?s[ \t]*"', literal) and (
+                    line[:m.start()].rstrip().endswith(('+', '?', ':')) or
+                    re.search(r'cockMultiple\(\s*"[ \t]*"\s*,\s*$', line[:m.start()])):
                 literal = '""'
             elif scope is not None and re.fullmatch(r'"[.!?](?:\\[rn])*"',literal):
                 literal = '"' + {'.':'。','!':'！','?':'？'}[literal[1]] + literal[2:]
@@ -1162,7 +1165,7 @@ def apply_scenes(home, classes, save, *, extras=True):
             s = s.replace('if (plot > 0) {', 'if (plot > 0) {\n\t\t\toutputText("收获：" + Han.scene(IngredientName,"Camp/Garden") + " ×5。");')
             s = s.replace('count *= 3;\n\t\tswitch (Item2) {',
                           r'''count *= 3;
-        outputText("\n\n药剂袋第 " + Item2 + " 格：" + Han.scene(resultName,"Camp/Garden") + " ×" + count + "。");
+        outputText("\n\n本次存入药剂袋第 " + Item2 + " 格：" + Han.scene(resultName,"Camp/Garden") + " ×" + count + "。");
         switch (Item2) {''')
         if scope == 'Areas/HighMountains/MinervaScene':
             # These two lines are marked "If balls" and "If dick" in v3.

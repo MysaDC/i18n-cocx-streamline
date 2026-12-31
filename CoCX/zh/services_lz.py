@@ -11,7 +11,15 @@ def hive_construction(patch):
         hint = (f'({room}Timeout < 0 ? "(Not enough sizzterz born yet)" + BeesHatched + " / " + ({limit} + 1) + " 只蜂娘。"'
                 f' : "(Not enough time passed yet)" + {room}Timeout + " 小时。")')
         hints.append((old, hint))
-    patch('classes/Scenes/NPCs/TifaHive.as', *hints)
+    patch('classes/Scenes/NPCs/TifaHive.as', *hints,
+          ('"Craft",   amberforgeCraft);',
+           '"打造", amberforgeCraft).hint("用甲壳片和宝石打造武器、盾牌或护甲。部分配方还需要花妖蜜。选定后耗时 1 小时。");'),
+          ('"Upgrade", amberforgeUpgrade);',
+           '''"强化", amberforgeUpgrade)
+        .hint("从背包中选择一件可强化的蜂巢装备。品质提高 1 级，最高 " + BEE_ITEM_UPGRADE_MAXLVL
+            + " 级。耗时 1 小时。消耗 " + BEE_ITEM_UPGRADE_BEEHONY + " 瓶巨蜂蜜、"
+            + BEE_ITEM_UPGRADE_RAUNECT + " 瓶花妖蜜和 " + BEE_ITEM_UPGRADE_GEMS
+            + " 颗宝石。宝石余额须高于标价。");'''))
 
     patch('classes/Scenes/NPCs/TifaFollower.as',
           ('addButton(1, "Talk", tifaMainMenuTalk);',
@@ -21,16 +29,66 @@ def hive_construction(patch):
             : "蜂巢还需 " + SceneLib.tifaHive.HiveTimeout + " 小时建成。");"""))
 
 
+def zenji_training(patch):
+    # The three physical exercises are also available before recruitment.
+    # In camp Zenji increments the repetition counter *before* trainStat.
+    hints = [
+        ('public function part2TrollEncounterTrain():void {',
+         r'''private function zenjiLesson(stat:String, current:Number, repetitions:int, fieldGain:int, inCamp:Boolean):String {
+    var limit:Number = player.trainStatCap(stat, inCamp ? 100 : 90);
+    var gain:Number = inCamp ? 4 - Math.min(3, repetitions + 1) : fieldGain;
+    var text:String = "训练值：" + current + " / " + limit + "。";
+    if (!inCamp && player.fatigue > player.maxOverFatigue() * 0.5)
+        return text + "疲劳超过 " + Math.floor(player.maxOverFatigue() * 0.5) + "，这次训练会失败。"
+            + (flags[kFLAGS.ZENJI_PROGRESS] < 7 && flags[kFLAGS.ZENJI_PERSPECTIVE_ON_PLAYER] > 0 ? "Zenji 对你的评价也会降低。" : "");
+    if (current >= limit) text += "已达本项训练上限。";
+    else text += "本次可增加 " + Math.min(gain, limit - current) + " 点。";
+    if (!inCamp) return text + (flags[kFLAGS.ZENJI_PROGRESS] < 7 && flags[kFLAGS.ZENJI_PERSPECTIVE_ON_PLAYER] < 100 ? "Zenji 对你的评价会提高。" : "");
+    var sessions:int = player.statusEffectv3(StatusEffects.ZenjiTrainingsCounters2);
+    if (sessions < 30) {
+        var milestone:int = sessions < 5 ? 5 : sessions < 15 ? 15 : 30;
+        text += "\n再练 " + (milestone - sessions) + " 次任意项目，可获得「Zenji 的影响 "
+            + (milestone == 5 ? 1 : milestone == 15 ? 2 : 3) + "」。";
+    }
+    return text;
+}
+
+public function part2TrollEncounterTrain():void {'''),
+        (', part2TrollEncounterTrain);',
+         ''', part2TrollEncounterTrain).hint("从力量、体质和速度中选练一项。疲劳不能超过 "
+            + Math.floor(player.maxOverFatigue() * 0.5) + "，当前为 " + player.fatigue + "。");'''),
+        ('"Train with Zenji to increase your stats.");',
+         '''"Train with Zenji to increase your stats." + "同一项目的训练值首次最多增加 3 点，第二次 2 点，此后每次 1 点。"
+            + (player.fatigue >= player.maxOverFatigue() * 0.75 ? "疲劳过高，请先休息。" : ""));'''),
+    ]
+    for i, (lesson, stat, gain) in enumerate((('Strength', 'str', 2), ('Toughness', 'tou', 1),
+                                              ('Speed', 'spe', 2), ('Intelligence', 'int', 0),
+                                              ('Wisdom', 'wis', 0))):
+        args = f'"{stat}", player.{stat}Stat.train.value'
+        if gain:
+            field = f', part2TrollEncounterTrain{lesson})'
+            hints.append((field + ';', f'{field}.hint(zenjiLesson({args}, 0, {gain}, false));'))
+        camp = f', followerZenjiMainCampMenuTraining{lesson})'
+        count = f'player.statusEffectv{i % 3 + 1}(StatusEffects.ZenjiTrainingsCounters{i // 3 + 1})'
+        hints.append((camp + ';', f'{camp}.hint(zenjiLesson({args}, {count}, 0, true));'))
+    patch('classes/Scenes/NPCs/ZenjiScenes.as', *hints)
+
+
 def apply(c, patch, addhan, *, extras=True):
     hive_construction(patch)
-    # Zenji's stored 15/24/32 represents half-inches. A refusal does not
-    # spend the selected item. The two separate tusk states use whole inches.
+    zenji_training(patch)
+    # The wedding line has a closing italic tag only. Keep the original
+    # lookup key intact and complete the span at the call site.
+    reply = r'"\"Ah! [name]... D-don’t stop…</i>\" Zenji moans.\n"'
     patch('classes/Scenes/NPCs/ZenjiScenes.as',
+          (reply, '"<i>" + ' + reply),
           ('"Nightwatch", loverZenjiNightWatch).hint("Toggle Zenji’s night watch on or off.");',
            'ZenjiNightWatch == 0 ? "Nightwatch" : "停止守夜", loverZenjiNightWatch)'
            '.hint(ZenjiNightWatch == 0 ? "Toggle Zenji’s night watch on or off." : "让 Zenji 夜里休息，不必再看守营地。");'),
           ('addButton(3, "Leave him", loverZenjiShowoffYesLeaveHim);',
            'addButton(3, "让他自理", loverZenjiShowoffYesLeaveHim);'),
+          # Stored lengths are in half-inches; the two tusk states use
+          # whole inches. A refusal does not spend the selected item.
           ('public function loverZenjiGiveItem():void {',
            r'''private function zenjiGiftSize(grow:Boolean, tusks:Boolean):String {
             var current:Number = tusks ? player.statusEffectv4(StatusEffects.ZenjiModificationsList)
@@ -200,6 +258,11 @@ def apply(c, patch, addhan, *, extras=True):
            'addButton(1, "StayHidden", TyrantiaLetDieYouMonster).hint("不出手相救。Tyrantia 会死在这里，之后无法再招募她。");'),
           ('addButton(3, "JumpIn", TyrantiaSaveFight);',
            'addButton(3, "JumpIn", TyrantiaSaveFight).hint("冲出掩体，和 Tyrantia 并肩迎战恶魔群。");'),
+          (', talkHerKids);',
+           ''', talkHerKids).hint("谈谈组建家庭的事，耗时 15 分钟。"
+                + (player.hasStatusEffect(StatusEffects.CampRathazul)
+                    ? "之后可找 Rathazul 商量怎样净化蛛人卵。"
+                    : "需要 Rathazul 在营地才能继续。等他入营后，再和 Tyrantia 聊一次。"));'''),
           ('addButton(2, "FightStyle", repeatEncounterBattlefieldTalkFightingStyle);',
            '''addButton(2, "FightStyle", repeatEncounterBattlefieldTalkFightingStyle)
                 .hint("好感度超过 30% 时，她才愿意传授战斗心法。当前好感度：" + TyrantiaAffectionMeter + "%。");'''),

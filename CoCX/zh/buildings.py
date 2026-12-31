@@ -35,6 +35,11 @@ def _upgrades(text):
     }
     text = re.sub(r'(, (' + '|'.join(hints) + r')\)\.hint\()[^\n;]*\);',
                   lambda m: m[1] + hints[m[2]] + ');', text)
+    # The supply callbacks print after adding the haul but before discarding
+    # the excess. Show how much of this delivery fits, not the gross haul.
+    text = re.sub(r'(outputText\(Han\.scene\("<b>\(\+","Camp/CampUpgrades"\) \+ )amount'
+                  r'(?= \+ [^\n]*?Math\.min\((CampStatsAndResources\.\w+),(checkMaterialsCap\w+\(\))\))',
+                  r'\1storedAmount(amount, \2, \3)', text)
     anchor = 'public function buildmisc1Menu():void'
     return text.replace(anchor, helper + '\n    ' + anchor)
 
@@ -100,9 +105,9 @@ def _fishery(text):
         var gross:int = FisheryWorkersCount() * (flags[kFLAGS.CAMP_UPGRADES_FISHERY] >= 2 ? 6 : 5);
         var text:String = "存鱼：" + flags[kFLAGS.FISHES_STORED_AT_FISHERY] + " 条　人手：" +
             crew.length + "/" + FisheryMaxWorkersCount() + (crew.length ? "（" + crew.join("、") + "）" : "");
-        text += "\n每日捕获 " + gross + " 条";
-        if (flags[kFLAGS.CEANI_FOLLOWER] > 0) text += "，先给 Ceani 留出至多 5 条";
-        text += "，入库 " + Math.max(0, FisheryDailyProduction()) + " 条。";
+        text += "\n按目前的人手，每天午夜可捕到 " + gross + " 条";
+        if (flags[kFLAGS.CEANI_FOLLOWER] > 0) text += "，留给 Ceani " + Math.min(gross, 5) + " 条";
+        text += "，净入库 " + Math.max(0, FisheryDailyProduction()) + " 条。";
         if (crew.length < FisheryMaxWorkersCount()) text += "\n可在营地找 Aurora 或 Izma 安排捕鱼。";
         return text;
     }

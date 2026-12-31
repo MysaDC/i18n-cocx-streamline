@@ -623,11 +623,14 @@ if (root/'scenes/Camp/CampMakeWinions.json').is_file():
  # Translate its display name in Han.tr, and just the two descriptions here.
  p=c/'classes/PerkLib.as'
  s=p.read_text()
+ # A rank-N contract allows one more upgrade while the internal index
+ # is N. The rank array starts at index 1 for the displayed rank 0.
  s=re.sub(r'("As Elemental Contract rank increase,[^"]+ to) "\+ CampMakeWinions.NORMAL_ELEMENTAL_RANKS\[rank\] \+"\."',
-          r'Han.tr(\1","perk") + Han.scene(CampMakeWinions.NORMAL_ELEMENTAL_RANKS[rank],"Camp/CampMakeWinions") + "。"', s)
+          r'Han.tr(\1","perk") + Han.scene(CampMakeWinions.NORMAL_ELEMENTAL_RANKS[rank + 1],"Camp/CampMakeWinions") + "。"', s)
  s=re.sub(r'("You\'ve chosen the \'Elemental Contract Rank) "\+rank\+("\' perk, raising your ability to command more and stronger elementals\.")',
           r'Han.tr(\1","perk") + rank + Han.tr(\2,"perk")', s)
  addhan(p,s)
+ patch('classes/Perks/DaoOfTheElementsPerk.as', ('+ params.value1 + ")";', '+ params.value1 + "。";'))
  for f in ('Player', 'Scenes/Combat/CombatTamedMonstersActions'):
   p=c/'classes'/(f+'.as')
   addhan(p,tamed_names(p.read_text()))
@@ -787,12 +790,6 @@ patch('classes/Scenes/Places/Bazaar.as',
         addButton(0,"Yes",cockSockInstall,'''))
 p=c/'classes/Scenes/NPCs/ChiChiFollower.as'
 s=p.read_text().replace(r'outputText("\"<i></i>\"\n\n");','')
-# Training in the second phase costs half of maximum HP, regardless of stats.
-s=s.replace('"Yes", TrainingSoulArtsWithChiChi);','''"Yes", TrainingSoulArtsWithChiChi)
-        .hint(flags[kFLAGS.CHI_CHI_DAILY_TRAINING]>=1 ? "今天已练过，明天再来。" :
-        flags[kFLAGS.CHI_CHI_SAM_TRAINING] == 12 ? "进入最后一课。" :
-        flags[kFLAGS.CHI_CHI_SAM_TRAINING] >= 6 ? "训练 4 小时，消耗 "+Math.round(player.maxHP()*0.5)+" 点生命值（生命上限的 50%）。" :
-        "训练 4 小时，每天一次。");''')
 addhan(p,s)
 if extras:
  # doNext flushes the scene. Keep the recipe booklet on the same receipt as
