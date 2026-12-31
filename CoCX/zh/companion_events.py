@@ -361,6 +361,11 @@ def apply(c, patch, addhan, *, extras=True):
     # Neither the hot spring nor the fourth menu choice requires genitals.
     # Avoid sending a missing part to the parser on those two paths.
     patch('classes/Scenes/NPCs/Konstantin.as',
+          # The optional apprenticeship memory belongs to the player, not the smith.
+          ('outputText("You have to agree with him on this,',
+           'outputText("</i>”");\n\t\t\t\toutputText("You have to agree with him on this,'),
+          ('Well years of working in your past life. ");',
+           'Well years of working in your past life. ");\n\t\t\t\toutputText("“<i>");'),
           ('addButton(2, "69", KonstantinSexMenu69)', 'addButton(2, "六九式", KonstantinSexMenu69)'),
           ('outputText(", ");', 'outputText("，");'),
           ('if (player.cockTotal() > 1) outputText("s");', ''),
