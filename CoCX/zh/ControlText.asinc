@@ -69,7 +69,7 @@
                 for (var slot:int = 1; slot <= 5; slot++) row.push(bound[prefix + slot]);
                 lines.push((prefix == "Quicksave " ? "保存：" : "读取：") + row.join("　"));
             }
-            lines.push("顶栏显示「存档」时，可快速读取已有存档，未保存的进度会丢失。快速保存还要求角色力量大于 0，<b>会直接覆盖对应栏位，不再询问。</b>");
+            lines.push("游戏顶栏显示「存档」时，可快速读取已有存档，未保存的进度会丢失。快速保存还要求角色力量大于 0，<b>会直接覆盖对应栏位，不再询问。</b>");
             lines.push("若播放器或浏览器占用功能键，可改绑其他键。键位随角色存档保存，读档后以该存档的键位为准。\n\n");
             return lines.join("\n");
         }
