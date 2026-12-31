@@ -411,6 +411,22 @@ public final class Han {
  public static function enemy(who:Object,s:String):String {
     if(!s)return s;
     var scope:String=getQualifiedClassName(who).replace(/^classes\.Scenes\./,"").replace("::","/").replace(/\./g,"/");
+    // The four upper-tier constructs inherit their short field. In v3
+    // the two Superior classes even inherit the opposite group's base.
+    if (s=="corrupted basic flesh golem" || s=="corrupted basic flesh golems") {
+      switch(scope) {
+        case "Monsters/CorruptedFleshGolemAdvanced": return tr("Corrupted Flesh Golem Advanced");
+        case "Monsters/CorruptedFleshGolemsAdvanced": return tr("Corrupted Flesh Golems Advanced");
+        case "Monsters/CorruptedFleshGolemSuperior": return tr("Corrupted Flesh Golem Superior");
+        case "Monsters/CorruptedFleshGolemsSuperior": return tr("Corrupted Flesh Golems Superior");
+      }
+    }
+    // These two copy the player's original item names, including custom
+    // crafted gear and the modifier applied by Exgartuan.
+    if (scope=="Dungeons/D3/Doppleganger" || scope=="Explore/RNGod") {
+      if (s==who.armorName) return s=="gear" ? "无" : armor(s);
+      if (s==who.weaponName) return tr(s,"item");
+    }
     var z:String=scene(s,scope);
     if (z==s && scope=="Areas/Bog/Phouka") z=scene(s,"Areas/Bog/PhoukaScene");
     if (z==s && scope.indexOf("classHeavenTribulation")>=0) z=scene(s,"Camp/HclassHeavenTribulation");
