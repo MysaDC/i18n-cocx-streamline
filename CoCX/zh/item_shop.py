@@ -238,6 +238,44 @@ def _golem_shop(text):
     return text[:start] + menu + text[end:]
 
 
+def _lumi_supplies(text):
+    # A full order must be affordable upfront. Only metal that actually
+    # fits is kept; the excess is refunded in the same callback.
+    start = text.index('public function lumiEngineeringBuyMetalPieces()')
+    end = text.index('public function lumiEngineeringBuySet1()', start)
+    block = text[start:end]
+    unit = re.search(r'player\.gems -= \(metal_pieces \* (\d+)\);', block)[1]
+    cap = re.search(r'player\.gems \+= \(\(CampStatsAndResources\.MetalPieces - (\d+)\) \* ' + unit + r'\);', block)[1]
+    block = block.replace('menu();', r'''outputText("　持有宝石：" + player.gems + " 颗。选好数量就会扣款。");
+        menu();''', 1)
+    block = re.sub(r'(, lumiEngineeringBuyMetalPiecesAmount, (\d+)\));',
+                   rf'\1.hint(metalQuote(\2, {unit}, {cap}));', block)
+    block = block.replace('metal_pieces = amount;',
+                          'var before:Number = CampStatsAndResources.MetalPieces;\n        metal_pieces = amount;')
+    block = block.replace('statScreenRefresh();', rf'''var stored:int = CampStatsAndResources.MetalPieces - before;
+        outputText("\n金属片入库 " + stored + " 片，实付 " + MultiBuy.moneyText(stored * {unit}) +
+            (stored < amount ? "，退款 " + MultiBuy.moneyText((amount - stored) * {unit}) : "") + "。");
+        statScreenRefresh();''')
+    text = text[:start] + r'''private function metalQuote(count:int, unit:int, cap:int):String {
+        var stored:int = Math.min(count, Math.max(0, cap - CampStatsAndResources.MetalPieces));
+        var note:String = "先付 " + MultiBuy.moneyText(count * unit) + "。";
+        if (stored < count) note += "超出上限的 " + (count - stored) + " 片将退款 " +
+            MultiBuy.moneyText((count - stored) * unit) + "。";
+        return note + "\n实际入库 " + stored + " 片，购后剩 " + MultiBuy.moneyText(player.gems - stored * unit) + "。";
+    }
+    ''' + block + text[end:]
+    # Unlike crafting a golem, crafting an energy core cannot draw the
+    # component cores from the golem bag. Show both counts on the workbench.
+    start = text.index('public function lumiWorkshop():void')
+    pos = text.index('outputText(', text.index('CampStatsAndResources.EnergyCoreResc', start))
+    return text[:pos] + r'''outputText("智力：" + Math.floor(player.inte) + "　魔像核心：随身 " +
+                player.itemCount(useables.GOLCORE) + " 枚，魔像袋 " + flags[kFLAGS.REUSABLE_GOLEM_CORES_BAG] + " 枚\n");
+            if (player.hasKeyItem("Blueprint - Energy Core") >= 0 && player.itemCount(useables.GOLCORE) < 4)
+                outputText("制作能量核心只用随身背包里的魔像核心，还缺 " +
+                    (4 - player.itemCount(useables.GOLCORE)) + " 枚。\n");
+            ''' + text[pos:]
+
+
 def _guild_counter(text):
     # The journal already accounts for the shorter gathering chains and
     # backpack-only payments. Use its current stage and reward on the board.
@@ -286,6 +324,79 @@ import classes.Scenes.Quests.SimpleGuildQuest;''')
                             "背包已满。取出后需腾出位置，放弃物品不会退回任务袋。", Han.itemLabel(itemType))''')
     return text.replace('.disableIf(lootBag.Slots[i] == 0);',
                         '.disableIf(lootBag.Slots[i] == 0, "任务袋里这一格是空的。");')
+
+
+def _cultivation_shop(text, soul):
+    # Buying a manual does not reserve a path. Count the same apprentice
+    # perks as SubPaths; the separate legacy perks only affect daily uses.
+    start = soul.index('var pathscap:Number')
+    end = soul.index('outputText(', start)
+    counts = soul[start:end]
+    cap = counts[:counts.index('if (player.hasPerk(PerkLib.Daoist')]
+    learned = re.findall(r'if \(player\.hasPerk\((PerkLib\.\w+ApprenticeStage)\)\) \{', counts)
+    progress = cap + 'var paths:int = 0;\n'
+    progress += ''.join(f'        if (player.hasPerk({perk})) paths++;\n' for perk in learned)
+    pos = text.index('menu();', text.index('function missAkemiManualsShop():void'))
+    text = text[:pos] + progress + r'''        outputText("持有灵石：" + flags[kFLAGS.SPIRIT_STONES] + " 块　支脉名额：" + paths + " / " + pathscap);
+        if (flags[kFLAGS.SPIRIT_STONES] < 5)
+            outputText("\n买一册还差 " + (5 - flags[kFLAGS.SPIRIT_STONES]) + " 块灵石。");
+        if (paths >= pathscap)
+            outputText("\n<b>支脉名额已满。仍可买书，但无法再修习新支脉。</b>");
+        else outputText("\n在「魂力 → 修炼支脉」中练成学徒境才占名额。道修、体修和心修共用名额。");
+        ''' + text[pos:]
+    text = text.replace(', missAkemiManualsShop);',
+                        ', missAkemiManualsShop).hint("购买修炼支脉秘籍，每册 5 块灵石。点击书名直接购买。");')
+    # A lecture is paid for immediately. Show the currency split and the
+    # temporary state before the hourly Soul Sense event consumes the book.
+    pos = text.index('menu();', text.index('function mrsShigureLectures():void'))
+    text = text[:pos] + r'''outputText("\n\n现有 " + MultiBuy.moneyText(player.gems) + "、" +
+            MultiBuy.moneyText(flags[kFLAGS.SPIRIT_STONES], true) + "。选课后立即缴费。");
+        if (player.hasKeyItem("'Soul Sense and You' Manual") >= 0 && !player.hasPerk(PerkLib.SoulSense)
+                && player.hasPerk(PerkLib.SoulPersonage))
+            outputText("\n已经拿到《魂识与你》。等到下个整点即可领悟魂识，重听第三讲仍要交费。");
+        ''' + text[pos:]
+    pos = text.index('menu();', text.index('function ermaswiftarrowmerchantarcherytraining():void'))
+    return text[:pos] + r'''var skill:Number = player.statusEffectv1(StatusEffects.Kelt);
+        outputText("\n\n箭术熟练度：" + skill + " / 100");
+        if (skill > 99) outputText("　已达到 Erma 的教学上限。");
+        else if (flags[kFLAGS.SPIRIT_STONES] < 10) outputText("　学费还差 " + (10 - flags[kFLAGS.SPIRIT_STONES]) + " 块灵石。");
+        else outputText(" → " + Math.min(100, skill + 10) + " / 100\n耗时 6 小时，付费后剩 " +
+            (flags[kFLAGS.SPIRIT_STONES] - 10) + " 块灵石。");
+        ''' + text[pos:]
+
+
+def _subpath_materials(soul):
+    # The denominator per school is the number of paths in that school,
+    # not the player's shared limit. V3 prints both as "0 of 3 (10)".
+    soul = re.sub(r'(paths[bdh] \+ Han\.scene\(" of ","Soulforce"\) \+ )pathscap \+ " \((\d+)\)',
+                  r'\1"\2', soul)
+    start = soul.index('public function SubPaths()')
+    end = soul.index('public function tribulationsPrompt()', start)
+    menus = soul[start:end]
+    # Preserve the time and perk effects on disabled stages. V3 replaces
+    # every earlier reason when both materials and a prerequisite are missing.
+    def stock(m):
+        note = r'"++\n随身材料：" + pathStock(stages[i][2], ' + (m['amount'] or '1') + ')'
+        if m['extra']:
+            note += ' + "、" + pathStock(' + m['extra'] + ', 1)'
+        if m['amount'] == '10':
+            note += r' + "\n" + (stages[i][2] as ItemType).description'
+        return m['gate'] + note + ')'
+    menus = re.sub(
+        r'(?P<gate>\.disableIf\(!player\.hasItem\(stages\[i\]\[2\](?:, (?P<amount>1|10))?\)'
+        r'(?: \|\| !player\.hasItem\((?P<extra>useables\.(?:BT|HF)SOLUTION), 1\))?,\s*)'
+        r'(?:Han\.scene\("Requires [^"]*"|"需要物品：")[^;]*?(?=\s*\.disableIf\(!player\.hasPerk)',
+        stock, menus)
+    for label in ('Requires perk: ', 'You need to have achieved the previous stage first.'):
+        reason = f'Han.scene("{label}","Soulforce")'
+        menus = menus.replace(reason, r'"++\n" + ' + reason)
+    return soul[:start] + r'''private function pathStock(item:ItemType, need:int):String {
+        var have:int = player.itemCount(item);
+        return Han.tr(item.shortName, "item") + " " + have + "/" + need +
+            (have < need ? "（缺 " + (need - have) + "）" : "");
+    }
+
+    ''' + menus + soul[end:]
 
 
 def _counters(c, addhan):
@@ -376,8 +487,12 @@ def _counters(c, addhan):
                       r'\1\3 + "\\n" + \2.description, Han.tr(\2.longName,"item"));', text)
     edit('Places/HeXinDao/JourneyToTheEast', east)
 
+    soul = c / 'classes/Scenes/Soulforce.as'
+    subpaths = soul.read_text(encoding='utf-8-sig')
+    addhan(soul, _subpath_materials(subpaths))
+
     def river(text):
-        text = _golem_shop(text)
+        text = _cultivation_shop(_golem_shop(text), subpaths)
         # Incense on the front counter does not enter the quantity menu.
         # Its single-item confirmation originally shows only the sales pitch.
         text = text.replace('outputText(descString);\n        doYesNo(curry(debitItem1,',
@@ -446,7 +561,7 @@ def _counters(c, addhan):
     edit('Places/TrollVillage/ElderStoreHut', elder)
 
     def lumi(text):
-        text = _blueprint_offers(text)
+        text = _lumi_supplies(_blueprint_offers(text))
         # The three generic installation receipts also handle gun scopes,
         # which need no mech. Avoid attaching them to the "nothing" slot.
         for hours, quick in ((4, 1), (8, 4), (12, 8)):
