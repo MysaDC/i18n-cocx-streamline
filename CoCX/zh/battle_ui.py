@@ -339,6 +339,44 @@ def _foxflame(text):
     return re.sub(r'(, extinguishFoxflamePelt\)\.hint\()[^\n;]+?\);', r'\1foxPeltHint(true));', text)
 
 
+def _vampire_hints(text):
+    # Each menu entry passes its actual stack count to the same callback.
+    # Quote the base recovery, before caps and any healing modifiers.
+    def recovery(m):
+        call, kind, stacks = m.groups()
+        stat, unit = ('maxHP', '生命值') if kind == 'Health' else ('maxMana', '法力')
+        return (call + ' + "消耗 ' + stacks + ' 层（当前 " + player.statusEffectv1(StatusEffects.VampireThirst) + '
+                '" 层），基础回复量为' + unit + '上限的 ' + str(5 * int(stacks)) + '%（" + '
+                'Math.round(player.' + stat + '() * 0.05 * ' + stacks + ') + " 点）。"')
+
+    text = re.sub(r'(curry\(VampireThirstStacksTo(Health|Mana), (\d+)\), Han\.tr\("[^\n"]+","combat"\))',
+                  recovery, text)
+    for name, cooldown in [('EclipsingShadow', '20'), ('SonicScream', '12 - combat.breathSpecialsCooldown(0)')]:
+        text = re.sub(r'(, ' + name + r', Han\.tr\("[^\n"]+","combat"\))',
+                      r'\1 + "初始冷却 " + Math.max(0, ' + cooldown +
+                      ' - (player.hasPerk(PerkLib.NaturalInstincts) ? 1 : 0)) + " 回合。"', text)
+    return text
+
+
+def _power_strikes(text):
+    # In v3 both callbacks cap the payment with PowerAttackSu. PowerShotSu
+    # affects the ranged multiplier but does not change what the shot costs.
+    header = 'public function powerAttack(yataganSlash:Boolean = false):void {'
+    text = text.replace(header, r'''private function powerStrikeCostHint():String {
+        var cap:Number = player.maxWrath();
+        if (player.hasPerk(PerkLib.PowerAttackSu)) cap *= 0.5;
+        if (player.hasPerk(PerkLib.TempestTrance)) cap *= 0.5;
+        var cost:Number = Math.min(player.wrath, Math.round(cap));
+        if (player.wrath100 < 1) return "\n需要至少 1% 怒气。";
+        return "\n预计消耗 " + cost + " 点怒气（单次上限 " + Math.round(cap) + " 点）。" +
+            (player.checkVitalStrike() ? "要害打击可回复 " + (cost * 4) + " 点生命值。" : "");
+    }
+
+    ''' + header)
+    return re.sub(r'(\.hint\(Han\.tr\("Do a single way more powerful wrath-enhanced (?:melee|range) strike\.","combat"\))',
+                  r'\1 + powerStrikeCostHint()', text)
+
+
 def _release_form(text):
     # "Return" in these callbacks ends an active form, not a submenu.
     # The favourite ID is the same in both states and must stay in English.
@@ -1018,6 +1056,7 @@ def apply(c, patch, addhan, *, extras=True):
         if name == 'MagicSpecials':
             text = _breaths(text)
             text = _foxflame(text)
+            text = _vampire_hints(text)
             text = re.sub(r'buttons\.add\("Cero", CeroHollow, [^\n]+?;',
                           '''buttons.add("Cero", CeroHollow,
                 "从双角之间射出凝聚的灵能。" +
@@ -1031,6 +1070,7 @@ def apply(c, patch, addhan, *, extras=True):
             text = _tactics(text)
         if name == 'PhysicalSpecials':
             text = _impacts(text)
+            text = _power_strikes(text)
             text = _mech_weapons(text)
             text = re.sub(r'(buttons\.add\("Shield Bash", shieldBash\)\.hint\()[^\n]*\);',
                           r'\1combat.bashHint());', text)

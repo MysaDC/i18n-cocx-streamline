@@ -122,7 +122,7 @@ def _stats(s):
     s = _perk_names(s)
     # The basic job counter includes All-Rounder but not Soul Cultivator.
     s = s.replace(r'player.currentBasicJobs() + Han.tr(" / 13 (11 Jobs + All-Rounder Job and Soul Cultivator)\n")',
-                  r'''player.currentBasicJobs() + " / 12（含全能者）　魂修：" +
+                  r'''player.currentBasicJobs() + " / 12（含全才）　魂修：" +
             (player.hasPerk(PerkLib.JobSoulCultivator) ? "已就职" : "未就职") + "\n"''')
     # The fourth slot holds the most recently recorded excess resistance,
     # not another percentage to add to the capped value.
@@ -218,6 +218,17 @@ def _stats(s):
                   r'rval += "\t<i>（伤害 +" + level + "%"')
     s = s.replace('rval += ", +"', 'rval += "，命中率 +"').replace('"% accuracy"', '"%"')
     s = s.replace(r'rval += ")</i>\n"', r'rval += "）</i>\n"')
+    # The tease multiplier already includes 1.00. The tooltips describe
+    # only the bonus. Three gathering skills compare XP with >, not >=.
+    s = s.replace(r'Han.tr("\t<i>(Effects: +") + combat.teases.masteryBonusDamageTease() * 100 + Han.tr("% damage)</i>\n")',
+                  r'''"<i>挑逗伤害 +" + Math.round((combat.teases.masteryBonusDamageTease() - 1) * 100) +
+            "%（每级 +" + (player.hasPerk(PerkLib.JobSeducer) ? 3 : 2) + "%）</i>\n"''')
+    s = s.replace('if (player.miningLevel < player.maxMiningLevel())',
+                  r'''masteryStats += "<b>生活技能</b>\n采矿、农耕和草药学的经验需超过所列数值才会升级，炼金术则达到即可。\n";
+        if (player.miningLevel < player.maxMiningLevel())''')
+    s = s.replace('var masteryStats:String = "";',
+                  r'''var masteryStats:String = "<b>战斗精通</b>\n基础上限为角色等级 +10，最高 100 级。习得对应的精通特质（Su）后，该类上限再提高 50 级。\n\n";''')
+    s = re.sub(r'(masteryStats \+= [^\n]+) \+ Han\.tr\("\)\\n"\);', r'\1 + "）\\n";', s)
     s = s.replace('StatUtils.nameOfStat(stat.statName)+": "', 'StatUtils.nameOfStat(stat.statName)+"："')
     s = s.replace(
         r'Han.tr("</b> left to spend.\n\n")', r'"</b> 点属性点可分配。\n\n"')
