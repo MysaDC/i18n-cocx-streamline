@@ -49,6 +49,21 @@ def _inventory(patch, extras):
            'addButton(11, "Use Now", createCallBackFunction2(useItemNow, itype as Useable, source)).itemHints(itype);'))
 
 
+def _equipment_menu(patch):
+    # v3 uses one disabled message for both an empty slot and Rigidity.
+    # Preserve the button's condition and the equipped item's own tooltip.
+    reasons = []
+    for slot in ('weapon', 'weaponOff', 'weaponRange', 'shield', 'upperGarment', 'lowerGarment', 'vehicles'):
+        empty = 'player.vehicles == VehiclesLib.NOTHING' if slot == 'vehicles' else f'player.{slot}.isNothing'
+        disabled = f'.disableIf({empty} || player.hasPerk(PerkLib.Rigidity), '
+        action = '离开载具' if slot == 'vehicles' else '卸下这件装备'
+        reasons.append((disabled, disabled + f'!({empty}) ? "++\\n受「刚性」影响，你暂时无法{action}。" : '))
+    patch('classes/Scenes/Inventory.as',
+          *reasons,
+          ('addButton(13, "-2-", manageEquipment,', 'addButton(13, "饰品与头饰", manageEquipment,'),
+          ('addButton(13, "-1-", manageEquipment,', 'addButton(13, "武器与防具", manageEquipment,'))
+
+
 def _storage(patch):
     patch('classes/Scenes/Inventory.as',
           (', SkyPoisonPearlMenuv2);', ', SkyPoisonPearlMenuv2).hint(pearlHint() + "\\n物品可带入下一周目。");'),
@@ -340,6 +355,7 @@ def _ingnam_sales(text):
 
 def apply(c, patch, addhan, *, extras=True):
     _inventory(patch, extras)
+    _equipment_menu(patch)
     _storage(patch)
     _tooltips(patch)
     _enchantments(patch)
