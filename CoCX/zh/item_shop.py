@@ -493,6 +493,12 @@ def _counters(c, addhan):
 
     def river(text):
         text = _cultivation_shop(_golem_shop(text), subpaths)
+        # Moga's list mixes race names with effects such as drying or
+        # cooling. Only the former fit "take on the features of ...".
+        text = text.replace('line = introText + desc + endText;',
+                            '''var effectOnly:Boolean = item == consumables.COAL___ || item == consumables.ICICLE_ ||
+                item == consumables.SDELITE || item == consumables.SSPONGE || item == consumables.LBSPRAY;
+            line = introText + (effectOnly ? desc : "能让您带上" + desc + "的特征") + endText;''')
         # Incense on the front counter does not enter the quantity menu.
         # Its single-item confirmation originally shows only the sales pitch.
         text = text.replace('outputText(descString);\n        doYesNo(curry(debitItem1,',
@@ -553,12 +559,18 @@ def _counters(c, addhan):
     edit('Places/TheTrench', trench)
 
     def elder(text):
+        # The snack has just been named in the order, and the inventory
+        # reports it again after the shopkeeper's thanks.
+        text = text.replace(r'''","Places/TrollVillage/ElderStoreHut") + Han.tr(item.longName,"item") + "\n");''',
+                            r'''","Places/TrollVillage/ElderStoreHut") + "\n");''')
         text = text.replace(r'outputText(Han.scene("\nDo you buy it?\n\n","Places/TrollVillage/ElderStoreHut"));',
                             r'outputText("\n\n" + MultiBuy.offerText(item2, cost) + "\n");' + '\n            '
                             + r'outputText(Han.scene("\nDo you buy it?\n\n","Places/TrollVillage/ElderStoreHut"));')
         return re.sub(r'(, foodStoreTroll,\s*(consumables\.\w+)\));',
                       r'\1.hint(MultiBuy.offerBody(\2, 6), Han.tr(\2.longName,"item"));', text)
     edit('Places/TrollVillage/ElderStoreHut', elder)
+    edit('Places/Bazaar', lambda text: text.replace(
+        ',buyGretasBikini);', ',buyGretasBikini).itemHints(armors.LMARMOR);'))
 
     def lumi(text):
         text = _lumi_supplies(_blueprint_offers(text))
