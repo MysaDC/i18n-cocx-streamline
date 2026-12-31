@@ -100,6 +100,47 @@ def _venom(text):
         preview, text)
 
 
+def _gadgets(text):
+    # The grenade menus share callbacks. Use the installed upgrades for
+    # hints and keep the original buttons and favourite IDs.
+    helper = Path(__file__).with_name('GadgetText.asinc').read_text('utf-8')
+    actions = [('gadgetGoonade', 'Goonade'), ('gadgetStunGrenade', 'Stun Grenade'),
+               ('gadgetFlasherbang', 'Flasherbang'), ('gadgetFireGrenade', 'Fire Grenade'),
+               ('optionGoblinBomber', 'Goblin Bomber'), ('mechDynapunchGlove', 'Dynapunch Glove'),
+               ('mechTazer', 'Taser')]
+    for callback, item in actions:
+        text = re.sub(r'(buttons\.add\([^,\n]+, ' + callback + r'\)\.hint\()[^\n]+;',
+                      r'\1gadgetHint("' + item + '"));', text)
+    text = re.sub(r'(?m)^\s*var (?:goonade[124578]|(?:fire|stun)Grenade\d?):String = [^\n]+;\n', '', text)
+    # The English report assumes every opponent is stunned. In v3 the
+    # independently applied lightning damage can still hit a resolute foe.
+    text = re.sub(r'(outputText\(Han\.tr\("You pull the metal plug and throw the stun grenade [^\n]+?\))\);',
+                  r'\1 + gadgetStun(1));', text)
+    start = text.index('public function mechDynapunchGlove(')
+    end = text.index('private function storedMomentumShared()', start)
+    punch = text[start:end].replace('outputText(Han.tr(" stunning [monster his] for the round","combat"));',
+                                    'outputText("，使目标眩晕 " + (player.perkv1(IMutationsLib.LivingWeaponIM) >= 4 ? 3 : 2) + " 回合");')
+    text = text[:start] + punch.replace('outputText(".");', 'outputText("。");') + text[end:]
+
+    # Use the callback's rates rather than the menu's two partially
+    # updated local percentages. WrathChange returns the actual delta.
+    anchor = 'public function warriorShout():void {'
+    start = text.index('var wsr:Number', text.index(anchor))
+    end = text.index('if (!player.hasStatusEffect(StatusEffects.CooldownWarriorShout))', start)
+    helper = helper.replace('@SHOUT_GAIN@', text[start:end].rstrip())
+    start = text.index('var cooldown:Number', end)
+    end = text.index('player.createStatusEffect(StatusEffects.CooldownWarriorShout', start)
+    helper = helper.replace('@SHOUT_COOLDOWN@', text[start:end].rstrip())
+    text = text.replace(anchor, helper + '\n    ' + anchor)
+    text = re.sub(r'var challengingShout:String =[^\n]+;\n'
+                  r'(?:[ \t]*(?:if \(player\.has(?:Perk|StatusEffect)|var no[12]:Number|challengingShout |})[^\n]*\n)+'
+                  r'[ \t]*bd = buttons\.add\("Warrior Shout", warriorShout\)\.hint\([^\n]+;',
+                  'bd = buttons.add("Warrior Shout", warriorShout).hint(shoutHint());', text)
+    return text.replace('pc.WrathChange(wsr);', r'''var delta:Number = pc.WrathChange(wsr);
+        outputText("怒气" + (delta >= 0 ? "增加 " : "减少 ") +
+            (Math.round(Math.abs(delta) * 100) / 100) + " 点。\n");''')
+
+
 def _mech_weapons(text):
     # v3 checks whether either source can cover the whole attack. The
     # flamer's payment path, unlike the laser, switches to armor at 100.
@@ -251,6 +292,78 @@ def _fury(name, text):
             before = text[start:end]
             message = before.rindex('outputText(')
             text = text[:start+message] + 'outputText(combat.furyText(' + args + ', true));\n\t\t' + text[end:]
+    return text
+
+
+def _form_values(combat, magic):
+    # Use the arithmetic before the first stat or status update in each
+    # callback. The manual action and the automatic opener stay independent.
+    def block(source, method, start, stop):
+        a = source.index(start, source.index('function ' + method + '():void'))
+        return source[a:source.index(stop, a)].rstrip()
+
+    warrior = block(magic, 'warriorsrage007', 'var temp:Number;', "showStatUp('str')")
+    warrior = warrior.replace('var oldHPratio:Number = player.hp100/100;', '')
+    warrior += '\n' + block(magic, 'warriorsrage007', 'if (player.hasPerk(PerkLib.BerserkerArmor)',
+                            'if (player.hasPerk(PerkLib.JobWarrior)')
+    crinos = block(magic, 'assumeCrinosShape007', 'var temp1:Number', 'var oldHPratio:')
+    asura = block(combat, 'assumeAsuraForm007', 'var temp1:Number', 'var oldHPratio:')
+    oni = block(magic, 'startOniRampage', 'var onirampageDuration:', 'player.createStatusEffect(')
+    helper = Path(__file__).with_name('CombatFormText.asinc').read_text('utf-8')
+    for tag, body in [('WARRIOR', warrior), ('CRINOS', crinos), ('ASURA', asura), ('ONI', oni)]:
+        helper = helper.replace('@' + tag + '@', body)
+    return helper
+
+
+def _form_menu(name, text):
+    # Both menus open the same attacks. The howl, however, has different
+    # requirements in the two menus and a single cost in its callback.
+    magic = name == 'MagicSpecials'
+    owner = 'combat.' if magic else ''
+    hints = {
+        'assumeCrinosShape': 'crinosHint()', 'assumeAsuraForm': 'asuraHint()',
+        'assumeAtavismState': 'atavismHint()', 'startOniRampage': 'oniHint()',
+        'asurasHowl': 'asuraHowlHint(50)' if magic else 'asuraHowlHint(100)',
+        'activateTyrantState': 'tyrantHint()',
+    }
+    for count in (6, 8, 10, 12):
+        hints[f'asuras{count}FingersOfDestruction'] = f'destructionHint({count})'
+    for callback, hint in hints.items():
+        pattern = r'(buttons\.add\("[^"]+", (?:(?:mspecials|combat)\.)?' + callback + r'\)\.hint\()[^\n]*\);'
+        text = re.sub(pattern, lambda m: m[1] + owner + hint + ');', text)
+    # ButtonData.requireWrath also appends a generic "cost". Apply hint
+    # last so Tempest Trance can distinguish a minimum from a deduction.
+    for move, hint in [('warriorsrage', 'warriorRageHint()'), ('berzerk', 'furyStartText(false)'),
+                       ('lustzerk', 'furyStartText(true)')]:
+        fn = re.escape(('' if magic else 'mspecials.') + move)
+        button = r'(buttons\.add\("[^"]+", ' + fn + r'\))'
+        old_hint = (r'\.hint\([^\n]+\);' if move == 'warriorsrage' else
+                    r';\s*if \(player.hasPerk\([^\n]+\) \{\s*bd\.hint\([^\n]+\);'
+                    r'\s*\} else if \(player.hasPerk\([^\n]+\) \{\s*bd\.hint\([^\n]+\);'
+                    r'\s*\} else \{\s*bd\.hint\([^\n]+\);?\s*\}')
+        title = ', "战士之怒"' if move == 'warriorsrage' else ''
+        text = re.sub(button + old_hint + r'\s*bd\.requireWrath\(50\);',
+                      r'\1.requireWrath(50).hint(' + owner + hint + title + ');', text)
+    if magic:
+        text = re.sub(r'(, (?:berzerk|lustzerk)G1and2\))(\.hint\(combat\.furyText\([^\n]+?\)\));\s*bd\.requireWrath\(50\);',
+                      r'\1.requireWrath(50)\2;', text)
+        # The legacy menu doubles a percentage bonus. The damage function
+        # doubles the entire multiplier instead, including its base of 1.
+        start = text.index('var boost:Number = 50;', text.index('if (player.hasStatusEffect(StatusEffects.KnowsTyrantState))'))
+        end = text.index('if (player.hasStatusEffect(StatusEffects.TyrantState))', start)
+        text = text[:start] + text[end:]
+        text = re.sub(r'(, activaterFalseWeapon\)\.hint\()[^\n]*\);',
+                      r'''\1"消耗 " + Math.round(player.maxLust() * 0.1) +
+                " 点欲望。主手和副手近战攻击时，虚假武器各追加相应伤害的 20%；阳具矛改为 200%。");''', text)
+    # In the original, the variable count was concatenated with "a pair".
+    # Do not touch the callbacks or the English identifiers they compare.
+    first = text.index('As you start to unleash your inner wrath, two additional faces emerge')
+    start = text.rindex('outputText(', 0, first)
+    end = text.index('\n', text.index('Finished assuming your Asura form', first))
+    text = text[:start] + 'outputText(' + owner + 'asuraAwakening(' + str(magic).lower() + '));' + text[end:]
+    if not magic:
+        text = text.replace('+fingercount+Han.tr(" finger-shaped constructs',
+                            '+({Six:"六", Eight:"八", Ten:"十", Twelve:"十二"})[fingercount]+Han.tr(" finger-shaped constructs')
     return text
 
 
@@ -508,6 +621,121 @@ def _foxflame(text):
     ''' + anchor)
     text = re.sub(r'(, lightupFoxflamePelt, )[^\n;]+?\);', r'\1foxPeltHint(false));', text)
     return re.sub(r'(, extinguishFoxflamePelt\)\.hint\()[^\n;]+?\);', r'\1foxPeltHint(true));', text)
+
+
+def _cooldown_hints(name, text, timers):
+    # Only describe the uniform v3 tick path, not hourly timers, separate
+    # spell systems, or combat statuses for which v3 never decrements v1.
+    owner = '' if name == 'Combat' else 'combat.'
+
+    def wait(m):
+        condition, key = m.groups()
+        if key not in timers:
+            return m[0]
+        return condition + owner + 'remainingCooldown(StatusEffects.' + key + ', bd.text));'
+
+    text = re.sub(r'(if\s*\(player\.hasStatusEffect\(StatusEffects\.(Cooldown\w+)\)'
+                  r'(?: && !player\.hasPerk\(PerkLib\.ChallengingShout\w+\))*\)\s*(?:\{\s*)?bd\.disable\()'
+                  r'Han\.tr\([^\n;]+\);', wait, text)
+    if name == 'PhysicalSpecials':
+        text = re.sub(r'(, archerSidewinder\)\.hint\()[^\n;]+;',
+                      r'\1sidewinderHint());', text)
+        anchor = 'public function archerSidewinder():void {'
+        text = text.replace(anchor, r'''private function sidewinderHint():String {
+        var shots:int = Math.min(6, player.calculateMultiAttacks(false));
+        var cost:Number = bowCost(200 * shots);
+        return "每场限用一次。射出一支必中箭，对野兽或兽化人的基础伤害变为 " + (10 * shots) +
+            " 倍。\n需有 " + cost + " 点剩余耐力。" + (player.fatigueLeft() < cost ? "当前耐力不足。" : "");
+    }
+
+    ''' + anchor)
+    elif name == 'MagicSpecials':
+        text = re.sub(r'(, Displacement\)\.hint\()[^\n;]+;',
+                      r'\1"高速瞬移，闪避额外 +50，持续 6 回合。每场战斗限用一次。");', text)
+        text = re.sub(r'(, arigeanFinalityBarrage\)\.hint\()[^\n;]+;',
+                      r'''\1"每场限用一次。献祭自身生命上限的 " +
+                Math.round(amount * 100) + "%（" + Math.round(player.maxHP() * amount) + " 点）。敌人失去生命上限的 " +
+                ((player.hasStatusEffect(StatusEffects.DarkRitual) ? 90 : 30) * (player.armor == armors.P_REGAL ? 1.5 : 1)) + "%。");''', text)
+    return text
+
+
+def _mindbreaker_hints(text):
+    # All three skills check fatigue but call useMana, not fatigue, on use.
+    # Keep the exact threshold. Resolve the display after requireFatigue
+    # has applied its availability check and generic tooltip.
+    for method in ('mindThrust', 'mindBlast', 'mirrorImage'):
+        pattern = (r'(buttons\.add\("[^"]+", ' + method + r'\))\.hint\([^\n]+;\s*'
+                   r'bd\.requireFatigue\((combat\.psionicAttacksCostChange\(100\))\);')
+        text = re.sub(pattern, r'\1.requireFatigue(\2).hint(mindSkillHint("' + method + r'", \2));', text)
+    anchor = 'public function mindThrust():void {'
+    text = text.replace(anchor, r'''private function mindSkillHint(move:String, gate:Number):String {
+        var info:String = "所需剩余耐力：" + gate + " 点。";
+        if (player.fatigueLeft() < gate) return info + "当前耐力不足。";
+        var charge:Number = combat.finalSpellCost(gate, USEFATG_MAGIC_NOBM);
+        info += "施放时不增加疲劳，扣除法力 " + Math.min(charge, player.mana) + " 点。";
+        if (move == "mindThrust") {
+            if (player.hasStatusEffect(StatusEffects.DarkRitual))
+                info += "黑暗仪式还会消耗 " + Math.round(player.maxHP() * 0.1) + " 点生命。";
+            return "以念力刺穿对手的心智，造成精神伤害。\n" + info;
+        }
+        var rank:int = player.hasPerk(PerkLib.MindbreakerBrain1toX) ? player.perkv1(PerkLib.MindbreakerBrain1toX) : 0;
+        var bonus:int = (rank + 1) / 2;
+        if (move == "mindBlast") {
+            var turns:int = 2 + (player.hasPerk(PerkLib.PsionicEmpowerment) ? Math.min(5, bonus) : 0);
+            return "每场限用一次。造成欲望伤害，使对手眩晕 " + turns + " 回合。\n" + info;
+        }
+        var images:int = 2 + Math.round(player.inte / 100) + Math.min(10, bonus) + rank;
+        return "幻象数量：" + player.statusEffectv1(StatusEffects.MirrorImage) + " → " + images + "。" +
+            (monster.hasPerk(PerkLib.TrueSeeing) ? "目标有「真实视野」，能识破幻象。" :
+                "幻象有机会替你挡下攻击，每挡一次消失一个。") + "\n" + info;
+    }
+
+    ''' + anchor)
+    # Recasting sets the total to current capacity. We can lose images
+    # when intelligence is lower than on the previous cast.
+    return re.sub(r'outputText\(Han\.tr\("You weave back the spell, resplenishing [^\n]+;',
+                  lambda _: r'''outputText("你重新编织幻象。施法后共有 " +
+            (player.statusEffectv1(StatusEffects.MirrorImage) + numberOfImage) + " 个幻象。\n\n");''', text)
+
+
+def _psionic_healing(name, text):
+    # The first skill checks 0.6 but passes 6 to the effect. Later tiers
+    # have their own, sometimes undiscounted, stamina requirements.
+    if name == 'MagicSpecials':
+        text = re.sub(r'(buttons\.add\("Vitakinesis", combat\.activateVitakinesis, )[^\n]+;',
+                      r'\1"选择灵能治疗的强度。将鼠标移到各档上，可查看所需耐力和基础治疗量。");', text)
+        return re.sub(
+            r'(bd = buttons\.add\("Psionic Curing", curry\(combat\.activatePsionicCuring, ([\d.]+, [\d.]+)\))'
+            r', [^\n]+;\s*bd\.requireFatigue\(([^\n]+)\);',
+            r'\1).requireFatigue(\3).hint(combat.psionicCureInfo(\2, \3));', text)
+    start = text.index('public function activateVitakinesis():void')
+    end = text.index('public function activatePsionicCuring(', start)
+
+    def option(m):
+        button, rates, condition, minimum = m.groups()
+        return (button + ', "剩余耐力不足，至少需要 " + ' + minimum + ' + " 点。", ' +
+                condition + ', psionicCureInfo(' + rates + ', ' + minimum + '));')
+
+    menu = re.sub(r'(addButtonIfTrue\(\d+, "[^"]+", curry\(activatePsionicCuring, ([\d.]+, [\d.]+)\))'
+                  r', "[^"]+", (\(player\.fatigue <= player\.maxOverFatigue\(\) - (Math\.round\([^\n]+?\))\)), "[^"]+"\);',
+                  option, text[start:end])
+    helper = r'''public function psionicCureInfo(rate:Number, scale:Number, minimum:Number):String {
+        var cost:Number = spellCost(Math.round(player.maxFatigue() * rate * psionicAttacksCostDecrease()));
+        var info:String = "所需剩余耐力：" + minimum + " 点。";
+        if (player.fatigueLeft() < minimum) return info + "当前耐力不足。";
+        if (rate == 6) info += "\n发动门槛为耐力上限的 60%，结算疲劳时的基础值为上限的 600%。";
+        info += "\n" + fatigueNotice(Math.min(cost, player.fatigueLeft()));
+        info += "\n基础治疗量为生命上限的 " + Math.round(rate * scale * 100) +
+            "%（约 " + Math.round(player.maxHP() * rate * scale) + " 点）。";
+        if (player.hasPerk(PerkLib.VitakinesisEx)) {
+            info += "\n生命操控（Ex）：治疗可暴击。" + (flags[kFLAGS.IN_COMBAT_VITAKINESIS_USED]
+                ? "本回合已用过，再用会结束行动。" : "本回合首次使用不占行动。");
+        }
+        return info;
+    }
+
+    '''
+    return text[:start] + helper + menu + text[end:]
 
 
 def _focus_hints(name, text):
@@ -1114,6 +1342,11 @@ def apply(c, patch, addhan, *, extras=True):
            ' + Han.armor(!player.armor.isNothing ? player.armor.name : player.armorName) + "。"'))
 
     folder = c / "classes/Scenes/Combat"
+    timers = set(re.findall(
+        r'if\s*\(player\.statusEffectv1\(StatusEffects\.(Cooldown\w+)\)\s*<=\s*0\)\s*\{\s*'
+        r'player\.removeStatusEffect\(StatusEffects\.\1\);\s*}\s*else\s*\{?\s*'
+        r'player\.addStatusValue\(StatusEffects\.\1,\s*1,\s*-1\);',
+        (folder / 'Combat.as').read_text('utf-8-sig')))
     for path in folder.rglob("*.as"):
         if 'MonsterSummons' in path.parts:
             continue
@@ -1355,9 +1588,21 @@ def apply(c, patch, addhan, *, extras=True):
             text = _grapple_ui(text)
         elif name == 'PhysicalSpecials':
             text = _grapple_specials(text)
+            text = _gadgets(text)
         elif name == 'Combat':
             text = _release_messages(text)
             text = _herbal_medicine(text)
+        if name in {'Combat', 'MagicSpecials'}:
+            text = _form_menu(name, text)
+            text = _psionic_healing(name, text)
+        if name == 'MagicSpecials':
+            text = _mindbreaker_hints(text)
+        if name in {'Combat', 'MagicSpecials', 'PhysicalSpecials'}:
+            text = _cooldown_hints(name, text, timers)
+        if name == 'Combat':
+            forms = _form_values(text, (folder / 'MagicSpecials.as').read_text('utf-8-sig'))
+            anchor = 'public function asuraformCost():Number {'
+            text = text.replace(anchor, forms + '\n    ' + anchor)
         if text != old:
             addhan(path, text)
 

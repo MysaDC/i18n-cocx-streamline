@@ -488,8 +488,24 @@ def _perks(s):
                 outputText("\n「无尽狂怒」与「极寒欲怒」让每项直接从二阶开始。自动发动不扣起手怒气，" +
                     "但每项扣除超额生命上限的 25%（按当前上限为 " + hpEach + " 点）。");
                 if (autoFury == 3) outputText("两项都开时共扣 " + (2*hpEach) + " 点生命。");
-            } else outputText("\n「无尽狂怒」免除自动发动时的怒气消耗，后续仍需维持。");
+            } else outputText("\n「无尽狂怒」免除自动发动时的怒气消耗。");
+            if (player.hasPerk(PerkLib.EndlessRage))
+                outputText("\n每回合按阶位扣除怒气。怒气不足时不扣，状态保留；「风暴冥想」生效时会解除状态。");
             ''' + s[end:]
+    for key, label, hint in [('CRINOS_SHAPE', '战狼形态', 'crinosHint(true)'),
+                            ('ASURA_FORM', '阿修罗形态', 'asuraHint(true)'),
+                            ('WARRIORS_RAGE', '战士之怒', 'warriorRageHint(true)'),
+                            ('TYRANT_STATE', '霸主状态', 'tyrantHint()')]:
+        flag = f'flags[kFLAGS.{key}_COMBAT_MODE]'
+        automatic = '"开战时自动发动"'
+        if key == 'ASURA_FORM':
+            automatic = '(flags[kFLAGS.CRINOS_SHAPE_COMBAT_MODE] ? "自动（已被战狼形态覆盖）" : "开战时自动发动")'
+        pattern = (r'outputText\(Han\.tr\("\\n\\nYou can choose between starting fight with [^\n]+;\s*'
+                   r'outputText\([^\n]+' + re.escape(flag) + r'[^\n]+;')
+        line = f'outputText("\\n\\n{label}：<b>" + ({flag} ? {automatic} : "手动发动") + "</b>");'
+        s = re.sub(pattern, lambda _: line, s)
+        button = 'curry(toggleFlagMelee, kFLAGS.' + key + '_COMBAT_MODE))'
+        s = s.replace(button + ';', button + '.hint(combat.' + hint + ');')
     s = s.replace('bd.add("Arouse", curry(toggleFlagRanged,', 'bd.add("催情箭", curry(toggleFlagRanged,')
     for element in ('Poison', 'Corruption'):
         s = s.replace('"' + element + '", attackingElementalType,',

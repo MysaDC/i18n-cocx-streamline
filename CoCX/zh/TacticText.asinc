@@ -1,3 +1,11 @@
+    // These timers check for zero before decrementing, and only when a
+    // new turn begins. A stored zero still blocks the action this turn.
+    public function remainingCooldown(state:StatusEffectType, title:String):String {
+        var ticks:int = Math.ceil(player.statusEffectv1(state));
+        return "「" + Han.button(title) + "」冷却中。" +
+            (ticks > 0 ? "预计再过 " + (ticks + 1) + " 回合可用。" : "下回合即可使用。");
+    }
+
     // Read the selected gear only. Changing the speed is still handled by
     // the six original callbacks; the upkeep is charged on the combat tick.
     private function drillHint(speed:int = -1):String {
@@ -53,6 +61,36 @@
             "\n眩晕判定：" + chance + "，持续 " + duration + " 回合。成功击晕会使后续判定逐渐变难。");
     }
 
+    private function furyUpkeep(state:StatusEffectType, grade:int):String {
+        if (!player.hasPerk(PerkLib.EndlessRage) || player.statusEffectv3(state) != 0) return "";
+        // The removal branch belongs to the Tempest Trance check,
+        // not to the nested check for sufficient wrath.
+        if (player.checkTempestTrance()) return "\n「风暴冥想」生效时，下次结算「无尽狂怒」会解除该状态。";
+        var cost:Number = player.hasStatusEffect(StatusEffects.TooAngryTooDie) ?
+            Math.round(player.maxWrath() * (0.1 * grade)) : 5 * grade;
+        return "\n「无尽狂怒」每回合扣 " + cost + " 点怒气。不够时不扣，状态仍会保留。";
+    }
+
+    public function furyStartText(lust:Boolean):String {
+        var text:String;
+        if (lust) {
+            text = "提高近战攻击力。护甲物防提高 " + (player.countRings(jewelries.FLLIRNG) ? 15 : 10) + "% 后再加 1。";
+            if (!player.hasPerk(PerkLib.ColdLust)) text += "欲望抗性归零。";
+            if (!player.hasPerk(PerkLib.ColderLust)) text += "护甲魔防归零。";
+        } else {
+            text = "提高近战攻击力，所受欲望伤害降低 10%。";
+            if (!player.hasPerk(PerkLib.ColdFury)) text += "护甲物防归零。";
+            if (!player.hasPerk(PerkLib.ColderFury)) text += "护甲魔防归零。";
+        }
+        if (player.hasPerk(PerkLib.EndlessRage))
+            text += furyUpkeep(lust ? StatusEffects.Lustzerking : StatusEffects.Berzerking, 1);
+        else {
+            var tier:int = player.perkv1(IMutationsLib.SalamanderAdrenalGlandsIM);
+            text += "\n持续 " + (tier >= 4 ? 30 : tier >= 3 ? 20 : tier >= 2 ? 12 : 10) + " 回合。";
+        }
+        return text + "\n" + manualRageCost();
+    }
+
     // Both menus call the same grade handlers. v3 deducts HP before
     // adding grades, even when a duplicate opening status is ignored.
     public function furyText(lust:Boolean, steps:int, opening:Boolean, receipt:Boolean = false):String {
@@ -74,13 +112,8 @@
             var other:int = player.statusEffectv2(lust ? StatusEffects.Berzerking : StatusEffects.Lustzerking);
             text += "\n「愤怒」对大型和巨型武器的攻击次数加成：+" + Math.min(3, Math.max(other,target-1)) + "。";
         }
-        if (player.hasPerk(PerkLib.EndlessRage) && player.statusEffectv3(state) == 0) {
-            var cost:Number = player.hasStatusEffect(StatusEffects.TooAngryTooDie) ?
-                Math.round(player.maxWrath() * (0.1 * target)) : 5 * target;
-            text += "\n「无尽狂怒」每回合需要 " + cost + " 点怒气，怒气不足时结束。" +
-                (player.checkTempestTrance() ? "当前「风暴冥想」免除消耗。" : "");
-        }
-        return text;
+        if (opening) text += "\n" + manualRageCost();
+        return text + furyUpkeep(state, target);
     }
 
     // Automatic launch checks the resources below. In v3 the upkeep

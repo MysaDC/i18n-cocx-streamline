@@ -45,3 +45,5 @@ Yara 穿孔工作室：Lethite 仿魂晶，Fertite 孕石，Furrite 兽缘石，
 蕈类：Matango 蘑菇人，Myconid 蕈人，Fungal Queen 真菌女王。超级特质：Survival Training 生存训练，Mystical Training 玄秘训练，Magical Training 魔法训练。Sword Intent (Aura)／Sword Intent Aura 剑意光环，Psycho-Barrier 心灵屏障，Psychic Shield 心灵护盾。
 特质：First Response 现场急救，Controlled Breath 调息，Cleansing Palm 净化掌，Enlightened 悟道，Morphic Weaponry 变形武装。种族评分中的 Sovereign's Dark Slime Core 指 Empress's Dark Essence（女皇的黑暗精华），与黑暗史莱姆核心不同。
 战斗：Entangle 作为绿魔法译「纠缠」，Alraune Entangle 魔花纠缠，Battle Net Entangle 战网投掷。Constrict 作特质名译「缠绕」，作指令按实际部位区分。
+怒气技：Warrior’s Rage 战士之怒，Warrior Shout 战士怒吼，Berserk 狂暴，Lustserk 欲狂，Oni Rampage 鬼族暴走，Crinos Shape 战狼形态，Atavism 返祖，Asura Form 阿修罗形态，Asura’s Howl 修罗咆哮，Fingers of Destruction 毁灭之指，各档为毁灭六指／八指／十指／十二指。
+灵能：Psionic Curing 灵能治疗，Psionic Mending 灵能修复，Psionic Regeneration 灵能再生，Vitakinesis 生命操控，Mind Thrust 心灵穿刺，Mind Blast 心灵爆破，Mirror Image 镜像（产生的分身称幻象）。
