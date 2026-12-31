@@ -169,6 +169,72 @@ def _save_updates(c, addhan):
     addhan(path, joined_output(s, 'saveupdate'))
 
 
+def _body_steps(s):
+    # The original labels show just "2" or "12". The stored steps are
+    # inches, even when the player has chosen metric display.
+    start = s.index('public function BodyStateMenu()')
+    end = s.index('public function AddTallness1()', start)
+    menu = s[start:end]
+
+    def step(m):
+        slot, callback, direction, field, inches = m.groups()
+        sign = '+' if direction == 'Add' else '-'
+        if field == 'Tallness':
+            title = '身高'
+            clamp = 'Math.min(132' if sign == '+' else 'Math.max(42'
+            hint = (f'"身高：" + Measurements.footInchOrMetres(player.tallness) + " → " + '
+                    f'Measurements.footInchOrMetres({clamp}, player.tallness {sign} {inches}))')
+        elif field == 'HairLength':
+            title = '发长'
+            value = f'player.hairLength {sign} {inches}'
+            if sign == '-':
+                value = f'Math.max(0, {value})'
+            hint = f'"发长：" + Han.dimension(player.hairLength) + " → " + Han.dimension({value})'
+        else:
+            title = '长度'
+            value = f'player.cocks[0].cockLength {sign} {inches}'
+            result = f'Han.dimension({value})'
+            if sign == '-':
+                result = f'({value} < 2 ? "低于 " + Han.dimension(2) + "，将被移除" : {result})'
+            hint = ('player.cockTotal() == 0 ? "当前没有阴茎，请先添加再调整长度。" : '
+                    f'"第一根阴茎：" + Han.dimension(player.cocks[0].cockLength) + " → " + {result}')
+        return (f'addButton({slot}, "{title}{sign}" + Han.dimension({inches}).replace(" ", ""), '
+                f'{callback}).hint({hint});')
+
+    menu = re.sub(r'addButton\((\d+), "[^"]+", ((Add|Sub)(Tallness|HairLength|CockLength)\d?)\)'
+                  r'\.hint\("(?:Add|Substract) (\d+) [^"]+"\);', step, menu)
+    return s[:start] + menu + s[end:]
+
+
+def _trial_labels(s):
+    # The test fight called The Dummy actually starts a Minotaur in v3.
+    # "Aria" and "Pierce" are attack names in the shared battle dictionary.
+    for old, callback, new in (
+            ('The Dummy', 'FightTheDummy', '牛头人'), ('Aria', 'FightAria', '女猎手 Aria'),
+            ('Pierce', 'FightPierce', '首领 Pierce'), ('Oculicorn', 'FightIridesian', '初遇 Iridesian')):
+        s = s.replace(f'buttons.add("{old}", {callback},', f'buttons.add("{new}", {callback},')
+    # Marble is a material here, not the follower. In the arm selector
+    # the second button calls BatsWings, not BatsArms, in the original.
+    s = s.replace('"Marble", MarbleGargoyleForm', '"大理石", MarbleGargoyleForm')
+    s = s.replace('"Gargy", BirdArms', '"石爪", BirdArms')
+    s = s.replace('"Human", BatsWings);',
+                  '"改用蝠翼", BatsWings).hint("原版的「人形手臂」实际会改用蝠翼，再回到手臂选择。");')
+    s = s.replace('"Gargy", BirdLegs', '"石像鬼腿", BirdLegs')
+    s = s.replace('"Human", BatsLegs', '"人形腿", BatsLegs')
+    s = s.replace('"Soulforce", BirdSustain);', '"魂力", BirdSustain).hint("以魂力维生，成为纯洁石像鬼，获得变异免疫。");')
+    s = s.replace('"Milk & Cum", BatsSustain);', '"乳汁与精液", BatsSustain).hint("以体液维生，成为腐化石像鬼，获得变异免疫。");')
+    # The seven booleans are independent checks, not an exhaustive type list.
+    start = s.index('outputText(', s.index('public function TestWeaponType()'))
+    end = s.index(';', start) + 1
+    types = {'Staff': '法杖', 'Sword': '剑', 'Axe': '斧', 'MaceHammer': '锤类',
+             'Spear': '长矛', 'Scythe': '镰刀', 'Dueling': '决斗武器'}
+    checks = re.findall(r'player\.weapon\.is(\w+)Type\(\)', s[start:end])
+    result = [r'outputText("\n\n<b>主手武器：" + Han.itemLabel(player.weapon) + "</b>\n");']
+    for name in checks:
+        result.append(f'outputText("{types[name]}：" + (player.weapon.is{name}Type() ? "是" : "否") + "\\n");')
+    return s[:start] + '\n\t\t'.join(result) + s[end:]
+
+
 def _cheats(c, addhan):
     path = c / 'classes/Scenes/TestMenu.as'
     s = path.read_text('utf-8-sig')
@@ -194,6 +260,11 @@ def _cheats(c, addhan):
         s = s.replace(f'"{label} " + cheatOnOff(', f'Han.tr("{label}") + cheatOnOff(')
     s = s.replace('+ cheatAmountName(w) +', '+ Han.tr(cheatAmountName(w)) +')
     s = s.replace('+ cheatAmountName(what) +', '+ Han.tr(cheatAmountName(what)) +')
+    s = s.replace(' + ": " + cheatCurrentAmount(w)', ' + "：" + cheatCurrentAmount(w)')
+    s = s.replace(r'outputText("\"" + typed +', 'outputText("「" + Han.literal(typed) +')
+    s = s.replace('+ player.perkPoints + "."', '+ player.perkPoints + "。"')
+    s = s.replace('+ player.level + "."', '+ player.level + "。"')
+    s = s.replace('+ CoC.instance.levelCap + ")."', '+ CoC.instance.levelCap + "）。"')
     s = s.replace('ModTextInput.show("<b>Set "', 'ModTextInput.show("<b>设置"')
     s = s.replace(r'"</b>\n\nCurrent: "', r'"</b>\n\n当前值："')
     s = s.replace(r'"\nAllowed: " + lim[0] + " to " + lim[1] + "."',
@@ -207,7 +278,7 @@ def _cheats(c, addhan):
     s = re.sub(r'\.hint\("Substract (\d+) from " \+ type \+"\."\)',
                r'.hint(Han.tr(type,"playerui") + "减少 \1 点。")', s)
     s = s.replace('"-1 Neg LvL (" + player.negativeLevel + ")"', '"负等级 −1（" + player.negativeLevel + "）"')
-    addhan(path, s)
+    addhan(path, _trial_labels(_body_steps(s)))
 
 
 def _pocket_watch(s):
