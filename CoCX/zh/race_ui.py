@@ -252,7 +252,11 @@ def _extra_scores(patch):
            '.hornType(ANY(Horns.DEMON, Horns.ARCH_IMP), +1)'),
           ('.hornTypeAndCount(Horns.DEMON, GREATER_THAN(4), +4)',
            '.hornTypeAndCount(ANY(Horns.DEMON, Horns.ARCH_IMP), GREATER_THAN(4), +4, 0, '
-           '"恶魔角超过 4 支，或高阶小恶魔角长于 4 英寸")'),
+           '"恶魔角超过 4 支，或高阶小恶魔角长于 4 英寸（10.16 厘米）")'),
+          ('.wingType(Wings.BAT_LIKE_TINY, +2)',
+           '.wingType(ANY(Wings.BAT_LIKE_TINY, Wings.IMP), +2)'),
+          ('.skinBasePattern(Skin.PATTERN_DEMONIC_PLEASURE_RUNE, +1)',
+           '.skinBasePattern(ANY(Skin.PATTERN_DEMONIC_PLEASURE_RUNE, Skin.PATTERN_ARCH_IMP_RUNIC_TATTOO), +1)'),
           ('.skinColor1(ANY(DemonSkinColors), +1)',
            '.skinColor1(ANY(DemonSkinColors, "milky white"), +1)'),
           ('.skinColor2(ANY(DemonSkin2Colors), +1)',
