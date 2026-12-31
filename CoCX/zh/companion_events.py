@@ -590,6 +590,13 @@ public function jojoFollowerMeditate(doClear:Boolean = true):void {'''),
           ('addButton(0,"Talk",talkToEtnaDaughter);',
            'addButton(0,"Talk",talkToEtnaDaughter).hint("问问她今天做了什么。日常话题随机出现，可能解锁守夜。");'))
 
+    # Name the next action rather than showing the same guard toggle both ways.
+    patch('classes/Scenes/NPCs/GhoulishVampireServant.as',
+          ("""addButton(2, "Guard Camp", ghoulishVampireServantMainGuardCamp).hint("Set to 'defend / not defend' the camp.");""",
+           """var onGuard:Boolean = player.statusEffectv1(StatusEffects.Familiar) != 0;
+    addButton(2, onGuard ? "停止守卫" : "守卫营地", ghoulishVampireServantMainGuardCamp)
+        .hint("让" + flags[kFLAGS.GHOULISH_VAMPIRE_SERVANT_NAME] + (onGuard ? "结束值守。" : "开始守卫营地。"));"""))
+
     # The English sentence spans six output calls and interleaves several
     # gender-specific pronouns. Read the same stored form once for the page.
     p = c / 'classes/Scenes/NPCs/GhoulishVampireServant.as'
