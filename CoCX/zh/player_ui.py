@@ -529,6 +529,28 @@ def _descriptions(c, addhan):
                 addhan(path, projected)
 
 
+def _jojo_descriptions(patch):
+    # v3 uses one "disabled" message for three different checks. Camp recovery
+    # is unconditional; combat checks playerCorruption(), which adds 100 to cor.
+    checks = {
+        'ControlledBreath': (30, r'''return text + (player.playerCorruption() < 60 + player.corruptionTolerance
+                ? " 当前两项加成都已生效。" : " 当前仅基础疲劳恢复加成生效。");'''),
+        'CleansingPalm': (10, r'''return text + (player.cor < 10 + player.corruptionTolerance
+                ? "" : " 暂时无法使用，腐化值须低于 " + (10 + player.corruptionTolerance) + "。");'''),
+        'Enlightened': (10, r'''var meditation:String = player.cor <= 10 + player.corruptionTolerance
+                ? " 当前可凭「悟道」冥想。" : " 当前不能凭「悟道」冥想，今生或前世的信徒出身另算。";
+            return text + meditation + (player.cor < player.corruptionTolerance - 80
+                ? " 白魔法的欲望限制已放宽。" : " 腐化值低于（腐化耐受 − 80）时，白魔法的欲望限制会放宽。");'''),
+    }
+    for name, (threshold, detail) in checks.items():
+        old = ('if (!player || !params) return _desc;\n\t\t\t'
+               f'if (CoC.instance.player.cor >= ({threshold} + CoC.instance.player.corruptionTolerance)) '
+               'return Han.tr("<b>DISABLED</b> - Corruption too high!","perk");\n\t\t\telse return super.desc(params);')
+        patch('classes/Perks/' + name + 'Perk.as',
+              (old, 'var text:String = super.desc(params);\n'
+                    '            if (!player || !params) return text;\n            ' + detail))
+
+
 def _item_tooltips(c, addhan):
     # Useable and Consumable append type, quality and value to a base
     # description. A few special items replace the base in the getter.
@@ -666,6 +688,7 @@ def apply(c, patch, addhan):
            'if (!SuccubusIncubusFeastNotWrongEnemyType()) btnSet.push(false, "无法对大型敌群、构装体、元素或幽魂使用。");'))
     _sidebar(c, addhan)
     _descriptions(c, addhan)
+    _jojo_descriptions(patch)
     _item_tooltips(c, addhan)
     for family, pool in _TRAINING.items():
         patch('classes/Perks/' + family + 'TrainingXPerk.as',
