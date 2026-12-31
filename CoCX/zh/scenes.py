@@ -296,8 +296,8 @@ def display_site(scope, key, prefix, suffix, stack):
         return True
     if scope == 'Areas/Lake/GooGirl' and re.search(r'\breturn\s*$', prefix):
         return True
-    if scope in ('Areas/VolcanicCrag', 'Areas/Ashlands') and re.search(
-            r'\bintroOreMerchant\s*[(,]\s*$',prefix):
+    if scope.startswith('Areas/') and re.search(
+            r'\bsalamanderOreMerchants\.introOreMerchant\s*[(,]\s*$', prefix):
         return True  # area is used only in the peddler's opening line
     if scope == 'Areas/VolcanicCrag/LavaHotspring' and re.search(r'\btempstr\s*\+=[^;\n]*$',prefix):
         return True
