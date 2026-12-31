@@ -88,6 +88,14 @@ public final class Reading {
                 add(words,s,PLACE);
                 add(words,Han.tr(s),PLACE);
             }
+            // Resolve titles exactly as the button does, including scene-specific
+            // names and translations supplied later by a dictionary repack.
+            for each (s in data.destinations) add(words,Han.button(s),PLACE);
+            for each (var region:Array in data.regions) {
+                var title:String = Han.scene(region[0],region[1]);
+                add(words,title,PLACE);
+                add(words,Han.button(title),PLACE);
+            }
             for (s in data.names) add(words,s,person(data.names[s]));
             for each (s in data.goods) {
                 addItemLabel(s);
@@ -178,8 +186,9 @@ public final class Reading {
         s = s.replace(/\s*[×x]\s*\d+$/, "");
         var label:Object = exact(active,s) || exact(words,s);
         if (!label) return;
-        tf.color = ink(label,false);
-        tf.bold = label.kind != PLACE;
+        // Wood is darker than the main text panel, particularly on hover.
+        tf.color = label.kind == PLACE ? 0x00371f : ink(label,false);
+        tf.bold = true;
         tf.italic = label.kind == ITEM;
         tf.underline = label.kind == PLACE;
     }
