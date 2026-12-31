@@ -327,6 +327,12 @@ def _stats(s):
         if (player.hasStatusEffect(StatusEffects.TeasePotion))
             statEffects += "人参：" + combat.activeHerb(StatusEffects.TeasePotion) + "\n";
         ''' + s[end:]
+    # Hide floating-point residue from stacking temple upgrades and healing
+    # wounds. Only the latter can have fractional percentage points.
+    s = s.replace('player.statusEffectv2(StatusEffects.BlessingOfDivineMarae)*100',
+                  'Math.round(player.statusEffectv2(StatusEffects.BlessingOfDivineMarae) * 100)')
+    s = s.replace('player.statusEffectv1(StatusEffects.CombatWounds)*100',
+                  'Math.round(player.statusEffectv1(StatusEffects.CombatWounds) * 10000) / 100')
     # The v3 metal timers are keyed by the compact buff tags used by
     # isPresent(), not the spaced English titles shown on the sheet.
     for title in ('Soft Iron Ignot Physical Defense Buff',

@@ -26,6 +26,29 @@ def monk_dialogue(source):
     return source
 
 
+def prayers(c, patch):
+    # Only the additions before createStatusEffect are read-only. Mirror
+    # those in the tooltip, keeping the prayer and its effects untouched.
+    path = 'classes/Scenes/Places/TempleOfTheDivine.as'
+    source = (c / path).read_text('utf-8-sig')
+    start = source.index('var blessingPower:Number = 0;')
+    end = source.index('player.createStatusEffect(StatusEffects.BlessingOfDivineMarae', start)
+    anchor = 'public function PlayerPrayAtTemple():void {'
+    preview = '''private function maraeBlessingHint():String {
+        ''' + source[start:end].rstrip() + '''
+        return "本次祝福：白魔法威力与治疗量各 +" + Math.round(blessingPower * 100) + "%。";
+    }
+    '''
+    hint = 'Han.scene("Pray to Marae for empowered white magic.","Places/TempleOfTheDivine")'
+    locked = '''Han.scene("You haven't restored this altar yet.","Places/TempleOfTheDivine")'''
+    reasons = []
+    for slot, god in [(1, 'Taoth'), (2, 'Fera'), (4, 'Fenrir')]:
+        button = f'addButtonDisabled({slot}, "{god}", '
+        reasons.append((button + locked, button + f'flags[kFLAGS.TEMPLE_OF_THE_DIVINE_{god.upper()}] != 1 '
+                        f'? "请先修复 {god} 的祭坛。" : ' + locked))
+    patch(path, (anchor, preview + anchor), (hint, hint + ' + "\\n" + maraeBlessingHint()'), *reasons)
+
+
 def _wedding_choices(patch):
     # The temple flag is set by speaking to Sapphire after restoring
     # Marae's altar. It doesn't require renovating the entire temple.

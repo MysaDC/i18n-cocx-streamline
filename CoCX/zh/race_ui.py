@@ -7,6 +7,9 @@ def _phrases(c, patch, addhan):
     inc = Path(__file__).with_name('RacePhrases.asinc').read_text('utf-8')
     anchor = 'public static function slotPhraseFn(slotid:int, suffix:Boolean=true):Function {'
     patch('classes/BodyData.as', (anchor, inc + '\n    ' + anchor))
+    # Kitsune and Werefox share an English label but not the minimum or score.
+    patch('classes/Races/WerefoxRace.as',
+          ('"multiple fox tails, +1 per tail"', '"至少 1 条狐尾，每条 +2 分"'))
     # These two races build their color lists before attaching a condition.
     # Resolve the elements individually; the joined list is not a string key.
     for family, other in [('Alicorn', 'Nightmare'), ('Unicorn', 'Bicorn')]:
