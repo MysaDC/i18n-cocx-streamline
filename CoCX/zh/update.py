@@ -570,6 +570,41 @@ def media(src,target,font):
    if f.is_file() and (f.suffix=='.xml' or (f.suffix=='.png' and name.startswith(('res/charview/','res/icons/')))):
     assets[name]=(mimetypes.guess_type(f.name)[0] or 'application/octet-stream',f.read_bytes())
  bundle(target/'media.js',assets)
+def system_coverage(folder, rows):
+ """Keep the P0/P1 report separate from file-scoped story translations."""
+ labels = {
+  'p0': 'P0 建角、菜单、设置、存档、营地和成就',
+  'item': 'P1 物品及装备',
+  'perk': 'P1 特质与状态',
+  'combat': 'P1 通用战斗、技能与法术',
+  'core': 'P1 角色、属性、背包及系统',
+  'trans': 'P1 变异、种族与外观',
+ }
+ groups = {name: {} for name in labels}
+ for stage, path, _, _, source, translated, _ in rows:
+  if stage in ('01', '02'):
+   entries = groups[group(path, stage)]
+   entries[source] = bool(translated) or entries.get(source, False)
+ seen = set()
+ totals = [0, 0, 0, 0]
+ with (folder/'coverage.csv').open('w', encoding='utf-8-sig', newline='') as fp:
+  report = csv.writer(fp, lineterminator='\n')
+  report.writerow(['v3 源码候选分组（跨组去重）','原文条数','词典命中条数','英文词数','命中英文词数'])
+  for name, entries in groups.items():
+   counts = [0, 0, 0, 0]
+   for source, hit in entries.items():
+    if source in seen:continue
+    seen.add(source)
+    words = len(re.findall(r"[A-Za-z]+(?:['’-][A-Za-z]+)*", source))
+    counts[0] += 1
+    counts[2] += words
+    if hit:
+     counts[1] += 1
+     counts[3] += words
+   report.writerow([labels[name], *counts])
+   totals = [a + b for a, b in zip(totals, counts)]
+  report.writerow(['合计', *totals])
+
 def write(folder,old,src,d):
  folder.mkdir(parents=True,exist_ok=True)
  new=snapshot(src)
@@ -602,6 +637,7 @@ def write(folder,old,src,d):
  dump('new.csv',(r for r in allrows if r[3].startswith('新增')))
  dump('removed.csv',removed)
  dump('review.csv',(r for r in allrows if r[3].endswith('待审')))
+ system_coverage(folder, allrows)
  (folder/'current.json').write_text(json.dumps(new),encoding='utf8')
  with (folder/'scene-coverage.csv').open('w',encoding='utf-8-sig',newline='') as fp:
   w=csv.writer(fp)
@@ -704,7 +740,7 @@ def main():
   shutil.copytree(here,game/'zh',ignore=shutil.ignore_patterns('template.swf','__pycache__','baseline.json','*.tmp'))
   (game/'zh/edition.txt').write_text(variant+'\n',encoding='utf8')
   if args.action=='build':
-   for f in ('scene-coverage.csv','scene-slots.json','scene-retired.json'):shutil.copy2(dest/f,game/'zh'/f)
+   for f in ('coverage.csv','scene-coverage.csv','scene-slots.json','scene-retired.json'):shutil.copy2(dest/f,game/'zh'/f)
   (game/'zh/template.swf').write_bytes(b)
   shutil.copy2(dest/'current.json' if args.action=='build' else args.base,game/'zh/baseline.json')
   (game/'zh/minimum.json').write_text(json.dumps(minimum(here/'lang'),indent=1),encoding='utf8')
