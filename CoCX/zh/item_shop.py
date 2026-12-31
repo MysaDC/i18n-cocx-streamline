@@ -456,7 +456,9 @@ def _hive(c, addhan):
     text = text.replace('"You need at least " +honey.value/5+" gems or a bottle of Alraune nectar"',
                         '"宝石余额须超过 " + honey.value / 5 + " 颗。也可用一瓶花妖蜜交换。"')
     text = text.replace('"You need a bottle of Alraune nectar"', '"需要一瓶花妖蜜。"')
-    text = text.replace('"Yes(Gems)"', '"支付宝石"').replace('"Yes(Nectar)"', '"交换花妖蜜"')
+    for label, item in (('Honey', 'BEEHONY'), ('PurHoney', 'PURHONY'), ('SpeHoney', 'SPHONEY')):
+        text = text.replace(f'"{label}",', f'Han.tr(consumables.{item}.shortName, "item"),')
+    text = text.replace('"Yes(Gems)"', '"付宝石"').replace('"Yes(Nectar)"', '"用花妖蜜换"')
     text = text.replace(r'"You pay with the gems and get " + honey.longName + " in return.\n\n"',
                         r'"你付了 " + honey.value / 5 + " 颗宝石，买下" + Han.tr(honey.longName,"item") + "。\n\n"')
     text = text.replace(r'"You give a bottle of Alraune nectar to the bee and get " + honey.longName + " in return.\n\n"',
@@ -479,7 +481,7 @@ def _hive(c, addhan):
     hints = hints.replace(r'"\n\nYou will spend "', '"消耗："').replace(r'"\n\nYou need "', '"需要："')
     hints = hints.replace(r'''\n\nIt couldn't be upgraded further!''', '已达强化上限。')
     hints = hints.replace('"and " + ', '').replace('" gems."', '" 颗宝石。"')
-    for material, label in [('chitin', ' 块甲壳碎片'), ('honey', ' 瓶蜂蜜'), ('nectar', ' 瓶花妖蜜'), ('gems', ' 颗宝石')]:
+    for material, label in [('chitin', ' 块甲壳片'), ('honey', ' 瓶巨蜂蜜'), ('nectar', ' 瓶花妖蜜'), ('gems', ' 颗宝石')]:
         hints = hints.replace('"' + ' ' + material + ', "', '"' + label + '、"')
         hints = hints.replace('"' + ' ' + material + '"', '"' + label + '"')
     hints = hints.replace('+ ",  "', '+ "、"').replace('+ ", "', '+ "、"')

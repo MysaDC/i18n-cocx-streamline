@@ -787,12 +787,6 @@ patch('classes/Scenes/Places/Bazaar.as',
         addButton(0,"Yes",cockSockInstall,'''))
 p=c/'classes/Scenes/NPCs/ChiChiFollower.as'
 s=p.read_text().replace(r'outputText("\"<i></i>\"\n\n");','')
-# Training in the second phase costs half of maximum HP, regardless of stats.
-s=s.replace('"Yes", TrainingSoulArtsWithChiChi);','''"Yes", TrainingSoulArtsWithChiChi)
-        .hint(flags[kFLAGS.CHI_CHI_DAILY_TRAINING]>=1 ? "今天已练过，明天再来。" :
-        flags[kFLAGS.CHI_CHI_SAM_TRAINING] == 12 ? "进入最后一课。" :
-        flags[kFLAGS.CHI_CHI_SAM_TRAINING] >= 6 ? "训练 4 小时，消耗 "+Math.round(player.maxHP()*0.5)+" 点生命值（生命上限的 50%）。" :
-        "训练 4 小时，每天一次。");''')
 addhan(p,s)
 if extras:
  # doNext flushes the scene. Keep the recipe booklet on the same receipt as

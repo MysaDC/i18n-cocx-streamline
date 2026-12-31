@@ -160,11 +160,53 @@ private function arianMagicLessons():void {"""),
                                  ("Ice Prison", "冰锥 ×2、麻痹跳糖 ×1"))))
 
 
+def chichi_lessons(patch):
+    # Lesson 6 changes the routine. The following five sessions cost half
+    # of max HP, regardless of which attribute the character can train.
+    manuals = ('IceFist', 'FirePunch', 'SoulFist', 'HurricaneDance', 'EarthStance', 'PunishingKick')
+    patch('classes/Scenes/NPCs/ChiChiFollower.as',
+          ('public function TrainingSoulArtsWithChiChi():void {',
+           r'''private function chiChiTrainingHint():String {
+    if (flags[kFLAGS.CHI_CHI_DAILY_TRAINING] >= 1) return "今天已经练过，明天再来吧。";
+    var stage:int = flags[kFLAGS.CHI_CHI_SAM_TRAINING];
+    if (stage == 12)
+        return ArenaDecline == 2 ? "进入最后一课，听听 Chi Chi 的打算。" : "进入最后一课。确认准备就绪后，要和师父过招。";
+    if (stage >= 6 && stage < 12) {
+        var loss:Number = Math.round(player.maxHP() * 0.5);
+        var trained:String = player.hasPerk(PerkLib.IcyFlesh) ? "智力"
+            : player.hasPerk(PerkLib.HaltedVitals) ? "性欲" : "体质";
+        return "苦练 4 小时，" + trained + "训练值最多增加 5 点。再练 " + Math.max(1, 11 - stage)
+            + " 次可完成「超越极限」的修行。\n消耗 " + loss + " 点生命值（生命上限的 50%）。当前生命值：" + Math.round(player.HP) + "。";
+    }
+    return "训练 4 小时，力量、速度两项训练值最多各加 5 点。"
+        + (stage <= 5 && !player.hasPerk(PerkLib.MightyFist) ? "再练 " + (6 - stage) + " 次可获得「强力拳击」。" : "");
+}
+
+private function chiChiManualHint(known:Boolean):String {
+    if (known) return "已经学会这一招了。";
+    var stones:Number = flags[kFLAGS.SPIRIT_STONES];
+    var cost:String = "学这一招需 4 小时，消耗 5 块灵石。现有 " + stones + " 块。";
+    if (stones >= 5) return cost;
+    return cost + (flags[kFLAGS.CHI_CHI_FOLLOWER] < 4 ? "先备足灵石再来吧。" : "灵石不足也能学，但仍会扣款。");
+}
+
+public function TrainingSoulArtsWithChiChi():void {'''),
+          ('"Yes", TrainingSoulArtsWithChiChi);', '"开始训练", TrainingSoulArtsWithChiChi).hint(chiChiTrainingHint());'),
+          ('"No", NotReadyForTheTraining);', '"回营休息", NotReadyForTheTraining).hint("推迟训练，1 小时后回到营地。");'),
+          ('"Shop", SoulskilsManualsShop);', '"学习招式", SoulskilsManualsShop).hint("挑选一门武技。每招耗时 4 小时，消耗 5 块灵石。");'),
+          ('"No", NotReadyForTheFinalTraining);', '"再等等", NotReadyForTheFinalTraining);'),
+          ('"Yes", VeryReadyForTheFinalTraining);', '"准备好了", VeryReadyForTheFinalTraining).hint("开始和 Chi Chi 对战。");'),
+          *((f', SoulskilsManualsShop{skill});',
+             f', SoulskilsManualsShop{skill}).hint(chiChiManualHint(player.hasStatusEffect(StatusEffects.Knows{skill})));')
+            for skill in manuals))
+
+
 def apply(c, patch, addhan, *, extras=True):
     joy_gifts(patch)
     alvina_lessons(patch)
     arian_lessons(patch)
     charybdis_training(patch)
+    chichi_lessons(patch)
     # The smith starts work immediately on some selections. Quote inputs
     # before the click; leave each recipe and its inventory callback intact.
     quotes = {
@@ -284,6 +326,17 @@ def apply(c, patch, addhan, *, extras=True):
            '"CutHerDown",cutHerDown).hint("独自迎战 Holli。胜利后需要 7 小时砍倒大树。");'))
 
     patch('classes/Scenes/NPCs/EmberScene.as',
+          ('bloodForTheBloodGod).hint("Ask Ember if [ember ey]\'s willing to give you some of [ember eir] blood to gain powers.");',
+           r'''bloodForTheBloodGod).hint("Ask Ember if [ember ey]'s willing to give you some of [ember eir] blood to gain powers."
+            + (flags[kFLAGS.DRANK_EMBER_BLOOD_TODAY] == 1 && !debug ? "\n今天已经喝过了。"
+                : flags[kFLAGS.EMBER_AFFECTION] <= 25 ? "\n好感度须高于 25，当前为 " + flags[kFLAGS.EMBER_AFFECTION] + "。"
+                : "\n力量、体质、速度或智力随机一项 +1。选择「继续喝」还可能引发变异。"));'''),
+          ('''outputText("your " + num2Text(player.cockTotal()) + " stiff as iron");
+            if (player.hasVagina()) outputText(" and ");''',
+           '''outputText("你的 " + player.cockTotal() + " stiff as iron");
+            if (player.hasVagina()) outputText("，");'''),
+          ('"your " + vaginaDescript() + " slick and wet with moisture, ready to fuck"',
+           '"你的" + vaginaDescript() + " slick and wet with moisture, ready to fuck"'),
           ('num2Text(flags[kFLAGS.EMBER_EGGS])', 'String(flags[kFLAGS.EMBER_EGGS])'),
           ('num2Text(timeQ)', 'String(timeQ)'),
           ('+ emberMF("-boy", "-girl") + ".");', '+ emberMF("-boy", "-girl") + "。");'),
