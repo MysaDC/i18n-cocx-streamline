@@ -17,9 +17,9 @@
         // A method name can mean very different things on different scenes.
         // Look up the full SceneLib path, keeping the actual event key intact.
         private static function directoryTitle(code:String):String {
-            if (code == "ariaScene") return "Aria";
-            if (code == "forgefatherScene") return "锻造大师";
-            return Han.tr(SceneCategories.friendlyName(code));
+            var key:String = "title." + code;
+            var name:String = Han.tr(key, "debugui");
+            return name == key ? Han.tr(SceneCategories.friendlyName(code)) : name;
         }
 
         private static function directoryLink(route:String, code:String, label:String, required:int):String {

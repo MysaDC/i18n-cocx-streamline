@@ -160,6 +160,8 @@ def apply(c, patch, addhan, *, extras=True):
     s = p.read_text(encoding='utf-8-sig')
     end = s.index('public function toggle(flag:int)')
     s = _switch_labels(_scope(s[:end])) + s[end:]
+    # This shortcut recalls the nun, not the playable Scylla race.
+    s = s.replace('"Scylla", recallScenes_scylla', '"修女 Scylla", recallScenes_scylla')
     s = s.replace('Han.tr("ShortPreg","settings"), toggleShortPreg)',
                   'Han.tr("ShortPreg","settings") + (flags[kFLAGS.SCENEHUNTER_SHORT_PREG] ? "·开" : "·关"), toggleShortPreg)')
     s = s.replace('Han.tr("Polygamy","settings"), togglePolygamy)',

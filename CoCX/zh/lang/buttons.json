@@ -1345,5 +1345,6 @@
  "@v3:classes/classes/Scenes/NPCs/KihaFollower.as:1096.1": "你有预感，要是尺寸再大些，你旺盛的性欲就能派上用场了。",
  "@v3:classes/classes/Scenes/NPCs/KihaFollower.as:1097.1": "如果尺寸够大，又有催情药，就能和她尽兴一回了。",
  "@v3:classes/classes/Scenes/NPCs/KihaFollower.as:1098.1": "<b>阴茎尺寸值须在 40 至 200 之间（含 40，不含 200），并满足以下任一条件：持有催情药、性欲达到 80、欲望下限达到 50。</b>",
- "LaBova": "牛化乳剂"
+ "LaBova": "牛化乳剂",
+ "@v3:classes/classes/Scenes/Camp.as:1994.1": "Patchouli"
 }
