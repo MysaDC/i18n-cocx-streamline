@@ -507,6 +507,21 @@ def _perks(s):
         button = 'curry(toggleFlagMelee, kFLAGS.' + key + '_COMBAT_MODE))'
         s = s.replace(button + ';', button + '.hint(combat.' + hint + ');')
     s = s.replace('bd.add("Arouse", curry(toggleFlagRanged,', 'bd.add("催情箭", curry(toggleFlagRanged,')
+    # The original prints an empty label before choosing Active/Inactive.
+    start = s.index('var poison:String = "";', s.index('function golemsskeletonsbehaviourOptions('))
+    end = s.index('if (player.statusEffectv4(StatusEffects.GolemUpgrades1) == 2) addButton', start)
+    s = s[:start] + r'''outputText("<b>淬毒武装：</b>" +
+                (player.statusEffectv4(StatusEffects.GolemUpgrades1) == 2 ? "已启用" : "未启用") + "\n\n");
+            ''' + s[end:]
+    s = s.replace('"Inactivate", golemsElementaryWeaponMode, 1);',
+                  '"停用元素", golemsElementaryWeaponMode, 1).hint("改回物理攻击，不再为元素武装额外消耗法力。");')
+    s = s.replace('"Inactivate", golemsPoisonedWeaponMode, 1);',
+                  '"停用淬毒", golemsPoisonedWeaponMode, 1).hint("取消淬毒武装的额外法力消耗。");')
+    s = s.replace('"Activate", golemsPoisonedWeaponMode, 2);',
+                  '"启用淬毒", golemsPoisonedWeaponMode, 2).hint("启用后派遣魔像会额外消耗法力，当前版本的攻击不会附加毒伤。");')
+    for element in ('Fire', 'Ice', 'Lightning', 'Darkness'):
+        s = re.sub(r'(addButton\(\d+, "' + element + r'", golemsElementaryWeaponMode, \d\));',
+                   r'\1.hint("切换魔像的攻击属性。派遣时额外消耗法力。");', s)
     for element in ('Poison', 'Corruption'):
         s = s.replace('"' + element + '", attackingElementalType,',
                       'Han.tr("' + element + '","combat"), attackingElementalType,')

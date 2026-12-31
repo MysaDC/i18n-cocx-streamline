@@ -141,6 +141,20 @@ def _gadgets(text):
             (Math.round(Math.abs(delta) * 100) / 100) + " 点。\n");''')
 
 
+def _slime(text):
+    text = re.sub(r'(, spreadSlime\)\.hint\()[^\n;]+;',
+                  r'''\1"扩散一层黏液，不占行动。消耗生命上限的 10%（" +
+                    Math.round(player.maxHP() * 10) / 100 + " 点）。" +
+                    (player.HP < player.minHP() + player.maxHP() * 0.15 ? "当前生命不足。" : ""));''', text)
+    text = re.sub(r'(, formSlimeArmy\)\.hint\()[^\n;]+;',
+                  r'''\1"消耗已铺开的全部黏液，每层生成 " +
+                    (player.hasPerk(PerkLib.DarkSlimeEmpressCore) ? 4 : 2) + " 只软泥怪。本次共 " +
+                    (monster.getStatusValue(StatusEffects.SlimeSurround, 1) * (player.hasPerk(PerkLib.DarkSlimeEmpressCore) ? 4 : 2)) + " 只。");''', text)
+    text = text.replace('var locText:String = "the ground.";', 'var locText:String = Han.tr("the ground.","combat");')
+    return text.replace('Han.tr("(<b>","combat")+monster.getStatusValue(StatusEffects.SlimeSurround,1)+Han.tr("</b>)","combat")',
+                        '"　<b>黏液层数：" + monster.getStatusValue(StatusEffects.SlimeSurround,1) + "</b>"')
+
+
 def _mech_weapons(text):
     # v3 checks whether either source can cover the whole attack. The
     # flamer's payment path, unlike the laser, switches to armor at 100.
@@ -1589,6 +1603,7 @@ def apply(c, patch, addhan, *, extras=True):
         elif name == 'PhysicalSpecials':
             text = _grapple_specials(text)
             text = _gadgets(text)
+            text = _slime(text)
         elif name == 'Combat':
             text = _release_messages(text)
             text = _herbal_medicine(text)
@@ -1597,6 +1612,11 @@ def apply(c, patch, addhan, *, extras=True):
             text = _psionic_healing(name, text)
         if name == 'MagicSpecials':
             text = _mindbreaker_hints(text)
+            # All breath callbacks pass a raw English noun to Vala's
+            # reflection text; the damage handler is a separate argument.
+            start = text.index('private function valaReflect(')
+            end = text.index('public function phoenixfireBreath(', start)
+            text = text[:start] + text[start:end].replace(' + attack + ', ' + Han.tr(attack,"combat") + ') + text[end:]
         if name in {'Combat', 'MagicSpecials', 'PhysicalSpecials'}:
             text = _cooldown_hints(name, text, timers)
         if name == 'Combat':
