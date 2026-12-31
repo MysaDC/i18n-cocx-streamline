@@ -346,6 +346,13 @@ def apply(c, patch, addhan, *, extras=True):
     _cabin_supplies(c, addhan)
     _garden_services(c, addhan)
     _wedding_choices(patch)
+    patch('classes/Scenes/FollowerInteractions.as',
+          ('simpleChoices("Fix Him",',
+           r'''outputText("\n\n答应帮忙：腐化值 −5。交出纯净蜂蜜后，Jojo 会离开营地。\n赶走 Amily：腐化值 +10。");
+    simpleChoices("Fix Him",'''),
+          ('simpleChoices("Stop Her!",',
+           r'''outputText("\n\n说服 Amily 需要 40 点智力，当前为 " + player.inte + "。无论选哪一项，都要花 1 小时。");
+    simpleChoices("Stop Her!",'''))
     # Both answers follow an unfinished line of dialogue. The other
     # conversation only makes the pillow and nap optional, not the closing
     # sentence, which is needed even with silly mode off.
@@ -573,12 +580,28 @@ public function meditateInForest():void {"""),
           (', SceneLib.jojoScene.meditateInForest);', ', SceneLib.jojoScene.meditateInForest).hint(jojoForestHint());'),
           ('doYesNo(meditateInForest, explorer.done);',
            r'outputText("\n\n" + jojoForestHint());' + '\n    doYesNo(meditateInForest, explorer.done);'),
-          ('"Join him in a training session.")',
-           r'"Join him in a training session." + "\n已训练 " + flags[kFLAGS.TIMES_TRAINED_WITH_JOJO] + " 次。"'
-           ' + (player.fatigue >= player.maxOverFatigue() - 150 ? "请先休息，疲劳值须低于 " + (player.maxOverFatigue() - 150) + "。"'
-           ' : player.cor >= 25 + player.corruptionTolerance ? "腐化值须低于 " + (25 + player.corruptionTolerance) + "，请先冥想。" : ""))'),
+          ('"Join him in a training session.")', '"Join him in a training session." + monkTrainingHint(false))'),
+          ('"Join her in a training session.")', '"Join her in a training session." + monkTrainingHint(true))'),
           ('public function jojoFollowerMeditate(doClear:Boolean = true):void {',
-           '''private function jointMeditationHint():String {
+           r'''private function monkTrainingHint(withJoy:Boolean):String {
+    var count:int = flags[kFLAGS.TIMES_TRAINED_WITH_JOJO];
+    var progress:String = "\n已训练 " + count + " 次。";
+    if (!withJoy) {
+        if (player.fatigue >= player.maxOverFatigue() - 150)
+            return progress + "请先休息，疲劳值须低于 " + (player.maxOverFatigue() - 150) + "。";
+        if (player.cor >= 25 + player.corruptionTolerance)
+            return progress + "腐化值须低于 " + (25 + player.corruptionTolerance) + "，请先冥想。";
+    } else progress += "跟 Joy 训练不会增加这个次数。";
+    if (!player.hasPerk(PerkLib.Enlightened)) {
+        if (player.hasPerk(PerkLib.CleansingPalm))
+            return progress + "训练满 15 次且智力达到 70 时，可领悟「悟道」。当前智力：" + player.inte + "。";
+        if (player.hasPerk(PerkLib.ControlledBreath)) return progress + "第 10 次可习得「净化掌」。";
+        return progress + "第 5 次可习得「调息」。";
+    }
+    return progress + "可继续锻炼力量、智力和智慧。";
+}
+
+private function jointMeditationHint():String {
     if (flags[kFLAGS.JOJO_LAST_MEDITATION] == model.time.days)
         return "今天已一起冥想过。再冥想只会平复 30 点欲望。";
     return "平复 30 点欲望。今天第一次一起冥想，还能降低腐化、锻炼属性。"
@@ -590,6 +613,17 @@ public function jojoFollowerMeditate(doClear:Boolean = true):void {'''),
            r'''if (flags[kFLAGS.TIMES_TALKED_WITH_JOJO] < 4)
         outputText("\n\n再交谈 " + (4 - flags[kFLAGS.TIMES_TALKED_WITH_JOJO]) + " 次，就能讲起自己的出身并请教武艺。");
     addButton(0, "Village", jojoTalkVillage)'''))
+
+    # All three consultations take the same time, but only the alchemist
+    # advances the quest. The other conversations then become unavailable.
+    for scene, npc, clue in (
+        ('JojoScene', 'JoJo', '问问武僧，能不能用咒文净化蛛人卵。'),
+        ('ArianScene', 'Arian', '问问 Arian，能不能用法术净化蛛人卵。'),
+        ('Rathazul', 'Rathazul', '请 Rathazul 想办法净化蛛人卵。谈妥后，其他同伴的相关话题将关闭。'),
+    ):
+        callback = f', TyrantiaEggQuest{npc})'
+        patch(f'classes/Scenes/NPCs/{scene}.as',
+              (callback + ';', callback + f'.hint("{clue}耗时 15 分钟。");'))
 
     # Only the age panel hardcodes the default name. Use the same parser
     # field as the greetings so the chosen name survives save/load.
