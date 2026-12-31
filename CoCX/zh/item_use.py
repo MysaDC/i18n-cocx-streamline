@@ -197,7 +197,14 @@ def _use_messages(s):
                       r'\1Han.tr(\2)', text)
         text = re.sub(r"""game\.monster\.(?:a|capitalA) \+ game\.monster\.short(?: \+ "'")?""",
                       'Han.enemy(game.monster,game.monster.short)', text)
-        text = text.replace(' + game.monster.pronoun2 + ', ' + "对方" + ')
+        # Explosive pellets and the wingstick already name the target
+        # immediately before the dodge. Elemental shots use a pronoun.
+        if ' incredible speed allows ' in text:
+            text = text.replace(' + game.monster.pronoun2 + ', ' + ')
+        else:
+            text = text.replace(' + game.monster.pronoun2 + ', ' + "对方" + ')
+        if ' is hit with the ' in text:
+            text = text.replace(' + "对方" + ". "', ' + "对方。"')
         return text
 
     s = re.sub(r'\boutputText\([^\n]*', display, s)
@@ -216,6 +223,10 @@ def _mutations(s):
     s = s.replace('(player.hasPerk(PerkLib.Phylactery) ? "Phylactery":"chest") + " as your very soul begin shining.\\n\\n"',
                   r'(player.hasPerk(PerkLib.Phylactery) ? "命匣":"胸口") + "一同发光，连灵魂也亮了起来。\n\n"')
     s = re.sub(r'(\+\s*(?:\wapW|\w+graderestore[12]|\w*arcaneregen)\s*\+\s*)"\)"', r'\1"）"', s)
+    # harv is the amount that fits, not the size of the pack.
+    s = s.replace('outputText(Han.tr("You open the pack to find ","item") + harv + Han.tr(" demon bones inside.","item"));',
+                  'outputText(player.hasPerk(PerkLib.JobHaruspex) ? "你拆开恶魔骨包，存入了 " + harv + " 根恶魔骨骼。"'
+                  ' : "你拆开了恶魔骨包。你还不是占卜师，无法储存这些骨骼。");')
     # The original messages show the dose, even at full mana/soulforce.
     # Keep each call in place and report the controller's actual change.
     s = re.sub(r'pc\.SoulforceChange\(\w+graderestore[12]\);', r'var soulRestored:Number = \g<0>', s)
