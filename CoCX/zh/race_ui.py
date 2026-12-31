@@ -76,19 +76,36 @@ def _details(patch):
           ('s1text = Han.tr("Superior")', 's1text = "高阶"'),
           ('s2text = Han.tr("Superior")', 's2text = "高阶"'),
           (r'"\t<b>After score "+rr.minScore+":</b>\n"', r'"\n<b>达到 "+rr.minScore+" 分后计入：</b>\n"'),
-          ('" [/font][font-red](required)"', '" [/font][font-red]（必需）"'),
-          ('" [/font][font-red]("+rscore+" penalty)"', '" [/font][font-red]（未满足 "+rscore+" 分）"'),
-          ('" (" + (pscore>0?"+"+pscore:pscore)+")"', '"（" + (pscore>0?"+"+pscore:pscore)+" 分）"'),
-          ('" (required)"', '"（必需）"'),
-          ('" (" + rr.failScore + " penalty)"', '"（未满足时 "+rr.failScore+" 分）"'),
+          # The eligibility threshold uses the running subtotal before this
+          # row. A deferred check earns neither its reward nor its penalty.
+          ('var pass:Boolean = rr.check(body, score);',
+           '''var deferred:Boolean = rr.minScore > 0 && score < rr.minScore;
+            var pass:Boolean = rr.check(body, score);'''),
+          ('s += rr.getName();', '''s += rr.getName();
+            if (deferred) s += "（尚未计入）";
+            else if (!pass && rr.failScore == 0 && rr.varyingScore()) s += "（未满足）";'''),
+          ('" [/font][font-red](required)"', '" [/font][font-red]（必需，未满足）"'),
+          ('" [/font][font-red]("+rscore+" penalty)"', '" [/font][font-red]（未满足，"+rscore+" 分）"'),
+          ('s += " (" + (pscore>0?"+"+pscore:pscore)+")";',
+           '''if (pscore != 0) {
+                    var points:String = (pscore > 0 ? "+" : "") + pscore + " 分";
+                    s += pass ? "（" + points + "）" : "（符合时 " + points + "）";
+                }'''),
+          ('s += " (required)"', 's += pass || deferred ? "（必需）" : "（必需，未满足）"'),
+          ('s += " (" + rr.failScore + " penalty)";',
+           's += (pass || deferred ? "（未满足时 " : "（未满足，") + rr.failScore + " 分）";'),
           (r'"\t<b>Other:</b>\n"', r'"\n<b>其他评分修正：</b>\n"'),
           ('reason+" ("+(change>0?"+"+change:change)+")"', 'Han.tr(reason,"raceui")+"（"+(change>0?"+"+change:change)+" 分）"'),
           (r'"\t<b>Tiers:</b>\n"', r'"\n<b>种族阶位与加成：</b>\n"'),
           ('"[font-lblue]"+tier.nameFor(body)', '"[font-lblue]"+Han.tr(tier.nameFor(body),"raceui")+"（当前）"'),
           ('"[font-green]"+tier.nameFor(body)', '"[font-green]"+Han.tr(tier.nameFor(body),"raceui")'),
           ('"[font-default]"+tier.name;', '"[font-default]"+Han.tr(tier.name == "tierName" ? name : tier.name,"raceui");'),
-          ('" ("+tier.minScore+")[/font] </b>"', '"　"+tier.minScore+" 分[/font]</b>　"'),
+          ('" ("+tier.minScore+")[/font] </b>"',
+           '''"　需 " + tier.minScore + " 分" +
+                (score < tier.minScore ? "（还差 " + (tier.minScore - score) + " 分）" : "") + "[/font]</b>　"'''),
           ("s += '. Requires ';", r's += "\n　　条件：";'),
+          ('rtr.check(body) ? "[font-green]" : "[font-red]"',
+           'rtr.check(body) ? "[font-green]（已满足）" : "[font-red]（未满足）"'),
           ('rtr.name + "[/font]"', 'Han.tr(rtr.name,"raceui") + "[/font]"'),
           ('})).join(", ");', '})).join("；");'),
           ('s += " and previous tier";', 's += "；达到上一阶";'),
@@ -105,6 +122,15 @@ def _sheet(c, patch, addhan):
     s = s.replace(' + player.race() + Han.tr(" for better or for worse',
                   ' + Han.tr(player.race(),"raceui") + Han.tr(" for better or for worse')
     s = s.replace('NUMBER_WORDS_NORMAL[chainLinks]', 'String(chainLinks)')
+    # The paragon picker and the debug links feed real race objects and raw
+    # form names back to the game. Only their visible labels are localized.
+    s = s.replace('label: Han.tr(x.name), race: x', 'label: Han.tr(x.name,"raceui"), race: x')
+    s = s.replace('selectedracetext = player.racialParagonSelectedRace().name',
+                  'selectedracetext = Han.tr(player.racialParagonSelectedRace().name,"raceui")')
+    s = s.replace('printLink(tfname, "tf,"', 'printLink(Han.tr(tfname,"raceui"), "tf,"')
+    # v3 attaches the opposite tooltip to each already-selected display mode.
+    s = s.replace('"Bigger boob disabled"', '"当前已显示超过 F 罩杯的胸部。"')
+    s = s.replace('"Bigger boob enabled"', '"当前不显示超过 F 罩杯的胸部。"')
     # The two pregnancy slots use a sentinel of 500. Valeria's own timer
     # is what actually ends the status, one tick per in-game hour.
     s = s.replace('if (player.hasStatusEffect(StatusEffects.GooStuffed)) {',
@@ -121,7 +147,7 @@ def _sheet(c, patch, addhan):
     s = s.replace('outputText(". ");\n\t\toutputText(Han.tr("Click on a race', 'outputText("。");\n\t\toutputText(Han.tr("Click on a race')
     s = s.replace('outputText(": "+rscore);', 'outputText("："+rscore+" 分");')
     s = re.sub(r'(player\.effectiveTallness\)\)\);\s*outputText\(")\)', r'\1）', s)
-    s = s.replace('outputText(" (");\n\t\t\t\t\toutputText(s);', 'outputText("（");\n\t\t\t\t\toutputText(s);')
+    s = re.sub(r'outputText\(" \("\);(?=\s*outputText\(s\);)', 'outputText("（");', s)
     s = re.sub(r'(outputText\(s\);\s*outputText\(")\)', r'\1）', s)
     # The grid passes pre-composed hints to local_button, so translate the
     # parts containing numbers before they get joined.
@@ -132,7 +158,8 @@ def _sheet(c, patch, addhan):
     s = s.replace('+"% to core stats."', '+"%"')
     s = s.replace(r'" ("+player.internalChimeraRating()+") "+score+"\n(+" + (5 * score) + "% to Str racial multi / Tou / Spe / Int / Wis / Lib"',
                   r'"评级：" + player.internalChimeraRating() + "　评分：" + score + "\n力量、体质、速度、智力、智慧、性欲的种族倍率均 +" + (5 * score) + "%"')
-    s = s.replace('player.internalChimeraRating() + ") " + score', 'player.internalChimeraRating() + "）" + score')
+    s = s.replace('Han.tr("INTERNAL CHIMERICAL DISPOSITION: (") + player.internalChimeraRating() + ") " + score',
+                  '"内在奇美拉倾向　评级：" + player.internalChimeraRating() + "　评分：" + score')
     s = s.replace('else outputText(" (+" + (5 * score) + Han.tr("% to Str racial multi / Tou / Spe / Int / Wis / Lib"));',
                   'else outputText("，力量、体质、速度、智力、智慧、性欲的种族倍率均 +" + (5 * score) + "%。");')
     addhan(path, s)
@@ -142,7 +169,7 @@ def _sheet(c, patch, addhan):
     patch('classes/BodyParts/Face.as',
           ('return Han.sentences([desc, formatDescription((Types[id].appearanceDescFunc ? Types[id].appearanceDescFunc(creature) : Types[id].appearanceDesc) || "", creature)], "，不过")',
            '''var feature:String = formatDescription((Types[id].appearanceDescFunc ? Types[id].appearanceDescFunc(creature) : Types[id].appearanceDesc) || "", creature);
-        if (Han.onSheet && /^(?:除了.+，你的脸与人无异|你的脸形和骨相)/.test(feature)) return feature;
+        if ((Han.onSheet || Han.chineseText) && /^(?:除了.+，你的脸与人无异|你的脸形和骨相|你的脸大致与人无异)/.test(feature)) return feature;
         return Han.sentences([desc, feature], "，不过");'''))
 
 
