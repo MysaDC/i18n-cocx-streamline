@@ -125,6 +125,14 @@ public final class Han {
    }
    return button ? item.shortName : tr(item.longName,"item");
  }
+ // Character and the combat recovery routines apply the same level cap.
+ // Share it between a training preview and the acquired perk description.
+ public static function trainingBonus(level:Number, rank:Number, pool:String):String {
+   var steps:int = Math.min(Math.round((level - 1) / 3), rank * 10);
+   var text:String = "按当前等级，超限加成 +" + steps + "%";
+   return text + (pool ? "，基础回复额外增加" + pool + "上限的 " + (steps / 10) + "%" :
+        "，生命下限降低生命上限的 " + steps + "%") + "。";
+ }
  public static function knowledgeHint(p:Player, stat:String):String {
    var value:Number = p.statStore.findBuffableStat(stat+".mult").valueOfBuff("Knowledge");
    var cap:Number = p.hasPerk(PerkLib.MunchkinAtGym) ? 0.25 : 0.2;
@@ -181,6 +189,12 @@ public final class Han {
    return tr(s,"item");
  }
  public static function color(s:String,adjective:Boolean=true):String {
+   // Black eggs prepend the new hair texture to the saved color, which
+   // can itself be a two-tone value. Split only for display.
+   if (s && s.indexOf("rubbery ") == 0)
+     return "橡胶质感的" + color(s.substr("rubbery ".length), adjective);
+   if (s && s.indexOf("latex-textured ") == 0)
+     return "乳胶质感的" + color(s.substr("latex-textured ".length), adjective);
    var z:String=pigment(s);
    if(z!=s || !s || s.indexOf(" and ")<0)return z;
    var colors:Array=s.split(" and ");

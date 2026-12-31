@@ -118,8 +118,56 @@ def _perk_names(s):
                   r'\1\2.displayPerkName', s)
 
 
+_TRAINING = {'Survival': '', 'Mystical': '魂力', 'Magical': '法力'}
+
+
+def _super_perks(s):
+    start = s.index('public function superPerkBuyMenu(')
+    end = s.index('private function superPerkReverseConvertMenu()', start)
+    page = s[start:end]
+    page = page.replace('clearOutput();', r'''clearOutput();
+        var sections:Array = ["", "训练与兑换", "血魔", "阿修罗", "灰贤者", "剑仙", "强度党"];
+        outputText("<b>超级特质 · " + sections[page] + "</b>　" + page + " / 6\n");
+        if (page >= 2 && page <= 5)
+            outputText("隐藏职业槽位：" + player.currentHiddenJobs() + " / " + player.maxHiddenJobs() + " 已用。\n");
+        outputText(page == 5 ? "剑仙的三项特质均不消耗超级特质点。" : "每项消耗 1 点超级特质点。");''', 1)
+    page = page.replace('"Next", superPerkBuyMenu,', '"下一页", superPerkBuyMenu,')
+    # "Convert" is shared by unrelated items and spells. Only these two
+    # callbacks exchange points, immediately and at the same 3:1 ratio.
+    for name, label, action, hint in [
+        ('Re: Convert', '换特质点', 'superPerkReverseConvertMenu', '用 1 点超级特质点换取 3 点普通特质点。'),
+        ('Convert', '换超级点', 'superPerkConvertMenu', '用 3 点普通特质点换取 1 点超级特质点。'),
+    ]:
+        page = page.replace(f'"{name}",', f'"{label}",')
+        page = page.replace(f', {action});', f', {action}).hint("{hint}");')
+    # Show only missing requirements in the disabled button. The original
+    # condition and the job counters still decide whether it is enabled.
+    gate = re.search(r'if \((player\.str >= 150 [^\n]+)\) \{\s*addButton\(0, "DJ:M",', page)[1]
+    labels = {'str': '力量', 'tou': '体质', 'spe': '速度', 'inte': '智力', 'wis': '智慧',
+              'lib': '性欲', 'sens': '敏感度', 'currentBasicJobs()': '基础职业',
+              'currentAdvancedJobs()': '高级职业', 'currentPrestigeJobs()': '进阶职业',
+              'currentHiddenJobs()': '隐藏职业'}
+    lines = ['private function missingDeityRequirements():String {', 'var need:Array = [];']
+    for test in gate.split(' && '):
+        field, target = test.split(' >= ')
+        label = labels[field.removeprefix('player.')]
+        lines.append(f'if ({field} < {target}) need.push("{label} " + Math.floor({field}) + " / {target}");')
+    lines += [r'return "尚未满足：\n" + need.join("、") + "。";', '}', '']
+    page = re.sub(r'(addButtonDisabled\(0, "DJ:M", )"You do not meet the requirements:[^"]+"',
+                  r'\1missingDeityRequirements()', page)
+
+    def preview(match):
+        hint, family, rank = match.groups()
+        return ('.hint(Han.tr(' + hint + r') + "\n" + Han.trainingBonus(player.level, ' +
+                rank + ', "' + _TRAINING[family] + '"))')
+
+    page = re.sub(r'''\.hint\(("Choose the '(Survival|Magical|Mystical) Training \(Rank: (\d+)\)[^"\n]+")\)''',
+                  preview, page)
+    return s[:start] + '\n    '.join(lines) + page + s[end:]
+
+
 def _stats(s):
-    s = _perk_names(s)
+    s = _super_perks(_perk_names(s))
     # The basic job counter includes All-Rounder but not Soul Cultivator.
     s = s.replace(r'player.currentBasicJobs() + Han.tr(" / 13 (11 Jobs + All-Rounder Job and Soul Cultivator)\n")',
                   r'''player.currentBasicJobs() + " / 12（含全才）　魂修：" +
@@ -204,7 +252,7 @@ def _stats(s):
         s = s.replace("player.buff('" + title + "').getRemainingTicks()",
                       "player.buff('" + title.replace(' ', '') + "').getRemainingTicks()")
     s = s.replace(' + (player.statPoints == 1 ? "" : Han.tr("s"))', '')
-    s = s.replace("+rank+\")'.\"", '+rank+"阶。"')
+    s = s.replace("+rank+\")'.\"", '+rank+" 阶。"')
     s = s.replace(' + Han.tr(" attribute point")', ' + " 点属性点"')
     s = s.replace(r'" [font-green]Lover+[/font]\n";', r'Han.tr(" [font-green]Lover+[/font]\n","playerui");')
     s = s.replace('+ bowSkillGrade +', '+ Han.tr(bowSkillGrade,"playerui") +')
@@ -579,13 +627,19 @@ def apply(c, patch, addhan):
     _sidebar(c, addhan)
     _descriptions(c, addhan)
     _item_tooltips(c, addhan)
+    for family, pool in _TRAINING.items():
+        patch('classes/Perks/' + family + 'TrainingXPerk.as',
+              ('+ params.value1 * 10 + "%)";',
+               f'+ params.value1 * 10 + " 次。" + Han.trainingBonus(player.level, params.value1, "{pool}");'))
+    # v3's Magical Training name reads the Mystical Training rank. Display
+    # the rank carried by this PerkClass; do not change the name used in saves.
     label = "public function get perkDesc():String"
     patch("classes/PerkClass.as", (label, r'''public function get displayPerkName():String {
             var original:String = perkName;
             var title:String = Han.tr(original, "perk");
             if (title != original || !original) return title;
             var rank:Array = /^(.+ Training) \(Rank: (\d+)\)$/.exec(original);
-            if (rank) return Han.tr(rank[1], "playerui") + "（第" + rank[2] + "阶）";
+            if (rank) return Han.tr(rank[1], "playerui") + "（第 " + value1 + " 阶）";
             rank = /^(Ascension: .+|Elven Spear Dancing Flurry) (\d+)$/.exec(original);
             if (rank) return Han.tr(rank[1], "perk") + " " + rank[2];
             rank = /^Mindbreaker Brain (\w+)$/.exec(original);
