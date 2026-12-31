@@ -19,7 +19,7 @@ def _materials(s):
     outputText("\n已存入" + Han.itemLabel({material}) + " × 1，袋内现有 " + {count} + " / " + {count}Cap + "。");
     doNext(accessCraftingMaterialsBag);''')
         s = s.replace(', craftingMaterials' + name + '1Down);',
-                      ', craftingMaterials' + name + '1Down).hint("从材料袋取出 1 份，放回背包。");')
+                      ', craftingMaterials' + name + '1Down).hint("从矿石袋取出 1 份，放回背包。");')
         if slot in ('06', '07'):
             s = re.sub(r'(addButtonDisabled\(\d+, "存"\+Han\.scene\("' + name +
                        r'","Crafting"\), )(Han\.scene\("You can\'t store [^\n]+)',
@@ -53,7 +53,7 @@ def _stock(s):
     # Replacing a selection returns the previous unit automatically.
     s = s.replace('if (list.length == 0) {', r'''if (current) {
             var chosen:AlchemyReagent = AlchemyReagent.getReagent(type, current);
-            outputText("\n已取出：" + chosen.displayName() + " × 1。改选会退回原来这一份。\n");
+            outputText("\n已选：" + chosen.displayName() + " × 1。改选会退回原来这一份。\n");
         }
         if (list.length == 0) {''')
     s = s.replace('element[2] + " (" + element[1] + ")"', 'element[2] + " × " + element[1]')
@@ -90,10 +90,11 @@ def _delivery(s):
 
     ''' + anchor)
     s = s.replace('if (added >= n) {', r'''if (added >= n) {
-            pillReceipt = "<b>已放入背包：" + Han.itemLabel(pill) + " × " + added + "</b>。";''')
-    s = s.replace('inventory.takeItem(pill, curry(givePills,', r'''outputText("\n背包空间不足。本次已放入 " + added + " 枚，剩余 " + (n-added) + " 枚待处理。\n");
+            pillReceipt = "<b>已收入背包：" + Han.itemLabel(pill) + " × " + added + "</b>。";''')
+    s = s.replace('inventory.takeItem(pill, curry(givePills,', r'''outputText("\n背包空间不足。这次放入了 " + added + " 枚，还有 " + (n-added) + " 枚待处理。\n");
             inventory.takeItem(pill, curry(givePills,''')
     s = s.replace('outputText(": " + floor(chances[i]) + "%");', 'outputText("：" + floor(chances[i]) + "%");')
+    s = s.replace(' + stoneSafeLimit() + ". "', ' + stoneSafeLimit() + "。"')
     return s.replace(' + npills + (npills > 1 ?', ' + npills + " 枚" + (npills > 1 ?')
 
 
@@ -213,7 +214,7 @@ def _stat_pills(s):
         if (!complete || currentRecipe()) printRefinementChances();
         else outputText("\n<b>继续开炉会耗尽这批材料，还要花 1 小时收拾炉子。点「取消」可取回材料。</b>\n");''')
     return s.replace('.hint(Han.scene("Refine the pill.","Crafting/StatPillCrafting"))',
-                     '''.hint(currentRecipe() ? "消耗两份原料和一份残渣，炼成 " + pillCount() + " 枚辉耀属性丹。" :
+                     '''.hint(currentRecipe() ? "消耗稀释灵髓、药材和残渣各 1 份，炼成 " + pillCount() + " 枚辉耀属性丹。" :
                   "这炉不会成丹。可以更换原料或残渣，也可以点「取消」取回材料。")''')
 
 
@@ -238,7 +239,7 @@ def _mutagen_pills(s):
         else outputText("\n<b>继续开炉会损失这份基质和精华。点「取消」可取回材料。</b>\n");''')
     return s.replace('.hint(Han.scene("Refine the pill.","Crafting/MutagenPillCrafting"))',
                      '''.hint(!known ? "尝试炼制会消耗所选的基质和精华，药性不合就无法成丹。" :
-                  tf ? "消耗基质和精华各一份，炼成 " + pillCount() + " 枚辉耀变异丹。" :
+                  tf ? "消耗基质和精华各 1 份，炼成 " + pillCount() + " 枚辉耀变异丹。" :
                   "这两种试剂无法成丹。可更换其中一种，或点「取消」取回材料。")''')
 
 
