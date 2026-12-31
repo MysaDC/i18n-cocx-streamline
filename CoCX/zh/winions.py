@@ -48,7 +48,7 @@ def winion_text(s):
     s = s.replace('") (-"', '"）（-"').replace('"+element+")"', '"+element+"）"')
     # Improved steel golems check the improved cost but charge the regular one.
     s = s.replace('permanentImprovedSteelGolemMakingCost() + " Mana");',
-                  '"需持有 " + permanentImprovedSteelGolemMakingCost() + " Mana" + "，实际扣除 " + permanentSteelGolemMakingCost() + " 点法力。");')
+                  'permanentImprovedSteelGolemMakingCost() + " Mana" + "（实际扣除 " + permanentSteelGolemMakingCost() + " 点法力）。");')
     for rate in (100,150,25):
         extra = ' + "、元素碎片×" + counterOfPermanentGolems()' if rate == 25 else ''
         before = f'if (player.mana >= ({rate} * counterOfPermanentGolems())'
@@ -76,6 +76,14 @@ def winion_text(s):
     # Normal rank-up accumulates elecost across attempts in v3.
     s = s.replace('("+((rankUpElementalElementalEnergyCost()*elemLvl)/4)+") stored',
                   '("+(elecost + (rankUpElementalElementalEnergyCost()*elemLvl)/4)+") stored')
+    risk = '"失败会损失当前生命值的 " + Math.round(failToRankUpHPCost()*100) + "%。"'
+    prompt = ' + " fatigue. Are you sure you want to proceed?");'
+    s = s.replace(prompt, prompt + '\n\t\t\toutputText(' + risk + ');')
+    for element in ('Air', 'Earth', 'Fire', 'Water'):
+        action = ', rankUpElemental' + element + 'Epic)'
+        value = 'player.statusEffectv2(StatusEffects.SummonedElementals' + element + 'E)'
+        s = s.replace(action + ';', action + '.hint("此次升阶耗时 45 分钟，消耗 " + (' + value +
+                      ' * rankUpElementalElementalEnergyCost()) + " 点元素能量。" + ' + risk + ');')
     # All ten material choices were labelled "Yes", even when disabled.
     labels = ['碎片', '大碎片', '晶石', '大晶石', '核心']
     def material(m):
@@ -93,6 +101,9 @@ def winion_text(s):
             outputText("每 10 点魂力可转化为 1 点元素能量。请选择要获得的能量值，超出容量的部分会流失。\n\n当前魂力：" + player.soulforce + "\n");''')
     s = re.sub(r'(outputText\("每 10 点魂力可转化[^\n]*\);)',
                r'\1\n\t\t\toutputText("导管储能：" + player.statusEffectv1(StatusEffects.ElementalEnergyConduits) + " / " + player.statusEffectv2(StatusEffects.ElementalEnergyConduits));', s)
-    s = re.sub(r'(player.addStatusValue\(StatusEffects.ElementalEnergyConduits,1,(converted(?:Shard)?)\);)',
-               r'\1\n\t\t\toutputText("实际存入 " + \2 + " 点元素能量。");', s)
+    for accepted, gross in [('convertedShard', 'shardEnergy'), ('converted', 'amount')]:
+        deposit = f'player.addStatusValue(StatusEffects.ElementalEnergyConduits,1,{accepted});'
+        s = s.replace(deposit, deposit + f"""
+            outputText("实际存入 " + {accepted} + " 点元素能量。");
+            if ({accepted} < {gross}) outputText("导管容量不足，流失 " + ({gross} - {accepted}) + " 点。");""")
     return s
