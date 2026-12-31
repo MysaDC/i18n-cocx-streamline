@@ -206,9 +206,41 @@ def _cheats(c, addhan):
     addhan(path, s)
 
 
+def _pocket_watch(s):
+    # The menu tests only the prerequisite, not every perk that the watch
+    # replaces. Read the removals and refund from each v3 callback.
+    start = s.index('public function mainPagePocketWatch(')
+    end = s.index('private function mainPagePocketWatchDaoOfTheElementsPerkLayer1(', start)
+    menu = s[start:end].replace('"Next", mainPagePocketWatch, page + 1', '"下一页", mainPagePocketWatch, page + 1')
+    helper = r'''private function watchHint(replaced:Array, points:int):String {
+        var names:Array = [];
+        for each (var perk:PerkType in replaced) {
+            if (player.hasPerk(perk)) names.push(Han.tr(perk.name(), "perk"));
+        }
+        return "返还 " + points + " 点特质点。" +
+            (names.length ? "\n将替换：" + names.join("、") + "。" : "");
+    }
+
+    '''
+    for match in re.finditer(r'private function (mainPagePocketWatch\w+)\(\):void \{(.*?)\n\s*\}', s[end:], re.S):
+        action, body = match.groups()
+        removed = re.findall(r'player\.removePerk\((PerkLib\.\w+)\);', body)
+        refund = re.search(r'player\.perkPoints(?:\+\+| \+= (\d+));', body)
+        if not removed or not refund:
+            continue
+        hint = 'watchHint([' + ', '.join(removed) + '], ' + (refund[1] or '1') + ')'
+        if action.endswith('DaoOfTheElementsPerkLayer1'):
+            # addButtonIfTrue supplies the reason instead when disabled.
+            menu = re.sub(r'(addButtonIfTrue\([^\n]+, ' + action + r', [^\n]+)\);',
+                          r'\1, ' + hint + ');', menu)
+        else:
+            menu = menu.replace(', ' + action + ')', ', ' + action + ').hint(' + hint + ')')
+    return s[:start] + helper + menu + s[end:]
+
+
 def _camp(c, addhan):
     path = c / 'classes/Scenes/Camp.as'
-    s = path.read_text('utf-8-sig')
+    s = _pocket_watch(path.read_text('utf-8-sig'))
     # The singular verb has a different role in each of these descriptions.
     s = s.replace('outputText(Han.tr("is ","p0"));', 'outputText("也");')
     s = s.replace('(gcc() > 1 ? Han.tr("s are","p0") : Han.tr(" is","p0"))', '"正"')

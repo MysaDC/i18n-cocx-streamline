@@ -623,11 +623,14 @@ if (root/'scenes/Camp/CampMakeWinions.json').is_file():
  # Translate its display name in Han.tr, and just the two descriptions here.
  p=c/'classes/PerkLib.as'
  s=p.read_text()
+ # A rank-N contract allows one more upgrade while the internal index
+ # is N. The rank array starts at index 1 for the displayed rank 0.
  s=re.sub(r'("As Elemental Contract rank increase,[^"]+ to) "\+ CampMakeWinions.NORMAL_ELEMENTAL_RANKS\[rank\] \+"\."',
-          r'Han.tr(\1","perk") + Han.scene(CampMakeWinions.NORMAL_ELEMENTAL_RANKS[rank],"Camp/CampMakeWinions") + "。"', s)
+          r'Han.tr(\1","perk") + Han.scene(CampMakeWinions.NORMAL_ELEMENTAL_RANKS[rank + 1],"Camp/CampMakeWinions") + "。"', s)
  s=re.sub(r'("You\'ve chosen the \'Elemental Contract Rank) "\+rank\+("\' perk, raising your ability to command more and stronger elementals\.")',
           r'Han.tr(\1","perk") + rank + Han.tr(\2,"perk")', s)
  addhan(p,s)
+ patch('classes/Perks/DaoOfTheElementsPerk.as', ('+ params.value1 + ")";', '+ params.value1 + "。";'))
  for f in ('Player', 'Scenes/Combat/CombatTamedMonstersActions'):
   p=c/'classes'/(f+'.as')
   addhan(p,tamed_names(p.read_text()))
