@@ -848,7 +848,7 @@
  "@v3:classes/classes/Scenes/Combat/Combat.as:1664.1": "你大口喝下能量饮料，随手扔掉空瓶。身体放松下来，法力涌入脑海，魂魄也舒畅多了。力量在体内回旋。恢复了",
  "resources.": "点资源。",
  "Weakened": "虚弱",
- "Drained": "衰竭",
+ "Drained": "耗竭",
  "@v3:classes/classes/Scenes/Combat/Combat.as:1694.1": "你喝下解药，异常状态一扫而空，顿时松了口气。",
  "@v3:classes/classes/Scenes/Combat/Combat.as:1702.1": "你嚼碎人参吞了下去。接下来一段时间里，你的呼吸会带着人参的香气，想必能增添几分魅力。",
  "@v3:classes/classes/Scenes/Combat/Combat.as:1710.1": "你喝下药剂，余痛渐渐消退，皮肤变得像岩石一样坚硬。",

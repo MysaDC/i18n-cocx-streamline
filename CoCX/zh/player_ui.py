@@ -56,6 +56,8 @@ def _equipment(s):
 
 
 def _dynamic_items(s):
+    s = s.replace('import classes.Items.Dynamic.DynamicArmor;',
+                  'import classes.Items.Dynamic.DynamicArmor;\nimport classes.Items.Dynamic.Effects.SimpleRaceEnchantment;')
     # Build the display names while the individual enchantment pieces are
     # still available. The English names also serve as lookup keys and are
     # returned intact to the constructors. This runs on save loads as well.
@@ -63,27 +65,27 @@ def _dynamic_items(s):
     last = s.index("public static function postConstruct(", first)
     block = s[first:last]
     block = block.replace('var longName:String;', '''var longName:String;
-        var zhShort:String = shortName == "Neck" ? "项链" : Han.tr(shortName, "playerui");
+        var zhShort:String = Han.tr(shortName, "playerui");
         var zhBase:String = Han.tr(name, "playerui");
         var zhDivine:String = "";
         var zhMarks:String = "";
         var zhAffix:Function = function(raw:String):String {
             if (!raw) return "";
-            var key:String = raw.replace(/^ +| +$/g, "");
-            var localized:String = Han.tr(key, "item");
-            if (localized != key) return localized;
-            // Race enchantments use an interpolated "of {race} nature".
-            var raceKey:String = key.replace(/^of /, "").replace(/ nature$/, "");
-            var raceLabel:String = Han.tr(raceKey);
-            if (raceLabel == raceKey) {
-                var lower:String = raceKey.charAt(0).toLowerCase()+raceKey.substr(1);
-                if (Han.tr(lower) != lower) raceLabel = Han.tr(lower);
+            // The rendered prefix may also be a body part or an animal.
+            // Use the actual race, not a capitalized fragment of its name.
+            for each (var effect:Enchantment in effects) {
+                var racial:SimpleRaceEnchantment = effect as SimpleRaceEnchantment;
+                if (!racial || !racial.race || (raw != effect.prefix && raw != effect.suffix)) continue;
+                var title:String = Han.tr(racial.race.name, "raceui");
+                if (effect.type == EnchantmentLib.RaceTf) title += "天性";
+                return raw == effect.prefix ? title + "·" : "·" + title;
             }
-            return (key.indexOf("of ") == 0 ? "·" : "") + raceLabel +
-                   (/ nature$/.test(key) ? "天性" : "");
+            return Han.tr(raw.replace(/^ +| +$/g, ""), "item");
         };''')
     block = block.replace('shortName += e.shortSuffix;', '''shortName += e.shortSuffix;
-                if (e.shortSuffix) zhMarks += Han.tr(e.shortSuffix,"playerui");''')
+                if (e.shortSuffix) zhMarks += e.type == EnchantmentLib.RaceSpellPowerDoubled
+                        ? "法倍" : e.type == EnchantmentLib.RaceTeasePowerDoubled
+                        ? "诱倍" : Han.tr(e.shortSuffix,"playerui");''')
     block = block.replace('divinePrefix += e.prefix;', '''divinePrefix += e.prefix;
                     zhDivine += zhAffix(e.prefix);''')
     block = block.replace('name = divinePrefix + prefix + name + suffix;', '''name = divinePrefix + prefix + name + suffix;

@@ -159,10 +159,12 @@ def _enchantments(patch):
           ('+ statPerPower + ";+d}%"', '+ statPerPower + ";+d}"'))
     patch('classes/Items/Effects/RaceTfItemEffect.as',
           ('"每隔 " + effect.power + " 小时向" + Han.tr((effect.value1 as Race).name) + "变异。"',
-           '"装备后每隔 " + effect.power + " 小时，身体就会逐渐向" + Han.tr((effect.value1 as Race).name) + "转化。"'),
+           '"装备后每隔 " + effect.power + " 小时，身体就会逐渐向" + Han.tr((effect.value1 as Race).name,"raceui") + "转化。"'),
+          ('+race.name+Han.tr(', '+Han.tr(race.name,"raceui")+Han.tr('),
+          ('+(e.value1 as Race).name+Han.tr(', '+Han.tr((e.value1 as Race).name,"raceui")+Han.tr('),
           ('+ items[0].longName +', '+ Han.tr(items[0].longName,"item") +'))
     patch('classes/Items/Dynamic/Effects/RaceTfEnchantmentType.as',
-          ('+ race.nameFor(game.player.bodyData())', '+ Han.tr(race.nameFor(game.player.bodyData()))'),
+          ('+ race.nameFor(game.player.bodyData())', '+ Han.tr(race.nameFor(game.player.bodyData()),"raceui")'),
           ('+ i.longName + Han.tr(" turns into ","item") + i2.longName + "!"',
            '+ Han.tr(i.longName,"item") + "变成了" + Han.tr(i2.longName,"item") + "！"'))
 
@@ -267,7 +269,7 @@ def _generator(patch, extras):
           ('effectGrid.addTextField("Enchantment power/params");',
            'effectGrid.addTextField("强度 或 强度,种族ID");'),
           (r'outputText(item.shortName+Han.tr("\n")+item.longName+Han.tr("\n")+item.description);',
-           r'outputText(Han.tr(item.shortName,"item") + "\n" + Han.itemLabel(item) + "\n" + item.description);'),
+           r'outputText(Han.tr(Han.itemLabel(item,true),"item") + "\n" + Han.itemLabel(item) + "\n" + item.description);'),
           ('addButton(buttonPos, itemType.shortName, inventory.takeItem, itemType, curry(displayItemPage, array, page)).itemIcon(itemType);',
            'addButton(buttonPos, Han.itemLabel(itemType,true), inventory.takeItem, itemType, curry(displayItemPage, array, page)).itemIcon(itemType).itemHints(itemType);'))
 

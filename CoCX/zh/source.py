@@ -98,13 +98,13 @@ patch('classes/Items/Effects/RaceTfItemEffect.as',
        '"每隔 " + effect.power + " 小时向" + Han.tr((effect.value1 as Race).name) + "变异。"'))
 p=c/'classes/Items/IELib.as'
 s=re.sub(r'Utils\.substitute\(("[^"\n]+"), ie,',r'Utils.substitute(Han.tr(\1,"item"), ie,',p.read_text())
-addhan(p,s.replace('race: (ie.value1 as Race).name','race: Han.tr((ie.value1 as Race).name)'))
+addhan(p,s.replace('race: (ie.value1 as Race).name','race: Han.tr((ie.value1 as Race).name,"raceui")'))
 patch('classes/Items/Enchantment.as',
       ('EnchantmentType.parseEnchantmentText(type.descPattern, this);',
        '''EnchantmentType.parseEnchantmentText(Han.tr(type.descPattern,"item"), this);
             if (type.descPattern && type.descPattern.indexOf("{race.name}") >= 0) {
                 var raceName:String = EnchantmentType.parseEnchantmentText("{race.name}", this);
-                description = description.split(raceName).join(Han.tr(raceName));
+                description = description.split(raceName).join(Han.tr(raceName,"raceui"));
             }'''))
 patch('classes/MainViewManager.as',('fmt.font = "Times New Roman";','fmt.font = "CoCXHan";'))
 patch('classes/BaseContent.as',('+linkText+','+Han.tr(linkText,"item")+'))
