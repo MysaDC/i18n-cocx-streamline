@@ -266,6 +266,68 @@ def _attack_endings(patch):
               (move + ' + "! "', move + ' + "打得你踉跄后退！"'))
 
 
+def _dungeon_hits(c, addhan, patch):
+    # Some v3 bosses print the raw roll, others the returned damage. Neither
+    # accounts for every shield or the HP floor. Read the loss around the
+    # existing call, without rerolling an attack or changing its return value.
+    loss = 'Math.max(0, hpBeforeHit - player.HP)'
+    for boss in ('DriderIncubus', 'MinotaurKing', 'Lethice'):
+        path = c / f'classes/Scenes/Dungeons/D3/{boss}.as'
+        text = path.read_text('utf-8-sig')
+        text = re.sub(r'(?m)^([ \t]*)((?:damage = )?player\.takePhysDamage\((?:damage|1)\);)',
+                      r'\1var hpBeforeHit:Number = player.HP;\n\1\2', text)
+        text = text.replace('outputText(" (1)");', f'outputText("（生命损失：" + {loss} + "）");')
+        text = text.replace('outputText(" (" + damage + ")");',
+                            f'outputText("（生命损失：" + {loss} + "）");')
+        text = re.sub(r'(,"Dungeons/D3/' + boss + r'"\))\s*\+\s*damage\s*\+\s*"\)"',
+                      r'\1 + ' + loss + ' + "）"', text)
+        if boss == 'DriderIncubus':
+            # The block narration after stunningSpear is unconditional in v3,
+            # so even a direct hit plays both wood-on-bone effects.
+            start = text.index('private function stunningSpear()')
+            end = text.index('private function doubleStrike()', start)
+            section = text[start:end].replace('outputText(".");', 'outputText("。");')
+            echo = section.index('outputText(', section.index('（生命损失：'))
+            last = section.rindex(');') + 2
+            section = section[:echo] + 'else {\n\t\t\t\t' + section[echo:last] + '\n\t\t\t}' + section[last:]
+            text = text[:start] + section + text[end:]
+        addhan(path, text)
+    patch('classes/Scenes/Dungeons/D3/SuccubusGardener.as',
+          (' + sL + ")");', ' + sL + "）");'))
+    patch('classes/Scenes/Dungeons/D3/Lethice.as',
+          (' + dmgText + "[/font])</b>"', ''' + (dict == "physical" ? "物理" :
+                    dict == "magic" ? "魔法" : dict == "true" ? "真实" : dict == "lust" ? "欲望" :
+                    dict == "companion" ? "同伴" : Han.tr(dict, "battleui")) +
+                    "伤害：" + dmgText + "[/font])</b>"'''))
+    # The winter wolf can land two hits, but prints only the final roll.
+    patch('classes/Scenes/Areas/GlacialRift/WinterWolf.as',
+          ('var dmgtaken:Number = 0;', 'var hpBeforeHit:Number = player.HP;\n\t\t\tvar dmgtaken:Number = 0;'),
+          ('" (<b>[font-damage]" + damage + "[/font]</b>)"',
+           f'"（生命损失：<b>[font-damage]" + {loss} + "[/font]</b>）"'))
+    patch('classes/Scenes/Areas/HighMountains/Izumi.as',
+          ('"<b>([font-damage]" + damage + "[/font])</b>"',
+           '"（反击造成 <b>[font-damage]" + damage + "[/font]</b> 点伤害）"'))
+
+
+def _field_rewards(c, addhan, patch):
+    # Phouka used to report raw XP only when an item dropped. Print it in
+    # the normal capped receipt and leave the hollow discovery for the loot.
+    path = c / 'classes/Scenes/Areas/Bog/Phouka.as'
+    text = path.read_text('utf-8-sig')
+    start = text.index('override public function handleAwardItemText(')
+    end = text.index('public function Phouka(', start)
+    block = text[start:end].replace(' + this.XP + ', ' + ')
+    block = block.replace('Han.tr(itype.longName,"item")', 'Han.itemLabel(itype)')
+    block = re.sub(r'(override public function handleAwardText\(\):void\s*\{)\s*//[^\n]+',
+                   r'\1\n\t\t\tsuper.handleAwardText();', block)
+    block = block.replace('if (player.gems > 1)', 'if (gemsLost > 0 && player.gems > 1)')
+    block = block.replace('if (player.gems == 1)', 'if (gemsLost > 0 && player.gems == 1)')
+    addhan(path, text[:start] + block + text[end:])
+    patch('classes/Scenes/Areas/VolcanicCrag/BehemothScene.as',
+          ('monster.gems += gemsBonus;', 'monster.gems += gemsBonus;\n'
+           '                outputText("他从先前赢走的宝石中拿出 " + gemsBonus + " 颗，添进这场的战利品。");'))
+
+
 def _gnoll_pack(text):
     # All three dodges interpolate the same club verb, even for thrown spears.
     for name, move in (('baseAttack', '夹击'), ('SpearRush', '长矛突刺'), ('Javelins', '标枪')):
@@ -279,6 +341,8 @@ def _gnoll_pack(text):
 def apply(c, patch, addhan):
     _hit_reports(c, patch)
     _attack_endings(patch)
+    _dungeon_hits(c, addhan, patch)
+    _field_rewards(c, addhan, patch)
     gnolls = c / 'classes/Scenes/Areas/Plains/GnollPack.as'
     addhan(gnolls, _gnoll_pack(gnolls.read_text('utf-8-sig')))
     monster = c / 'classes/Monster.as'

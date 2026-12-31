@@ -151,6 +151,12 @@ def _area_labels(c, addhan):
         'Caves': {'darkelfScene.introDarkELfScout': '黑暗精灵斥候',
                   'darkelfScene.introDarkELfSlaver': '黑暗精灵捕奴者'},
     }
+    # Both pairs are shown as monster nodes. In one branch the player
+    # actually finds a sign or hears thunder and decides whether to follow it.
+    by_name = {
+        'Mountain': {'worms1': '蠕虫告示', 'worms2': '蠕虫群'},
+        'Plains': {'kirin_electra': '麒麟与雷兽'},
+    }
     uses = {
         'BattlefieldBoundary': {'MGSFRPill': 'MGSFRP', 'LGSFRPill': 'LGSFRP',
                                 'Dil.ARC': 'D_ARCON', 'V.D.ARC': 'VDARCON'},
@@ -227,6 +233,10 @@ def _area_labels(c, addhan):
             mine = f'Han.scene("Mine","Areas/{path.stem}")'
             prompt = f'Han.scene("Do you wish to mine it?","Areas/{path.stem}")'
             text = text.replace(mine + ',', mine + ', hint: ' + prompt + ',')
+        for name, title in by_name.get(path.stem, {}).items():
+            field = (rf'(\bname\s*:\s*"{name}",[^\n]*\s*label\s*:\s*)'
+                     r'Han\.scene\("(?:Kirin|Worms)","Areas/\w+"\)')
+            text = re.sub(field, rf'\1"{title}"', text)
         for callback, title in variants.get(path.stem, {}).items():
             field = (r'(\blabel\s*:\s*)Han\.scene\("(?:Light Elf|Dark Elf|Gnoll)","Areas/\w+"\)'
                      rf'(?=,[^}}]*?\b{re.escape(callback)}\b)')
