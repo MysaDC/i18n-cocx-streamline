@@ -1101,3 +1101,6 @@ debug_ui.apply(c, patch, addhan)
 metamorph_ui.apply(c, patch, addhan)
 appearance_text.apply(c, patch, addhan)
 measures.apply(c, patch, addhan)
+if extras:
+ import reading
+ reading.apply(c, patch)
