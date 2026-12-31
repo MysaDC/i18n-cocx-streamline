@@ -166,8 +166,54 @@ def _super_perks(s):
     return s[:start] + '\n    '.join(lines) + page + s[end:]
 
 
+def _recovery_panel(s):
+    # EventParser advances minutes and whole hours via separate callbacks.
+    # In v3 regeneration(minutes) ignores its argument, and fatigueImpl
+    # applies the recovery multiplier again after the first rounding step.
+    start = s.index('combatStats += Han.tr("<b>HP Regeneration (%):')
+    end = s.index('combatStats += Han.tr("<b>Minimum HP', start)
+    return s[:start] + r'''combatStats += "<b>基础自然恢复</b>（每回合 ／ 战外推进 5 分钟 ／ 战外推进 1 小时）\n";
+        var hpCap:Number = combat.maximumRegeneration();
+        var hpRate:Number = Math.min(hpCap, combat.PercentBasedRegeneration());
+        var hpByRate:Number = player.maxHP() * hpRate / 100;
+        var hpFlat:Number = combat.nonPercentBasedRegeneration();
+        var hpBase:Number = hpByRate + hpFlat;
+        combatStats += "<b>生命：</b>" + Math.round(hpBase) + " ／ " + Math.round(hpBase * 0.02) +
+            " ／ " + Math.round((2 * hpByRate + hpFlat) * 2) +
+            "\n　每回合按生命上限的 " + (Math.round(hpRate * 100) / 100) + "% 恢复（上限 " + hpCap +
+            "%），另加固定值 " + hpFlat + "。受疗加成另计。\n";
+        var recoveryBase:Number = combat.fatigueRecovery2();
+        var recoveryFactor:Number = combat.fatigueRecoveryMultiplier();
+        combatStats += (CoC.instance.mainView.statsView.useNewStatsView ? "<b>耐力恢复：</b>" : "<b>消除疲劳：</b>") +
+            Math.round(recoveryBase * recoveryFactor * 100) / 100 + " ／ " +
+            Math.round(Math.round(recoveryBase * 0.1) * recoveryFactor * 100) / 100 + " ／ " +
+            Math.round(recoveryBase * 2 * recoveryFactor * 100) / 100 + "\n";
+        var wrathBase:Number = combat.wrathregeneration2();
+        var keepWrath:Boolean = player.hasPerk(PerkLib.AbsoluteStrength);
+        var wrathShort:Number = -player.maxWrath() * 0.05;
+        if (keepWrath) wrathShort = wrathBase * 0.1;
+        else if (player.perkv1(IMutationsLib.OrcAdrenalGlandsIM) >= 4 && player.wrath < Math.round(player.maxWrath()*0.1))
+            wrathShort = Math.round(player.maxWrath() * 0.02) * 0.1;
+        combatStats += "<b>怒气变化：</b>" + (2 * wrathBase) + " ／ " + Math.round(wrathShort) +
+            " ／ " + (wrathBase + (keepWrath ? 0 : Math.round(-player.maxWrath() * 0.6))) + "\n";
+        var manaRate:Number = combat.manaregeneration2() * combat.manaRecoveryMultiplier() * combat.recoveryMultiplierFromSoulCohesionDemon();
+        var soulRate:Number = combat.soulforceregeneration2() * combat.soulforceRecoveryMultiplier() * combat.recoveryMultiplierFromSoulCohesionAngel();
+        combatStats += "<b>法力：</b>" + Math.round(manaRate) +
+            (player.hasPerk(PerkLib.JobSorcerer) || player.hasPerk(PerkLib.JobElementalConjurer)
+                ? " ／ " + Math.round(manaRate * 0.1) + " ／ " + Math.round(manaRate * 2)
+                : "　战外自然恢复需要术士或元素召唤师职业。") + "\n";
+        combatStats += "<b>魂力：</b>" + Math.round(soulRate) +
+            (player.hasPerk(PerkLib.JobSoulCultivator)
+                ? " ／ " + (player.hasPerk(PerkLib.EnergyDependent) ? 0 : Math.round(soulRate * 0.1)) + " ／ " + Math.round(soulRate * 2)
+                : "　战外自然恢复需要魂修职业。") + "\n";
+        combatStats += "<i>按当前属性估算。整小时单独结算，休息、睡眠和战斗中的额外效果另计。</i>\n\n";
+        ''' + s[end:]
+
+
 def _stats(s):
-    s = _super_perks(_perk_names(s))
+    s = _perk_names(s)
+    s = _super_perks(s)
+    s = _recovery_panel(s)
     # The two "General" buttons open different views. "Clear" also names a
     # lotion; here it reselects every filter instead of turning filtering off.
     s = s.replace('addButton(5, "General", displayStats);', 'addButton(5, "属性总览", displayStats);')
@@ -529,6 +575,28 @@ def _descriptions(c, addhan):
                 addhan(path, projected)
 
 
+def _jojo_descriptions(patch):
+    # v3 uses one "disabled" message for three different checks. Camp recovery
+    # is unconditional; combat checks playerCorruption(), which adds 100 to cor.
+    checks = {
+        'ControlledBreath': (30, r'''return text + (player.playerCorruption() < 60 + player.corruptionTolerance
+                ? " 当前两项加成都已生效。" : " 当前仅基础疲劳恢复加成生效。");'''),
+        'CleansingPalm': (10, r'''return text + (player.cor < 10 + player.corruptionTolerance
+                ? "" : " 暂时无法使用，腐化值须低于 " + (10 + player.corruptionTolerance) + "。");'''),
+        'Enlightened': (10, r'''var meditation:String = player.cor <= 10 + player.corruptionTolerance
+                ? " 当前可凭「悟道」冥想。" : " 当前不能凭「悟道」冥想，今生或前世的信徒出身另算。";
+            return text + meditation + (player.cor < player.corruptionTolerance - 80
+                ? " 白魔法的欲望限制已放宽。" : " 腐化值低于（腐化耐受 − 80）时，白魔法的欲望限制会放宽。");'''),
+    }
+    for name, (threshold, detail) in checks.items():
+        old = ('if (!player || !params) return _desc;\n\t\t\t'
+               f'if (CoC.instance.player.cor >= ({threshold} + CoC.instance.player.corruptionTolerance)) '
+               'return Han.tr("<b>DISABLED</b> - Corruption too high!","perk");\n\t\t\telse return super.desc(params);')
+        patch('classes/Perks/' + name + 'Perk.as',
+              (old, 'var text:String = super.desc(params);\n'
+                    '            if (!player || !params) return text;\n            ' + detail))
+
+
 def _item_tooltips(c, addhan):
     # Useable and Consumable append type, quality and value to a base
     # description. A few special items replace the base in the getter.
@@ -666,6 +734,7 @@ def apply(c, patch, addhan):
            'if (!SuccubusIncubusFeastNotWrongEnemyType()) btnSet.push(false, "无法对大型敌群、构装体、元素或幽魂使用。");'))
     _sidebar(c, addhan)
     _descriptions(c, addhan)
+    _jojo_descriptions(patch)
     _item_tooltips(c, addhan)
     for family, pool in _TRAINING.items():
         patch('classes/Perks/' + family + 'TrainingXPerk.as',

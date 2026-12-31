@@ -19,7 +19,8 @@
 		}
 
 		private function heritageResult(target:PerkType, price:int):void {
-			outputText("已转为「" + Han.tr(target.name(), "perk") + "」。\n" +
+			var title:String = Han.tr(target.name(), "perk");
+			outputText("已转为「" + title + "」。\n" +
 				"消耗 " + price + " 点飞升特质点，剩余 " + player.ascensionPerkPoints + " 点。");
 		}
 
@@ -37,7 +38,7 @@
 				outputText("<b>前世奖励</b>\n\n没有可换成特质点的前世职业。这两个选项的结果相同。\n");
 			}
 			if (player.hasPerk(PerkLib.PastLifeCultivator) && !player.hasPerk(PerkLib.Soulless))
-				outputText("\n无论怎么选，「前世·修炼者」都会授予魂修职业、《修炼手册·两仪》和 1 点特质点。");
+				outputText("\n无论怎么选，「前世·修炼者」都会授予魂修职业、《修炼秘籍·两仪》和 1 点特质点。");
 			menu();
 			addButton(1, "领取职业", chooseToPlay);
 			addButton(3, "改领特质点", choosePerks);

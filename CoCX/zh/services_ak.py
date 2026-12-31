@@ -444,6 +444,18 @@ def apply(c, patch, addhan, *, extras=True):
         action = f', KonstantinSmeltingMenuProcess, {recipe})'
         hints.append((action + ';', action + f'.hint("{note}耗时 1 小时。");'))
     patch('classes/Scenes/NPCs/Konstantin.as', *hints,
+          ('"Armor", meetKonstantinAtForestArmor);',
+           '''"Armor", meetKonstantinAtForestArmor)
+                .hint("打磨当前护甲，物防和魔防提高 10%。"
+                    + (player.hasStatusEffect(StatusEffects.KonstantinArmorPolishing) ? "再次打磨只刷新持续时间。" : ""));'''),
+          ('"Weapon", meetKonstantinAtForestWeapon);',
+           '''"Weapon", meetKonstantinAtForestWeapon)
+                .hint("磨砺当前近战武器，攻击力提高 10%。"
+                    + (player.hasStatusEffect(StatusEffects.KonstantinWeaponSharpening) ? "再次磨砺只刷新持续时间。" : ""));'''),
+          ('"No", meetKonstantinAtForest2No);',
+           '"No", meetKonstantinAtForest2No).hint("这次先告别。下次在林中请他整修装备时，还能再邀请他。");'),
+          ('"Yes", meetKonstantinAtForest2Yes);',
+           '"Yes", meetKonstantinAtForest2Yes).hint("请 Konstantin 搬进营地，以后可以在「追随者」里找他锻造和整修装备。");'),
           ('+atype+', '+(arrowsType == 1 ? "铁" : arrowsType == 2 ? "月长石" : arrowsType == 3 ? "天金" : "乌花")+'),
           ('freshly smelted "+material+"."', 'freshly smelted "+(craft <= 2 ? "青铜条" : "乌金锭")+(amount ? " ×5。" : "。")'),
           ('+material+', '+(material == "copper and tin" ? "铜矿和锡矿" : "乌花")+'))
@@ -462,11 +474,11 @@ def apply(c, patch, addhan, *, extras=True):
             ? "你问 Jojo，回想起当女人的那段日子，他有什么感受。\n\n"
             : "你问 Joy，回想起当男人的那段日子，她有什么感受。\n\n");'''),
           ('"Req. a cock fitting "+capacity+" capacity."', '"需要一根能适应容量 " + capacity + " 的阴茎。"'),
-          ('jojoDefense:String = "N.Watch:"', 'jojoDefense:String = "守夜："'),
-          ('jojoDefense += "On"', 'jojoDefense += "开"'),
-          ('jojoDefense += "Off"', 'jojoDefense += "关"'),
+          ('jojoDefense:String = "N.Watch:"', 'jojoDefense:String = ""'),
+          ('jojoDefense += "On"', 'jojoDefense = "停止守夜"'),
+          ('jojoDefense += "Off"', 'jojoDefense = "开始守夜"'),
           ('"Ask him about the village" +(flags[kFLAGS.JOJO_BIMBO_STATE] == 4?"He":"She") +" was raised in."',
-           '"问问儿时生活的村子。"'),
+           '"问问" + (flags[kFLAGS.JOJO_BIMBO_STATE] == 5 ? " Joy " : " Jojo ") + "小时候住的村子是什么样的。"'),
           ('"Ask " +(flags[kFLAGS.JOJO_BIMBO_STATE] == 4?"Him":"Her") +" about how and why " +(flags[kFLAGS.JOJO_BIMBO_STATE] == 4?"Joy":"Jojo") +" became a monk."',
            '"问问当初为何出家，又是怎样成为武僧的。"'),
           ('"Ask " +(flags[kFLAGS.JOJO_BIMBO_STATE] == 4?"Joy":"Jojo") +" about the demise of the monks."',

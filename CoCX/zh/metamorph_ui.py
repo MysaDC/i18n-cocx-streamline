@@ -234,7 +234,39 @@ def _memory_menu(c, addhan):
     addhan(path, s)
 
 
-def _ascension(c, addhan):
+def _rare_perk_descriptions(c, addhan):
+    # The v3 desc overrides read the owned rank, or return a single period
+    # when called without a PerkClass. Use the supplied rank for both a
+    # detached menu preview and the real entry on the character sheet.
+    descriptions = {
+        'AscensionOrganMutationX':
+            '"每个器官可多容纳 " + rank + " 项突变，适应类可多容纳 " + (2 * rank) + " 项。"',
+        'AscensionBuildPrestigeX':
+            '"进阶职业名额 +" + rank + "。各职业的就职条件不变。"',
+        'AscensionAdvancedTrainingX':
+            '"升级时，基础属性点 +" + (4 * rank) + "。低等级的额外倍率在此基础上计算。"',
+        'AscensionOneRaceToRuleThemX':
+            '"角色每升一级，六项主要属性的倍率各增加 " + (2 * rank) + "%。种族典范的技能威力倍率 +" + (25 * rank) + "%。"',
+        'AscensionHerosBirthrightX':
+            'rank >= 6 ? "穿戴传说装备不再有等级要求。" : "传说装备的基础等级要求从 54 级降至 " + (54 - 9 * rank) + " 级。"',
+        # genMemPatch recreates the capacity from the base rank each time
+        # the ascension menu opens, without the Ex multiplier.
+        'AscensionTrancendentGenMemX':
+            '"解锁「永久化形」。返回飞升菜单后，最多可永久保留 " + (15 * rank * (rank + 1) / 2) + " 项化形。"',
+        'AscensionTrancendentGenMemExX':
+            '"扩展倍率为 " + (rank + 1) + " 倍。注意：返回飞升菜单时，永久化形上限会按基础阶位重算，不计此倍率。"',
+    }
+    for name, effect in descriptions.items():
+        path = c / 'classes/Perks' / (name + '.as')
+        s = path.read_text('utf-8-sig')
+        start = s.index('{', s.index('override public function desc('))
+        end = s.index('override public function name(', start)
+        s = (s[:start] + '{\n        var rank:int = params ? int(params.value1) : 1;\n'
+             '        return ' + effect + ';\n    }\n\n    ' + s[end:])
+        addhan(path, s)
+
+
+def _ascension(c, patch, addhan):
     path = c / 'classes/CharCreation.as'
     s = path.read_text('utf-8-sig')
     s = s.replace('genMem.title || ""', 'Metamorph.memoryLabel(genMem)')
@@ -262,42 +294,48 @@ def _ascension(c, addhan):
 
     # Keep perk selection, rank caps, cost variables and callback arguments.
     for english, chinese in [
-        (r'A\.O\.M\. (?:Rank|Tier)', '器官突变'),
+        (r'A\.O\.M\. (?:Rank|Tier)', '额外器官突变'),
         (r'B\. ?Prestige\.? Rank', '积累声望'),
         (r'Adv\. Training +Rank', '进阶训练'),
-        ('ORTRTA Rank', '一族统万族'),
+        ('ORTRTA Rank', '一族统御万族'),
         ('HBirthright R', '英雄天赋'),
         (r'T\.G\.M\.Ex (?:Rank|Tier)', '超凡记忆·扩展')
     ]:
         s = re.sub(r'"'+english+r' *"(?=\s*\+\s*\(?tier)', '"'+chinese+' "', s)
-    for english, chinese in [
-        ('A.O.M. Prestige', '额外器官突变'),
-        ('Building Prestige', '积累声望'),
-        ('Advanced Training', '进阶训练')
-    ]:
-        s = s.replace('"Acquire '+english+' Rank " + tier.toString()',
-                      '"获得「'+chinese+'」第 " + tier + " 阶。消耗 " + (pCost * tier) + " 点飞升特质点。"')
-    s = s.replace('"Acquire One Race To Rule Them All Rank " + tier.toString()', '"一族统万族　阶位：" + tier')
-    s = s.replace(r'".\n\nIncreases the number of stat points earned per level, and racial skill power.\n"',
-                  r'"\n提高每次升级获得的属性点数，并增强种族技能。\n"')
-    s = s.replace('"Acquire Hero\'s Birthright Rank " + tier.toString()', '"英雄天赋　阶位：" + tier')
-    s = s.replace(r'".\n\nReduces the level needed to equip legendary items by 9.\n"',
-                  r'"\n穿戴传说装备所需的等级降低 9 级。\n"')
-    s = s.replace('+ "Cost: " + tier * pCost);', '+ "消耗 " + tier * pCost + " 点飞升特质点。");')
+    # Five ordinary rank buttons pass the cost as a callback parameter;
+    # the genetic memory buttons curry it and attach a separate tooltip.
+    s = re.sub(r'(perkRPConfirm, tier, (PerkLib\.\w+), pCost,)\s*"Acquire [^;]+;',
+               r'\1 rarePerkHint(\2, tier, pCost));', s)
+    s = re.sub(r'(curry\(perkRPConfirm0?, (1|tier), (PerkLib\.\w+), pCost(?:, 2)?\)\)\s*\.hint\()[^;]+;',
+               r'\1rarePerkHint(\3, \2, pCost));', s)
+    s = s.replace('"You do not have a high enough chimera score."',
+                  '"内在奇美拉评分需要 " + (10 * tier) + " 分，当前 " + player.internalChimeraScore() + " 分。"')
+    s = s.replace('"You need to ascend a few more times."',
+                  '"还需飞升 " + (NGPL[tier - 1] - whichNewGameAreYouOn()) + " 次。"')
+    s = re.sub(r'(tier\.toString\(\),\s*)"You do not have enough points\."',
+               r'\1"需要 " + (pCost * tier) + " 点飞升特质点，尚缺 " + (pCost * tier - player.ascensionPerkPoints) + " 点。"', s)
     s = s.replace('Gain free perks: Genetic Memory, Metamorph, MetamorphEx at the start of the game',
-                  '开局即获得「基因记忆」「化形」和「化形·进阶」。')
-    s = s.replace('Unlocks an ascension menu to make some metamorphs permanent and have them unlocked in your next runs.',
-                  '解锁飞升菜单中的「永久化形」，让一部分化形在后续周目中保持解锁。')
-    s = s.replace('Increases the maximum number of permed metamorphs.', '提高可永久保留的化形数量上限。')
-    s = s.replace('"Acquire T.G.M.Ex Prestige Rank " + tier.toString()', r'"超凡基因记忆·扩展　阶位：" + tier + "\n"')
+                  '开局即获得「基因记忆」「化形」和「化形（Ex）」。')
     s = s.replace('"Cost: 30 points."', '"消耗 30 点飞升特质点。"')
-    s = re.sub(r'"Cost: " \+ pCost \* (tier|1) \+ " points\."',
-               r'"消耗 " + pCost * \1 + " 点飞升特质点。"', s)
     addhan(path, s)
+    anchor = 'private function perkRPConfirm('
+    patch('classes/CharCreation.as',
+          (anchor, r'''private function rarePerkHint(perk:PerkType, tier:int, price:int):String {
+            var preview:PerkClass = new PerkClass(perk, tier);
+            return Han.tr(perk.name(), "perk") + "　目标阶位：" + tier + "\n" + preview.perkDesc +
+                "\n消耗 " + (price * tier) + " 点飞升特质点，购买后剩余 " + (player.ascensionPerkPoints - price * tier) + " 点。";
+        }
+
+        ''' + anchor),
+          (r'outputText(Han.tr("You have acquired ","p0") + perk.name() + Han.tr("!\n\n","p0") + perk.desc());',
+           r'''var acquired:PerkClass = player.getPerk(perk);
+            outputText("已获得「" + acquired.displayPerkName + "」。\n" + acquired.perkDesc +
+                "\n\n消耗 " + (pCost * tier) + " 点飞升特质点，剩余 " + player.ascensionPerkPoints + " 点。");'''))
 
 
 def apply(c, patch, addhan):
     _part_keys(c)
     _memory_menu(c, addhan)
-    _ascension(c, addhan)
+    _rare_perk_descriptions(c, addhan)
+    _ascension(c, patch, addhan)
     _changes(c, addhan)

@@ -43,3 +43,5 @@ Yara 穿孔工作室：Lethite 仿魂晶，Fertite 孕石，Furrite 兽缘石，
 角色面板：Tone 肌肉度，Thickness 丰满度，Femininity 女性化程度，Undead Metabolism 亡灵代谢。Strengthen Body 强化肉身，Strengthen Magic 强化魔法，Cultivation Manual: Duality 修炼秘籍·两仪。
 血系招式：Vampire Thirst／VampirismSatiety 吸血饱足（以层数计），Health Tap 汲血疗伤，Mana Tap 汲血回魔，Sanguine Strength 鲜血之力，Sanguine Haste 鲜血加速，Blood Web 血网。
 蕈类：Matango 蘑菇人，Myconid 蕈人，Fungal Queen 真菌女王。超级特质：Survival Training 生存训练，Mystical Training 玄秘训练，Magical Training 魔法训练。Sword Intent (Aura)／Sword Intent Aura 剑意光环，Psycho-Barrier 心灵屏障，Psychic Shield 心灵护盾。
+特质：First Response 现场急救，Controlled Breath 调息，Cleansing Palm 净化掌，Enlightened 悟道，Morphic Weaponry 变形武装。种族评分中的 Sovereign's Dark Slime Core 指 Empress's Dark Essence（女皇的黑暗精华），与黑暗史莱姆核心不同。
+战斗：Entangle 作为绿魔法译「纠缠」，Alraune Entangle 魔花纠缠，Battle Net Entangle 战网投掷。Constrict 作特质名译「缠绕」，作指令按实际部位区分。
