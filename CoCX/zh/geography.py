@@ -107,7 +107,13 @@ def _area_labels(c, addhan):
     def label(m):
         destination = targets[m[4]][m[2]]
         title = f'Han.scene("{destination}","Exploration")'
-        return m[1] + title + ', hint: ' + m[3] + ' + "：" + ' + title
+        if m[4] == 'Caves' and destination != 'Tunnels':
+            travel = '本次探索到此结束，花 2 小时返回营地。'
+        elif destination in ('Tunnels', 'High Mountain'):
+            travel = '耗时 2 小时，之后可继续探索。'
+        else:
+            travel = '耗时 1 小时，之后可继续探索。'
+        return m[1] + title + ', hint: ' + m[3] + ' + "：" + ' + title + f' + "。{travel}"'
 
     # Tripxi's two mountain routes share a label but collect different
     # weapons. Take the tooltip key from the encounter's own item check;
@@ -117,7 +123,19 @@ def _area_labels(c, addhan):
         title = {'Lactoblasters': '"喷乳枪零件"', 'Derpnade Launcher': '"呆瓜榴弹炮零件"'}.get(key, m[1])
         return title + f', hint: Han.keyHint("{key}")'
 
-    for path in (c / 'classes/Scenes/Areas').glob('*.as'):
+    # Specific choices are visible only after full identification. Do not
+    # expose them through the generic category or unrevealed node hints.
+    notes = {
+        'Boat': {'Row': '划船 1 小时，之后可继续探索。', 'Fishing': '花 15 分钟钓一条鲜鱼。'},
+        'Lake': {'Boat': '发现小船后，本次探索结束。花 1 小时回营，之后从「探索 → 小船」出发。'},
+        'Beach': {'New Area': '发现海船，解锁「近海」。耗时 2 小时，之后可继续探索。'},
+        'Forest': {'Root': '你已看清露出地面的树根，可以直接跨过去，避免受伤。'},
+        'Ocean': {'Fishing': '花 15 分钟钓一条鲜鱼。', 'Walk': '划船 30 分钟，有机会锻炼力量或速度。',
+                  'New Area': '发现远洋航路。耗时 2 小时，之后可继续探索。'},
+        'Desert': {'Chest': '把储物箱搬回营地，增加 6 格储物空间。本次探索到此结束。'},
+    }
+    root = c / 'classes/Scenes'
+    for path in [*root.glob('Areas/*.as'), root / 'Places/Boat.as']:
         source = path.read_text('utf-8-sig')
         text = source
         if path.stem in targets:
@@ -125,8 +143,81 @@ def _area_labels(c, addhan):
                           r'(Han\.scene\("New Area","Areas/(\w+)"\))', label, text)
         text = re.sub(r'(Han\.scene\("Gun Parts","Areas/\w+"\))'
                       r'(?=,[^}]*?player\.hasKeyItem\("([^"]+)"\))', parts, text)
+        for original, note in notes.get(path.stem, {}).items():
+            field = rf'''(\blabel\s*:\s*Han\.scene\(["']{re.escape(original)}["'],"(?:Areas|Places)/\w+"\))'''
+            text = re.sub(field, rf'\1, hint: "{note}"', text)
         if text != source:
             addhan(path, text)
+
+
+def _travel_hints(c, patch, addhan):
+    # explorer.done resumes a map when a place was found along a route;
+    # the same callback from a direct visit falls back to a one-hour trip.
+    anchor = 'public function get inEncounter():Boolean {'
+    patch('classes/Scenes/API/ExplorationEngine.as',
+          (anchor, '''public function exitHint(returnToCamp:Boolean = false):String {
+        if (!isActive || (returnToCamp && !currentEntry)) return "花 1 小时返回营地。";
+        if (!currentEntry) return "返回探索地图。";
+        var minutes:int = ExplorationEntry.EncounterKinds[currentEntry.kind].time;
+        return "结束这次遭遇，返回探索地图。耗时 " + minutes + " 分钟。";
+    }
+
+    ''' + anchor))
+
+    root = c / 'classes/Scenes'
+    for scope in (
+        'Places/Bazaar', 'Places/DomsDomain', 'Places/Farm', 'Places/HeXinDao',
+        'Places/Mindbreaker', 'Places/Owca', 'Places/RuinedTownRebuilt', 'Places/TelAdre',
+        'Places/TempleOfTheDivine', 'Places/TheTrench', 'Places/TrollVillage', 'Places/WoodElves',
+        'Areas/Forest', 'Areas/Ashlands', 'Dungeons/AnzuPalace', 'Dungeons/BeeHive',
+        'Dungeons/DeepCave', 'Dungeons/DemonLab', 'Dungeons/DenOfDesire', 'Dungeons/DesertCave',
+        'Dungeons/Factory', 'Dungeons/HelDungeon', 'Dungeons/HiddenCave', 'Dungeons/RiverDungeon',
+        'Dungeons/TwilightGrove',
+    ):
+        path = root / (scope + '.as')
+        source = path.read_text('utf-8-sig')
+        source = re.sub(r'(addButton\(\d+,\s*"(?:Leave|Return)",\s*(?:camp\.returnToCampUseOneHour|'
+                        r'MouseTownReturnToCamp|exitHelTower|room1Leave)\));',
+                        r'\1.hint(explorer.exitHint(true));', source)
+        source = re.sub(r'(addButton\(\d+,\s*"(?:Leave|Return|Yes)",\s*'
+                        r'(?:explorer\.done|room1TG(?:Pure|Corrupt)Leave)\));',
+                        r'\1.hint(explorer.exitHint());', source)
+        # Other Leave buttons can return to a local shop or a previous room.
+        if scope.startswith('Dungeons/'):
+            hint = 'explorer.exitHint(true)' if scope in ('Dungeons/AnzuPalace', 'Dungeons/BeeHive') else 'explorer.exitHint()'
+            source = re.sub(r'(addButton\(\d+,\s*"Leave",\s*exitDungeon\));', rf'\1.hint({hint});', source)
+        if scope == 'Places/RuinedTownRebuilt':
+            source = source.replace(', MouseWell);',
+                                    ', MouseWell).hint("花 15 分钟喝水，再装满一只水囊。喝水能缓解饥饿，降低欲望和腐化。");')
+        if scope == 'Places/Owca':
+            source = source.replace('Han.scene("Leave Owca.","Places/Owca")',
+                                    'Han.scene("Leave Owca.","Places/Owca") + explorer.exitHint()')
+        if scope == 'Dungeons/Factory':
+            source = source.replace(', checkExit);',
+                                    ''', checkExit).hint(flags[kFLAGS.NEW_GAME_PLUS_LEVEL] >= 3 &&
+                flags[kFLAGS.FACTORY_OMNIBUS_DEFEATED] <= 0 ? "出口已锁。先去二层的工头办公室击败监工。" : explorer.exitHint());''')
+        if scope == 'Dungeons/RiverDungeon':
+            source = source.replace(', exitDungeon);', ''', exitDungeon).hint(
+                (flags[kFLAGS.NEISA_FOLLOWER] == 3 ? "Neisa 会在出口与你道别。你将学会「基础领导力」。" : "") +
+                explorer.exitHint(true));''')
+        if scope == 'Dungeons/DemonLab':
+            source = source.replace(', LeaveDungeon);', ''', LeaveDungeon).hint(
+                MainAreaComplete == 4 ? explorer.exitHint() : WayOutBlocked ?
+                "出口被封住了。查看任务日志，确认还要处理哪些实验项目。" : "查看实验室出口。");''')
+        addhan(path, source)
+
+
+def _labyrinth(patch):
+    # The shortcuts add to room (initially 1), not to the number of
+    # defeated bosses. Only a landing at exactly 51 opens the fountain
+    # immediately; the separate fountain button lands at 52 instead.
+    patch('classes/Scenes/Dungeons/EbonLabyrinth.as',
+          (', navigateToRoomELUpgradeFountain);',
+           ', navigateToRoomELUpgradeFountain).hint("从第 1 间直达第 52 间，先遭遇首领。回到走廊后才能使用强化喷泉。");'),
+          (', confirmExit);', ', confirmExit).hint("退出后花 1 小时返回营地。下次将从第 1 间重新出发。");'),
+          (' + depth);',
+           r''' + depth + "　　最远纪录：第 " + flags[kFLAGS.EBON_LABYRINTH_RECORD] +
+            " 间\n每走一步都进入下一间，耗时 15 分钟。");'''))
 
 
 def _dungeon_hints(menu, source, patch):
@@ -549,6 +640,8 @@ def apply(c, patch, addhan, *, extras=True):
     _quest_journal(c, patch, addhan)
     _map_titles(c, patch)
     _area_labels(c, addhan)
+    _travel_hints(c, patch, addhan)
+    _labyrinth(patch)
     patch('classes/Scenes/Areas/Forest/WorldTree.as',
           (', AcceptTransform);', ', AcceptTransform).hint("聆听世界树的歌声，身体将向世界树形态转变。可重复选择，实际变化取决于当前形态。");'),
           (', DeclineWolrdTreeOffer);', ', DeclineWolrdTreeOffer).hint("这次先不变身。花 1 小时返回营地，日后仍可再来。");'),
