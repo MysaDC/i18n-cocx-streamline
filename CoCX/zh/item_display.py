@@ -1,4 +1,5 @@
 """Shared inventory, tooltip and enchantment text. Never translate an item ID."""
+import re
 from pathlib import Path
 
 
@@ -230,24 +231,117 @@ def _services(patch):
             for item, where in [('slot.itype', '背包'), ('item', '已装备')]))
 
 
-def _generator(patch, extras):
+def _spawn_pages(text):
+    # V3's legacy captions can name an entirely different item. Trace the
+    # actual grant and its continuations; one takeItem call gives one item.
+    handlers = re.compile(r'public function (Add\w+)\(\):void \{([^{}]*)\}')
+    grants = {}
+    stock = {}
+    for name, body in handlers.findall(text):
+        take = re.search(r'inventory\.takeItem\((\w+\.\w+), (\w+)', body)
+        if take:
+            grants[name] = take.groups()
+        supply = re.search(r'CampStatsAndResources\.(\w+) \+= (\d+);', body)
+        if supply:
+            stock[name] = supply.groups()
+
+    groups = {
+        'AddTheBBS': '兽王剑圣套装', 'AddTheStaffs': '升天杖材料',
+        'AddYukiOnnaStuff': '雪女装备', 'AddSpikedShields': '刺盾组合',
+        'AddTheSeerHairpinAndCo': '军械十件套', 'AddDragonShit': '龙心花组合',
+        'AddGorgonOil': '三种蛇油', 'AddVoltageTopaz': '雷电黄玉组合',
+        'AddDarkSlimeJelly': '史莱姆冻组合', 'AddThePearls': '元素宝珠组',
+        'AddCooperTinIronOre': '铜锡铁矿石',
+    }
+    resources = {'WoodResc': '木材', 'NailsResc': '钉子', 'StonesResc': '石料',
+                 'MetalPieces': '金属片', 'EnergyCoreResc': '能量核心', 'MechanismResc': '机械装置'}
+    receipts = {}
+
+    def bundle(items):
+        lines = [f'"\\n{i}. " + Han.itemLabel({item}) + " ×1"' for i, item in enumerate(items, 1)]
+        return '"按顺序生成：" + ' + ' + '.join(lines)
+
+    def button(m):
+        slot, action, consumable = m.groups()
+        if action == 'AddLethicite':
+            return f'addButton({slot}, "选择魂晶", {action}).hint("按品质选择一种魂晶。");'
+        if action in stock:
+            field, amount = stock[action]
+            title = resources[field]
+            # The old page stays open after adding stock. Evaluate the
+            # running total at the click, immediately before the increment.
+            receipts[action] = f'"营地库存：{title} +{amount}，合计 " + (CampStatsAndResources.{field} + {amount})'
+            return (f'addButton({slot}, "{title} +{amount}", {action})'
+                    f'.hint("直接向营地库存添加{title} ×{amount}，不检查储量上限。");')
+        if action in groups:
+            chain = []
+            current = action
+            while current in grants:
+                chain.append(current)
+                current = grants[current][1]
+            for position, step in enumerate(chain, 1):
+                receipts[step] = f'"生成（{position}/{len(chain)}）：" + Han.itemLabel({grants[step][0]}) + " ×1"'
+            hint = bundle([grants[step][0] for step in chain])
+            return f'addButton({slot}, "{groups[action]}", {action}).hint({hint});'
+        item = consumable or grants[action][0]
+        title = f'Han.tr(Han.itemLabel({item}, true), "item")'
+        tip = f'{item}.description'
+        call = f'{action}, {item}' if consumable else action
+        if action == 'AddRapPerk':
+            title += ' + "＋训练"'
+            tip = r'"同时获得「刺剑训练」特质并将 Raphael 的训练进度设为 4。请勿重复使用。\n" + ' + tip
+            receipts[action] = f'"获得特质：刺剑训练\\n生成：" + Han.itemLabel({item}) + " ×1"'
+        return (f'addButton({slot}, {title}, {call}).itemIcon({item})'
+                f'.hint({tip}, Han.itemLabel({item}) + " ×1");')
+
+    start = text.index('public function EquipmentMenu(')
+    end = text.index('public function enemiesMenu(', start)
+    pages = re.sub(r'addButton\((\d+), (?:"[^"\n]+"|consumables\.\w+\.shortName), '
+                   r'(Add\w+|addConsumable)(?:, (consumables\.\w+))?\)(?:\.(?:hint|itemHints)\([^\n;]*\))?;',
+                   button, text[start:end])
+    pages = re.sub(r'"-(\d)-", ((?:NonEquipment|Equipment|Material)Menu), page',
+                   r'"第 \1 页", \2, page', pages)
+    text = text[:start] + pages + text[end:]
+
+    def receipt(m):
+        action = m[1]
+        if action in receipts:
+            note = receipts[action]
+        elif action in grants:
+            note = f'"生成：" + Han.itemLabel({grants[action][0]}) + " ×1"'
+        else:
+            return m[0]
+        return re.sub(r'outputText\([^\n]+?\);',
+                      lambda _: r'outputText("\n\n<b>" + ' + note + r' + "</b>\n\n");', m[0], count=1)
+
+    text = handlers.sub(receipt, text)
+    # The Neko shortcut makes six immediate calls instead of chaining them.
+    start = text.index('public function giveNekoItems()')
+    end = text.index('\n\t}', start)
+    items = re.findall(r'inventory\.takeItem\((\w+\.\w+),', text[start:end])
+    order = bundle(items)
+    first = text.index('outputText(', start)
+    grants_start = text.index('inventory.takeItem(', first)
+    text = text[:first] + f'outputText("\\n\\n" + {order} + "\\n\\n");\n\t\t' + text[grants_start:]
+    return text.replace('"Gives all new neko items from the Nekobake Inn doc."', order)
+
+
+def _generator(c, patch, addhan, extras):
     patch('classes/Scenes/TestMenu.as',
           ('Han.tr(it.longName,"item")).toLowerCase();',
            'Han.itemLabel(it) + " " + Han.itemLabel(it,true)).toLowerCase();'),
-          ('Han.tr(item.longName,"item") + Han.tr(")</b>', 'Han.itemLabel(item) + Han.tr(")</b>'),
+          ('Han.tr(item.longName,"item") + Han.tr(")</b>', 'Han.itemLabel(item) + " ×1" + Han.tr(")</b>'),
           (' + monster.short + Han.tr("! Enjoy ^^")', ' + Han.enemy(monster, monster.short) + Han.tr("! Enjoy ^^")'),
           ('"Convert one mask fragment (useable) into its consumable form. One at a time."',
            '''player.hasItem(useables.MMASKFRAG, 1) ? "将 1 片冥主面具碎片从材料转为可吞食的消耗品。优先转换冥主面具碎片。" :
                 player.hasItem(useables.HMASKFRAG, 1) ? "将 1 片虚面碎片从材料转为可吞食的消耗品。" :
                     "背包里没有材料类的虚面碎片或冥主面具碎片。"'''),
-          *((f' + {item}.longName + Han.tr("!)</b>', f' + Han.itemLabel({item}) + Han.tr("!)</b>')
-            for item in ('weapons.CATGLOV', 'shields.NEKONOM', 'armors.FCLOAK', 'undergarments.BN_TOP',
-                         'undergarments.BN_SKIRT', 'necklaces.CATBELL', 'consumable')),
+          (r'outputText(Han.tr("\n\n<b>(Gained 1 ") + consumable.longName + Han.tr("!)</b>\n\n"));',
+           r'outputText("\n\n<b>生成：" + Han.itemLabel(consumable) + " ×1</b>\n\n");'),
           *((f'+{item}.longName);', f'+Han.tr({item}.longName,"item"));')
-            for item in ('player.weapon', 'item.itype')),
-          *((f'.hint("Add 1 " + consumables.{code}.longName + ".");',
-             f'''.hint("获得" + Han.tr(consumables.{code}.longName,"item") + "。\\n" + consumables.{code}.description);''')
-            for code in ('P_M_CUM', 'VAMPBLD')))
+            for item in ('player.weapon', 'item.itype')))
+    menu = c / 'classes/Scenes/TestMenu.as'
+    addhan(menu, _spawn_pages(menu.read_text('utf-8-sig')))
     # Preserve the original item key and diagnostic trace. Translate the
     # reason only when the item description is assembled for the player.
     for kind in ('Armor', 'HeadJewlery', 'Necklace', 'Ring', 'Shield', 'Weapon', 'WeaponRange'):
@@ -387,7 +481,7 @@ def apply(c, patch, addhan, *, extras=True):
     _enchantments(patch)
     _equip_limits(c, patch)
     _services(patch)
-    _generator(patch, extras)
+    _generator(c, patch, addhan, extras)
     _item_labels(patch)
     path = c / 'classes/Scenes/Places/Ingnam.as'
     addhan(path, _ingnam_sales(path.read_text('utf-8-sig')))
