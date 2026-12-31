@@ -48,7 +48,9 @@
 - 汲血疗伤和汲血回魔的按钮在 `lang/combat.json` 中按层数命名。`battle_ui.py` 用各按钮传给技能的层数显示基础回复量。强力攻击和强力射击的怒气消耗上限都取决于「强力攻击（Su）」和「风暴冥想」；「强力射击（Su）」影响伤害倍率。
 - `battle_ui.py` 的 `_focus_hints` 区分念力招式的按钮门槛与实际消耗；`companion_combat.py` 在战斗译文接入后补上队友行动、助战伤害和驯兽名册。v3 可手动指挥 1～18 号驯兽，19、20 号只显示状态。
 - `battle_ui.py` 按回调区分同名擒抱和纠缠招式，敌情面板按状态来源显示各类束缚、流血和中毒。常用栏保留原技能 ID。
-- `TacticText.asinc` 处理防御、盾击、狂暴升阶、钻魂锥和飞行提示。`ImpactText.asinc` 按突变和对手状态显示物理特技的眩晕条件。钻魂锥从原版读取档位等级和每回合消耗；开战自动升空的资源门槛与手动飞行说明分开显示。
+- `TacticText.asinc` 处理防御、盾击、狂暴、钻魂锥和飞行提示。`battle_ui.py` 只为回合开始时先检查归零、否则减 1 的冷却计时器显示预计剩余回合。`ImpactText.asinc` 按突变和对手状态显示物理特技的眩晕条件。
+- `CombatFormText.asinc` 供战斗菜单和开战选项共用。战士之怒、战狼形态、阿修罗形态与鬼族暴走的数值预览取自原版发动函数中的计算段，自动施放另按 `applyAutocast2` 的门槛与扣费逻辑说明。技能的收藏键和回调参数仍用英文。
+- `GadgetText.asinc` 处理投掷物、机甲武器与战士怒吼提示，按已有升级、敌方特质和本回合的装置使用记录选择文本。`battle_ui.py` 中的灵能治疗与心灵技能分开显示剩余耐力门槛及实际消耗的资源。
 - `CoCX/zh/SceneConditions.asinc` 处理原版解析器无法识别的特定文案条件，`CoCX/zh/winions.py` 负责仆从名称、分组、资源消耗与升阶提示。
 - 剧情按源码文件隔离：例如 `classes/classes/Scenes/Areas/Lake.as` 对应 `CoCX/zh/scenes/Areas/Lake.json`。Tel'Adre 四家商铺的 XML 叙事在 `CoCX/zh/scenes/XML/teladreshops.json`。
 - 原文区分大小写，去掉首尾空白并把连续空白归为一个空格。中文保留变量、条件、标签、段落和实际数值。显示时按文件查词，程序标识、物品键与分支判断仍用原文。
