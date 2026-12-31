@@ -551,6 +551,27 @@ def apply(c, patch, addhan, *, extras=True):
           ('(player.gender > 0 ? ", " : "")', '(player.gender > 0 ? "，" : "")'),
           ('(player.gender == 3 ? " and " : "")', '(player.gender == 3 ? "，" : "")'),
           (', "You", jojoTalkYourOrigin)', ', "我的出身", jojoTalkYourOrigin)'),
+          ('public function meditateInForest():void {',
+           """private function jojoForestHint():String {
+    var count:int = player.statusEffectv1(StatusEffects.JojoMeditationCount);
+    var left:int = 5 - count % 5;
+    var text:String = "已一起冥想 " + count + " 次。";
+    if (flags[kFLAGS.FUCK_FLOWER_LEVEL] >= 4 && flags[kFLAGS.FUCK_FLOWER_KILLED] == 0)
+        return text + "营地里的妖树还在，Jojo 暂时不能来营地。";
+    if (player.hasStatusEffect(StatusEffects.EverRapedJojo) || flags[kFLAGS.JOJO_MOVE_IN_DISABLED] == 1)
+        return text + "即使提出邀请，Jojo 也不会搬进营地。";
+    return text + "再冥想 " + left + " 次，就能邀请 Jojo 搬进营地。";
+}
+
+public function meditateInForest():void {"""),
+          (', meditateInForest);', ', meditateInForest).hint(jojoForestHint());'),
+          (', SceneLib.jojoScene.meditateInForest);', ', SceneLib.jojoScene.meditateInForest).hint(jojoForestHint());'),
+          ('doYesNo(meditateInForest, explorer.done);',
+           r'outputText("\n\n" + jojoForestHint());' + '\n    doYesNo(meditateInForest, explorer.done);'),
+          ('"Join him in a training session.")',
+           r'"Join him in a training session." + "\n已训练 " + flags[kFLAGS.TIMES_TRAINED_WITH_JOJO] + " 次。"'
+           ' + (player.fatigue >= player.maxOverFatigue() - 150 ? "请先休息，疲劳值须低于 " + (player.maxOverFatigue() - 150) + "。"'
+           ' : player.cor >= 25 + player.corruptionTolerance ? "腐化值须低于 " + (25 + player.corruptionTolerance) + "，请先冥想。" : ""))'),
           ('public function jojoFollowerMeditate(doClear:Boolean = true):void {',
            '''private function jointMeditationHint():String {
     if (flags[kFLAGS.JOJO_LAST_MEDITATION] == model.time.days)
