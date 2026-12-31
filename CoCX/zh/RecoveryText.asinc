@@ -8,6 +8,9 @@
 
     private function soulPillHint(amount:Number, hunger:int):String {
         if (player.hasPerk(PerkLib.EnergyDependent)) return "\n<b>你有「能量依赖」，服下会消耗药品，但没有效果。</b>";
+        if (player.soulforce >= player.maxOverSoulforce() &&
+            (!player.hasPerk(PerkLib.GargoylePure) || player.hunger >= player.maxHunger()))
+            return "\n<b>魂力已满，服用仍会消耗" + (id.substr(-1) == "B" ? "整瓶" : "一枚") + "回魂丹。</b>";
         var result:String = refillPreview("魂力", player.soulforce, player.maxOverSoulforce(), amount);
         if (player.hasPerk(PerkLib.GargoylePure))
             result += "，" + refillPreview("饱腹度", player.hunger, player.maxHunger(), hunger);
@@ -15,8 +18,11 @@
     }
 
     private function manaPotionHint(amount:Number):String {
+        var lich:Boolean = player.racialScore(Races.LICH) >= 28;
+        if (player.mana >= player.maxOverMana() && (!lich || player.soulforce >= player.maxOverSoulforce()))
+            return "\n<b>" + (lich ? "法力和魂力都" : "法力") + "已满。饮用仍会消耗一瓶。</b>";
         var result:String = refillPreview("法力", player.mana, player.maxOverMana(), amount);
-        if (player.racialScore(Races.LICH) >= 28)
+        if (lich)
             result += "，" + refillPreview("魂力", player.soulforce, player.maxOverSoulforce(), amount);
         return "\n现在饮用：" + result + "。";
     }
@@ -29,10 +35,150 @@
         var amount:Number = (50 + player.tou) * scale * player.postConsumptionMlt();
         if (blood && rank >= 3) amount = Math.round(amount * 2);
         else if (rank >= 3 || (blood && rank >= 2)) amount = Math.round(amount * 1.5);
-        // HEALER_BONUSES
-        var result:String = "\n现在服用：" + refillPreview("生命", player.HP, cap, int(amount)) + "。";
+        var gain:Number = healingGain(amount);
+        var result:String = "\n现在服用：生命 +" + Math.round(gain * 100) / 100 +
+            (gain >= cap - player.HP ? "（达到上限）" : "") + "。";
         if (cap < player.maxOverHP()) result += "战伤限制了治疗上限。";
         return result;
+    }
+
+    private function healingGain(amount:Number):Number {
+        // HEALER_BONUSES
+        var room:Number = Math.max(0, pc.maxOverHPCW() - player.HP);
+        return amount > room ? room : int(amount);
+    }
+
+    private function mealHint():String {
+        switch (id) {
+            // FOOD_PORTIONS
+            default: return "";
+        }
+    }
+
+    private function satietyHint(amnt:Number, fluids:int):String {
+        // slimeFeed processes a separate meal before the usual serving.
+        if (fluids && player.isGargoyle() && player.hasPerk(PerkLib.GargoyleCorrupted))
+            return refillPreview("石像鬼饱腹度", player.hunger, player.maxHunger(), 30 * fluids);
+        if (flags[kFLAGS.HUNGER_ENABLED] <= 0) return "饥饿已关闭";
+        var curse:int = flags[kFLAGS.CURSE_OF_THE_JIANGSHI];
+        if (curse == 2 || curse == 3 || player.hasPerk(PerkLib.EmptyVessel) ||
+            player.hasPerk(PerkLib.SpiritualHunger) || player.hasPerk(PerkLib.DeadMetabolism) ||
+            player.hasPerk(PerkLib.GargoylePure) || player.hasPerk(PerkLib.GargoyleCorrupted) ||
+            player.perkv1(IMutationsLib.FiendishMetabolismIM) >= 1 || player.perkv1(IMutationsLib.UndeadMetabolismIM) >= 1)
+            return "当前体质不能靠普通食物充饥";
+        // OVEREATING_ALLOWANCE
+        if (fluids && player.hasStatusEffect(StatusEffects.SlimeCraving))
+            return "食物本身充饥 " + amnt + " 点，另行结算黏液渴求";
+        var current:Number = player.hunger;
+        var maxFood:Number = player.maxHunger();
+        var after:Number = current + amnt;
+        var excess:Boolean = after > maxFood + overeatingLimit;
+        var text:String = "饱腹度 " + Math.round(current * 100) / 100 + " → " +
+            Math.round((excess ? maxFood : after) * 100) / 100;
+        if (excess) return text + "（超过 " + (maxFood + overeatingLimit) + " 会降回常规上限，可能发胖）";
+        if (after > maxFood) text += "（超出常规上限，仍可保留）";
+        return text;
+    }
+
+    private function mealResult(portion:int, fluids:int):String {
+        if ((id == "SIIngot" || id == "L.B.Bar" || id == "EAIngot") && !player.hasPerk(PerkLib.MiracleMetal))
+            return "\n<b>你还没有「奇迹金属」。无法食用，尝试后会退回。</b>";
+        var milk:Boolean = id == "SheepMk" || id == "IzyMilk" || id == "ExcMilk" || id == "M. Milk";
+        var hollow:Boolean = milk && (player.hasPerk(PerkLib.EmptyVessel) || player.hasPerk(PerkLib.SpiritualHunger));
+        var satiety:String = hollow ? refillPreview("饱腹度", player.hunger, player.maxHunger(),
+            Math.round(player.maxHunger() * 0.15)) : satietyHint(portion, fluids);
+        if (id == "H.Bisct" || id == "SFillet" || id == "C.Steak" || id == "C.Jerky")
+            return "\n" + satiety + "。即使无法充饥，食用也会消耗一份。";
+        var result:Array = [satiety];
+        var m:Number = player.postConsumptionMlt();
+        var hp:Number = 0;
+        var high:Number = 0;
+        var rest:Number = 0;
+        switch (id) {
+            case "FishFil":
+            case "GodMead":
+            case "Zenji H": hp = Math.round(player.maxHP() * 0.25 * m); break;
+            case "FreFish":
+            case "SIIngot": hp = Math.round(player.maxHP() * 0.2 * m); break;
+            case "L.B.Bar": hp = Math.round(player.maxHP() * 0.4 * m); break;
+            case "EAIngot": hp = Math.round(player.maxHP() * 0.6 * m); break;
+            case "ProMead": hp = Math.round(player.maxOverHP()); break;
+            case "AkbalSl": hp = player.maxHP() / 4; break;
+            case "Vital T": hp = 50 * m; break;
+            case "DrgnEgg":
+            case "MoonGrass": rest = Math.round(20 * m); break;
+            case "IzyMilk": rest = Math.round(33 * m); break;
+            case "SheepMk": rest = Math.round((180 + player.maxOverFatigue() * 0.05) * m); break;
+            case "HealHerb":
+                hp = Math.round((1 + player.maxHP() * 0.26) * (player.hasPerk(PerkLib.NaturalHerbalism) ? 2 : 1) * m);
+                break;
+            case "TrailMx":
+                hp = Math.round(player.maxHP() * 0.1 * m);
+                rest = 20 * m;
+                break;
+            case "PurPeac":
+                hp = Math.round(player.maxHP() * 0.2 * m);
+                rest = Math.round((10 + player.maxOverFatigue() * 0.01) * m);
+                break;
+            case "ExcMilk":
+                hp = (10 + 5 * player.level) * (1 + player.newGamePlusMod()) * m;
+                rest = Math.round(50 * m);
+                break;
+            case "M. Milk":
+                hp = 70;
+                high = hp + 30 * (1 + player.newGamePlusMod()) * m;
+                rest = Math.round(25 * m);
+                break;
+            case "S.Water":
+                hp = (100 + 10 * player.level) * m;
+                high = (100 + 10 * player.level + Math.max(0, 10 * player.level - 1)) * m;
+                rest = Math.round((40 + player.maxOverFatigue() * 0.02) * m);
+                break;
+        }
+        if (hp > 0) {
+            var lowGain:Number = healingGain(hp);
+            var highGain:Number = high ? healingGain(high) : lowGain;
+            var wound:Boolean = pc.maxOverHPCW() < player.maxOverHP();
+            if (!highGain) result.push(wound ? "已达战伤治疗上限" : "生命已满");
+            else result.push("生命 +" + Math.round(lowGain * 100) / 100 +
+                (highGain > lowGain ? "～" + Math.round(highGain * 100) / 100 : ""));
+        }
+        if (rest > 0) {
+            var relief:Number = Math.min(player.fatigue, rest * SceneLib.combat.fatigueRecoveryMultiplier());
+            result.push(relief > 0 ? "疲劳 −" + Math.round(relief * 100) / 100 : "没有疲劳");
+        }
+        if (fluids && player.perkv1(IMutationsLib.SlimeMetabolismIM) >= 1)
+            result.push("另计黏液代谢的回复");
+        if (milk && player.perkv1(IMutationsLib.DisplacerMetabolismIM) >= 1)
+            result.push("另计移位兽代谢的回复");
+        if (hollow) result.push(refillPreview("魂力", player.soulforce, player.maxOverSoulforce(),
+            Math.round(player.maxSoulforce() * 0.1)));
+        if (id == "Ginseng" || id == "HealHerb" || id == "MoonGrass" || id == "SnakFlowr" ||
+            id == "IronWeed" || id == "BladeFerns" || id == "RauneNectar")
+            result.push("草药学经验 +" + ((5 + player.level) * player.HerbalismMulti()));
+        if ((id == "Ginseng" && player.hasStatusEffect(StatusEffects.TeasePotion)) ||
+            (id == "IronWeed" && player.hasStatusEffect(StatusEffects.ArmorPotion)))
+            result.push("同类药效尚在，重复食用不会叠加或延长");
+        if (id == "IronWeed" && player.isNaked() &&
+            !(player.haveNaturalArmor() && player.hasPerk(PerkLib.ImprovingNaturesBlueprintsNaturalArmor)))
+            result.push("当前没有合适的护甲，物防加成暂不生效");
+        if (id == "DrgnEgg") result.push(eggBreathHint());
+        if ((id == "AjidAji" && player.statStore.hasBuff("AjidAji")) ||
+            (id == "D_Morad" && player.statStore.hasBuff("DMorada")))
+            result.push("同类增益已经生效，倍率不会叠加");
+        return "\n预计效果：" + result.join("，") + "。";
+    }
+
+    private function eggBreathHint():String {
+        if (!player.hasPerk(PerkLib.DragonFireBreath) && !player.hasPerk(PerkLib.DragonIceBreath) &&
+            !player.hasPerk(PerkLib.DragonLightningBreath) && !player.hasPerk(PerkLib.DragonDarknessBreath))
+            return "未掌握火、冰、雷、暗四种龙息中的任何一种，不会触发龙息效果";
+        if (player.hasStatusEffect(StatusEffects.DragonFireBreathCooldown)) return "解除火焰龙息冷却";
+        if (player.hasStatusEffect(StatusEffects.DragonIceBreathCooldown)) return "解除寒冰龙息冷却";
+        if (player.hasStatusEffect(StatusEffects.DragonLightningBreathCooldown)) return "解除雷电龙息冷却";
+        if (player.hasStatusEffect(StatusEffects.DragonDarknessBreathCooldown)) return "解除黑暗龙息冷却";
+        if (player.hasStatusEffect(StatusEffects.DragonQuadElementBreathCooldown)) return "解除四象龙息冷却";
+        return player.hasStatusEffect(StatusEffects.DragonBreathBoost) ? "已有龙息强化，不能叠加" : "获得龙息强化";
     }
 
     private function maskHint(points:int):String {
