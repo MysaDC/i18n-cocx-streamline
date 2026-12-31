@@ -108,7 +108,8 @@
             if (op == "any" || op == "none") {
                 var options:Array = [];
                 for each (var option:* in value) options.push(scoreValue(slot, option));
-                return label + (op == "any" ? "：" : "不能为：") + options.join("、");
+                var separator:String = options.length == 2 ? "或" : "、";
+                return label + (op == "any" ? "：" : "不能为：") + options.join(separator);
             }
             var term:String = scoreValue(slot, value);
             if (op == "ne" && term == "无") return "须有" + label;
