@@ -3,6 +3,7 @@ Champion=勇者 Corruption=腐化（属性=腐化值） Lust=欲望 Libido=性�
 职业 Basic 基础、Advanced 高级、Prestige 进阶、Hidden 隐藏。魂修境界 Soul Apprentice 魂徒，Personage 魂士，Warrior 魂武，Sprite 魂灵，Scholar 魂师，Grandmaster 魂宗，Elder 魂老，Exalt 魂尊，Overlord 魂主，Tyrant 魂霸，King 魂王，Emperor 魂帝，Ancestor 魂祖，Sage 魂圣。
 Lethicite 魂晶，Manticore 蝎尾狮，Kitsune 妖狐，Gazer 眼魔，Arigean 阿里基人，Melkie 海豹人，Sphinx 狮身人面兽，Drider 蛛人，Salamander 火蜥蜴，Kirin 麒麟，Raiju 雷兽，Wendigo 温迪戈，Oni 鬼族，Exanimation 亡者化，Spiritual Hunger 灵魂饥渴，Empty Vessel 空容器。
 名称可按按钮宽度缩写，叙事中可按性别及语境变通。识别与比较始终使用原文，数值、条件、存档键及脚本路径保持原样。
+同名区分：Aria 是海豹人女猎手，招式名译咏叹调；Pierce 是马利科兽首领，攻击动作译穿刺。修女 Scylla 保留英文，种族译斯库拉。Marble 是人名，石像鬼材质译大理石。JinxFollower 指发明家 Minx。
 地名见 lang/geography.json。Mareth 玛雷斯，Ingnam 英格纳姆，Mount Ilgast 伊尔加斯特山，Tel'Adre 特尔阿德雷，He'Xin'Dao 河心岛，Owca 奥卡村，The Wet Bitch 湿身母犬酒馆，Marae's Island 湖心岛。Marae、Anzu、Lethice 等人名本身不改。
 地点：Lake 湖畔，Boat 小船，Farm 农场，Bazaar 奇异集市，Forest (O)/(I) 森林外围／森林深处，Deepwoods 幽林，Desert (O)/(I) 沙漠外围／沙漠腹地，Battleground 战场边缘／外围／腹地，Hills 丘陵，Low Mountain 低山，Mountain 山地，High Mountain 高山，Plains 平原，Swamp 沼泽，Bog 泥沼。
 地貌：Blight Ridge 枯萎山脊，Defiled Ravine 亵渎峡谷，Beach 海滩，Coastal Waters 近海，Ocean 远洋，Caves 洞穴，Tunnels 隧道，Tundra 冻原，Glacial Rift 冰川裂隙，Ashlands 灰烬荒原，Volcanic Crag 火山峭壁，Lightless Reach 无光之境，Cliffs 断崖。
@@ -13,7 +14,7 @@ He'Xin'Dao：Journey to the East 东游客栈，Adventurer Guild 冒险者公会
 魂修：道修、体修、心修。Early／Middle／Late／Peak 初期／中期／后期／巅峰，Half-Step to 半步（置于境界前）。Dantian 丹田，Qi Condensation 凝气，Foundation Establishment 筑基，Core Formation 结丹，Nascent Soul 元婴。Soul Cohesion 灵魂凝聚度，Flying Sword Path 飞剑之道。
 炼制：Alembic 蒸馏器，Furnace 炼丹炉，Substance 基质，Essence 精华，Residue 残渣，Pigment 色素。Mutagen Pill 变异丹，Stat Pill 属性丹，Faint／Weak／Normal／Potent／Radiant 微弱／弱效／普通／强效／辉耀。
 众神殿（Temple of the Divines）：Gargoyle 石像鬼，Golem 魔像，Soul Gem 灵魂宝石，Black Soul Gem 黑色灵魂宝石，Soul Gem Research 灵魂宝石研究笔记，Gargoyle demonic researches 恶魔的石像鬼研究资料，Pure Pearl 纯净珍珠。Granite 花岗岩，Ebony 乌木，Alabaster 雪花石膏，Marble 大理石，Sandstone 砂岩。
-图鉴：Arch-Imp 高阶小恶魔，Drider 蛛人，Fetish Cult 拜物教，Fetish Zealot 拜物狂信徒，Alraune 曼陀罗花妖，Goo Girl 史莱姆女孩。Project Tyrant 暴君计划、Project Flamespreader 播火者计划、Project Nightwalker 夜行者计划。
+图鉴：Arch-Imp 高阶小恶魔，Drider 蛛人，Gnoll 豺狼人，Fetish Cult 拜物教，Fetish Cultist 拜物教徒，Fetish Zealot 拜物狂信徒，Alraune 曼陀罗花妖，Goo Girl 史莱姆女孩。Project Tyrant 暴君计划、Project Flamespreader 播火者计划、Project Nightwalker 夜行者计划。
 奇异集市：The Black Cock 黑公鸡酒馆，Slippery Squeeze 滑溜溜按摩馆，Fap Arena 自慰擂台，Liquid Diamond 液态钻石，Cock Milker 采精器，Nepenthe 忘忧药。Harpy 鹰身女妖，Satyr 羊人，Echidna 针鼹，Lizan 蜥蜴人。
 石化种族：Basilisk 蛇怪，Cockatrice 鸡蛇兽。Basilisk Womb 蛇怪子宫，Basilisk Resistance 蛇怪抗性。Benoit／Benoite 的 Spectacular Salvage Shop 译「奇珍旧货铺」。
 Owca 村：Sheep-morph 绵羊人，Pit 献祭坑，Sheep Milk 羊奶，Radiant shard 辉光碎片，Demonic Strap-On 恶魔穿戴式假阳具。Omnibus 双性魔，Cerulean Succubus 天蓝魅魔。Izma 的族群称谓 Alpha 阿尔法、Beta 贝塔。

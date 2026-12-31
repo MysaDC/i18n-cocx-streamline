@@ -531,6 +531,13 @@ def apply(c, patch, addhan, *, extras=True):
     for word, phrase in (('it', '它'), ('them', '它们'), ('is', '终于')):
         scene = scene.replace('outputText("' + word + '");', 'outputText("' + phrase + '");')
     text = text[:start] + scene + text[end:]
+    # In this reply the Chinese sentence continues without a pronoun.
+    # Other scenes also use the same two literals, with different referents.
+    text, replaced = re.subn(
+        r'if \(player\.cockTotal\(\) == 2\) outputText\("it"\);\s*'
+        r'else outputText\("them"\);\s*(?=outputText\("slowly\."\);)', '', text)
+    if replaced != 1:
+        raise ValueError('PhyllaScene: pronoun branch changed')
     begin = text.index('private function pureBJEnding(')
     end = text.index('var x:int = player.smallestCockIndex();', begin)
     scene = text[begin:end].replace('outputText(", ");', 'outputText("，");')
