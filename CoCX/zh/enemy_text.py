@@ -7,7 +7,7 @@ import re
 # The final rows cover additional melee verbs copied by the doppelganger.
 _MOVES = '''private static const INCOMING_MOVE_NAMES:Object = {
             "slash":"劈砍", "slashing blade":"刀斩", "cleave":"重劈", "cleaves":"重劈",
-            "double cleave":"双刃斧重劈", "fiery cleave":"烈焰斩", "swing":"挥击",
+            "double cleave":"双斧重劈", "fiery cleave":"烈焰斩", "swing":"挥击",
             "claw":"爪击", "claws":"爪击", "claw-slash":"撕抓", "paw-slash":"挥爪横扫",
             "slashing talons":"利爪猛击", "swipe":"横扫", "pincer":"巨钳夹击",
             "punch":"拳击", "punches":"连拳", "tiny punch":"轻拳", "spiked punch":"尖刺拳",
@@ -27,9 +27,39 @@ _MOVES = '''private static const INCOMING_MOVE_NAMES:Object = {
             "clawing punch":"利爪拳", "slashes":"连斩", "stabs":"连刺", "whip-slash":"鞭斩"
         };
 
-        public final function incomingMoveName():String {
-            var phrase:String = INCOMING_MOVE_NAMES[weaponVerb] as String;
-            return phrase ? phrase : "攻击";
+        public final function incomingMoveName(ranged:Boolean = false):String {
+            var verb:String = ranged ? weaponRangeVerb : weaponVerb;
+            var weapon:String = ranged ? weaponRangeName : weaponName;
+            if (verb == "slash") {
+                if (weapon == "claws" || weapon == "black claws") return "挥爪撕抓";
+                if (weapon == "tentacle" || weapon == "large tentacle") return "触手横扫";
+            }
+            if (verb == "slap") {
+                if (weapon == "tentacles" || weapon == "back tendrils") return "触手抽击";
+                if (weapon == "worm") return "拍击";
+            }
+            if (verb == "hit" && weapon == "warhammer") return "战锤重击";
+            if (verb == "lunge" && weapon.indexOf("spear") == 0) return "长矛突刺";
+            if (verb == "shoot" && weapon == "energy blast") return "能量轰击";
+            if (verb == "smash" && weapon == "giant shield") return "盾击";
+            if (verb == "smack" && weapon.indexOf("staff") >= 0) return "杖击";
+            var phrase:String = INCOMING_MOVE_NAMES[verb] as String;
+            return phrase ? phrase : (ranged ? "射击" : "攻击");
+        }
+
+        public final function encounterDescription():String {
+            // Inherited descriptions still claim a seven-foot basic
+            // construct. Use the final size and the concrete squad type.
+            if (short == "corrupted basic flesh golem" || short == "corrupted basic flesh golems") {
+                var tier:Array = /^classes[.]Scenes[.]Monsters::CorruptedFleshGolem(s?)(Advanced|Superior)$/.exec(getQualifiedClassName(this));
+                if (tier) {
+                    var height:String = Measurements.footInchOrMetres(tallness);
+                    return Han.enemy(this, short) + (tier[1] ?
+                        "拦住了你的去路。每具魔像都有" + height + "高，身上覆盖着破碎的白色甲片。她们手持双剑，从几个方向围了上来。" :
+                        "挡在你面前。她身高" + height + "，破损的白色甲片仍护着要害。她张着大嘴，双手各握一把剑，始终正对着你。");
+                }
+            }
+            return long;
         }
 
         '''
@@ -52,6 +82,9 @@ def _lines(text, first, following, replacements):
 def _monster(text):
     attack = 'public function outputAttack(damage:int):void'
     text = text.replace(attack, _MOVES + attack)
+    # Both formic acid branches retain the English article ("The").
+    text = text.replace('outputText(capitalA + Han.enemy(this,short) +',
+                        'outputText(Han.enemy(this,short) +')
     text = _lines(text, attack, 'protected function handleBlind(', {
         'You absorb and deflect every ':
             '"你靠" + Han.armor(!player.armor.isNothing ? player.armor.name : player.armorName) + '
@@ -156,6 +189,7 @@ def _reactions(text):
 
 
 def _pack(text):
+    text = text.replace('outputText(monster.long +', 'outputText(monster.encounterDescription() +')
     return _lines(text, 'public function packAttack()', 'public function lustAttack()', {
         'You duck, weave, and dodge.  Despite their best efforts, the throng of demons only hit the air and each other.':
             '"你在恶魔群中闪转腾挪。它们不是扑了个空，就是打中了自己人。"',
@@ -179,5 +213,11 @@ def _pack(text):
 def apply(c, patch, addhan):
     monster = c / 'classes/Monster.as'
     addhan(monster, _reactions(_monster(monster.read_text('utf-8-sig'))))
+    # The axe-tail narration always claims bleeding, even when the
+    # immediately following status application is skipped for immunity.
+    for family in ('AbstractGargoyle', 'AbstractFleshGargoyle'):
+        line = f'Han.scene(" damage! The attack leaves you bleeding from deep wounds!","Monsters/{family}")'
+        patch(f'classes/Scenes/Monsters/{family}.as',
+              (line, 'player.immuneToBleed() ? "点物理伤害！你免疫流血。" : ' + line))
     combat = c / 'classes/Scenes/Combat/Combat.as'
     addhan(combat, _pack(combat.read_text('utf-8-sig')))
