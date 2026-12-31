@@ -53,6 +53,12 @@
 - 剧情按源码文件隔离：例如 `classes/classes/Scenes/Areas/Lake.as` 对应 `CoCX/zh/scenes/Areas/Lake.json`。Tel'Adre 四家商铺的 XML 叙事在 `CoCX/zh/scenes/XML/teladreshops.json`。
 - 原文区分大小写，去掉首尾空白并把连续空白归为一个空格。中文保留变量、条件、标签、段落和实际数值。显示时按文件查词，程序标识、物品键与分支判断仍用原文。
 
+## 附加版的阅读配色
+
+- `reading.py` 从 NPC 类名、`EnemyList.ENEMIES` 的显示名及 `monsters`、`geography`、`keyhint`、`keyname` 词表生成 `reading.dat`。增补别称、无名角色、地点或无实物的任务道具分别改 `NAMES`、`ROLES`、`PLACES`、`GOODS`；空格写成 `_`，同色的名字用 `=` 连接。改动索引或渲染代码需重新 `build` 附加版。
+- `Reading.as` 在主文本和提示框显示前匹配最长名称，另读当前玩家、可命名角色和敌人的名字。成对引号可跨行内标签和多次拼接的剧情片段，不追踪说话人。按钮只匹配整名（可带数量），在原来的字号适配前应用字形；两种状态栏按侧栏自己的底色选色。原有颜色标签和一般链接不重排，背包装备链接只修饰可见名称。
+- `ItemType` 登记物品时先排队，等子类构造和动态命名完成后再收录显示名。背包链接按原事件参数关联物品，正文按名称匹配。`ItemInk.as` 从 `item.iconId` 和 `IconLib.getBitmap` 取得实际图标，按色相聚合主体像素，降低轮廓、阴影和高光权重。深浅两色按位图缓存，不改图集。v3 的 `res/icons.xml` 中部分装备没有独立图标，会沿用类别图标或灰色问号箱。
+
 ## 更新 README 中的进度
 
 `scan` 和 `build` 都在输出目录生成统计。系统词典条目数取 `lang/*.json` 各表的条数之和；场景按 `scene-coverage.csv` 的阶段分组，汇总「场景专译命中」和「命中英文词数」，只统计有命中的文件。03 是探索与任务，04 是角色与日常，05 是更新日志。
