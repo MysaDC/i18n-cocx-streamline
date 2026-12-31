@@ -39,3 +39,59 @@
         if (flags[kFLAGS.DEN_OF_DESIRE_BOSSES] < 2) return "。从入口向北，到大厅迎战黑曜石石像鬼。";
         return "。从大厅向北穿过实验室，击败英雄杀手双性魔。";
     }
+
+    private function hiveObjectives():String {
+        var stage:int = flags[kFLAGS.TIFA_FOLLOWER];
+        if (stage < 2) return "。进入蜂巢，从酿蜜厅向东去公主囚室。";
+        if (stage < 4) return "。从酿蜜厅向西去图书馆，找 Tifa 交谈。";
+        if (stage == 4) return "。带 Tifa 从酿蜜厅向北走，请她打开通往王座厅的门。";
+        return "。在王座厅外的长廊选择「穿过缺口」，击败腐化的蜂族。";
+    }
+
+    private function towerJournal():String {
+        var stage:int = flags[kFLAGS.HEL_FOLLOWER_LEVEL];
+        if (stage == -1) return "进行中。等到天亮，再和 Helia 商量出发的事。";
+        if (stage == 1) return "进行中。在营地的「恋人」里找到 Helia，选择「地下城」前往凤凰塔。";
+        if (stage == 0 && flags[kFLAGS.HEL_REDUCED_ENCOUNTER_RATE] == 0)
+            return "未开始。Helia 的好感达到 70 后，在营地睡觉。";
+        return "未开始";
+    }
+
+    // Only describe the next obstacle. Clearing floor four and reaching
+    // the stairs to floor five are separate steps in the original game.
+    private function riverObjectives():String {
+        var progress:Number = flags[kFLAGS.RIVER_DUNGEON_FLOORS_PROGRESS];
+        if (flags[kFLAGS.NEISA_FOLLOWER] == 0) return "到河心岛的地下城入口问问守卫。";
+        if (flags[kFLAGS.NEISA_FOLLOWER] < 3) return "到河心岛的东游客栈找持盾少女 Neisa，和她组队进入地下城。";
+        if (progress < 2) {
+            if (progress == 0) return "一层 A 区和 B 区各有一尊魔像守卫，都在分区北端。";
+            return flags[kFLAGS.AETHER_SINISTER_EVO] < 1 ?
+                "去一层 A 区北端，击败剩下的魔像守卫。" : "去一层 B 区北端，击败剩下的魔像守卫。";
+        }
+        if (progress <= 6) {
+            var missing:Array = [];
+            if (player.statusEffectv1(StatusEffects.RivereDungeonIB) == 0) missing.push("A 区的火元素");
+            if (player.statusEffectv2(StatusEffects.RivereDungeonIB) == 0) missing.push("B 区的水元素");
+            if (player.statusEffectv3(StatusEffects.RivereDungeonIB) == 0) missing.push("C 区的风元素");
+            if (player.statusEffectv4(StatusEffects.RivereDungeonIB) == 0) missing.push("D 区的土元素");
+            if (missing.length) return "二层还需击败" + missing.join("、") + "。";
+            return "回到二层中央摆着四座香炉的房间，击败四相元素。";
+        }
+        if (progress == 7) {
+            if (player.hasKeyItem("Key Of Darkness") >= 0)
+                return "在三层大厅的西南角选择「插入钥匙」，打开南面的门。";
+            var shards:int = player.hasKeyItem("Key Of Darkness (2/3)") >= 0 ? 2 :
+                player.hasKeyItem("Key Of Darkness (1/3)") >= 0 ? 1 : 0;
+            return "在三层的阴森地下通道击败特殊暗元素，拼出黑暗之钥（" + shards + " / 3）。";
+        }
+        if (progress == 8) return "穿过三层大厅西南角的大门，击败霜光大厅的守卫。";
+        if (progress == 9 || progress == 11) {
+            var crystal:String = player.hasKeyItem("Black Crystal") < 0 ?
+                "在四层西侧的铁砧上打造黑水晶。" : "带上黑水晶。";
+            return crystal + (progress == 9 ? "在四层东北角选择「向北」，打通去首领房的路。" :
+                "在四层西北角选择「向西」，打通去楼梯的路。");
+        }
+        if (progress == 10) return "从四层东北角向北进入地下石室，击败两名首领。";
+        if (progress == 12) return "前往五层最南端的中央石室，迎战本层首领。";
+        return "";
+    }
