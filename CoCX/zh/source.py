@@ -768,6 +768,7 @@ patch('classes/Scenes/Places/TempleOfTheDivine.as',
        '''else addButtonDisabled(0, "Marae", flags[kFLAGS.TEMPLE_OF_THE_DIVINE_MARAE] != 1 ? "请先修复 Marae 的祭坛。" :
        flags[kFLAGS.FACTORY_SHUTDOWN] != 1 ? Han.scene("Marae can't help you anymore in her current condition...","Places/TempleOfTheDivine") :
        Han.scene('''))
+companion_events.prayers(c, patch)
 patch('classes/Scenes/Camp.as',
       ('"The factory is still running. Marae wants you to shut down the factory!"',
        r'"\n\nThe factory is still running. Marae wants you to shut down the factory!"'),
@@ -1100,3 +1101,6 @@ debug_ui.apply(c, patch, addhan)
 metamorph_ui.apply(c, patch, addhan)
 appearance_text.apply(c, patch, addhan)
 measures.apply(c, patch, addhan)
+if extras:
+ import reading
+ reading.apply(c, patch)

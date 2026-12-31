@@ -87,6 +87,12 @@ def _place_hints(menu, extras):
         progress = f'"{clue}已发现 " + player.statusEffectv{index}(StatusEffects.ResourceNode1) + " / 5 次。"'
         menu = menu.replace(f'"Search the {area}."', progress)
         menu = menu.replace(f'"You need to explore the {area.title()} more to unlock this place."', progress)
+    # Both layouts show these hours before travelling. Use only the names
+    # that the market itself has already revealed.
+    market = r'''"奇异集市里聚集着恶魔和腐化生物。选「逛商店」找旧货摊，通常在 09:00～17:59 营业。" +
+        "\n" + (flags[kFLAGS.CINNABAR_NUMBER_ENCOUNTERS] > 0 ? "Cinnabar" : "鼠人") + "：15:00～20:59。" +
+        "\n" + (flags[kFLAGS.TIMES_FUCKED_LILIUM] > 0 ? "Lilium" : "恶魔") + "：17:00 起。"'''
+    menu = re.sub(r'"Visit the Bizarre Bazaar[^"]*"', lambda _: market, menu)
     if not extras:
         menu = menu.replace('"Visit the mindbreaker lair."', '"前往摧心魔的巢穴。"')
     return menu
@@ -356,9 +362,9 @@ def _town_shops(c, addhan):
     path = c / 'classes/Scenes/Places/TelAdre.as'
     text = path.read_text('utf-8-sig')
 
-    def button_hint(source, callback, hint):
-        field = rf'(\baddButton\(\d+,\s*Han\.scene\("[^"]+","Places/TelAdre"\), {re.escape(callback)}\));'
-        return re.sub(field, rf'\1.hint({hint});', source)
+    def button_hint(source, callback, hint, scope='Places/TelAdre'):
+        field = rf'(\baddButton\(\d+,\s*Han\.scene\("[^"]+","{re.escape(scope)}"\),\s*{re.escape(callback)}\));'
+        return re.sub(field, lambda m: f'{m[1]}.hint({hint});', source)
 
     for callback, note in [
         ('armorShops', '逛铁匠铺、裁缝店、武器店、珠宝店和穿孔工作室。这里还有木匠铺、奇货铺和枪械店。'),
@@ -368,6 +374,50 @@ def _town_shops(c, addhan):
         ('buyCarrotFromOswald', '立即花 500 颗宝石买下胡萝卜。'),
     ]:
         text = button_hint(text, callback, f'"{note}"')
+
+    # Use the actual time gates for the buttons, not the shorter interval
+    # during which the gym description happens to mention the hyena.
+    text = button_hint(text, 'gymDesc', r'''(flags[kFLAGS.LIFETIME_GYM_MEMBER] == 0 ?
+        "非会员至少带 10 颗宝石才能进门。慢跑或举重每次 10 颗，终身会员费 500 颗。" :
+        "你是终身会员，慢跑和举重免费。") +
+        "\n" + (flags[kFLAGS.MET_HECKEL] > 0 ? "Heckel" : "鬣狗") + "：10:00～15:59。" +
+        (flags[kFLAGS.PC_IS_A_DEADBEAT_COTTON_DAD] == 0 ?
+            "\n" + (flags[kFLAGS.COTTON_MET_FUCKED] > 0 ? "Cotton" : "马女") + "：12:00～18:59。" : "") +
+        "\n" + (flags[kFLAGS.MET_IFRIS] > 0 ? "Ifris" : "恶魔少女") + "：15:00 起。" +
+        (flags[kFLAGS.PABLO_FREAKED_OUT_OVER_WORMS] != 1 ?
+            "\n" + (flags[kFLAGS.PABLO_MET] > 0 ? "Pablo" : "「小恶魔？」") + "：15:00～20:59。" : "") +
+        (flags[kFLAGS.LOTTIE_TIMES_ENCOUNTERED] > 0 && flags[kFLAGS.MET_MARAE] > 0 && player.hasCock() ?
+            "\nLottie：15:00～23:59。" : "") +
+        (flags[kFLAGS.BROOKE_MET] == 1 ? "\n想再见 Brooke，肌肉度需达到 30。训练后在 16:00～18:59 去淋浴间碰碰运气。" : "")''')
+    text = button_hint(text, 'enterBarTelAdre', r'''(flags[kFLAGS.NANCY_MET] > 0 ? "Nancy" : "酒保") +
+        "：06:00～14:59。" +
+        (flags[kFLAGS.NIAMH_STATUS] == 0 ? "\n" + (flags[kFLAGS.MET_NIAMH] == 0 ? "啤酒猫" : "Niamh") + "：08:00～16:59。" : "") +
+        (flags[kFLAGS.DOMINIKA_MET] > 0 && flags[kFLAGS.DOMINIKA_COVENANT] < 3 ? "\nDominika：18:00～19:59。" : "")''')
+
+    # The smith takes the crystal immediately. The pickup date is a day
+    # number, so show the remaining calendar days rather than a 336-hour timer.
+    smith = c / 'classes/Scenes/Places/TelAdre/WeaponShop.as'
+    blade = r'''player.hasKeyItem("Sheila's Lethicite") >= 0 ?
+        "点击即交出「Sheila 的魂晶」委托锻造。14 天后回武器店，选择「伤痕之刃」领取。" :
+        (model.time.days - flags[kFLAGS.SHEILA_LETHICITE_FORGE_DAY] >= 14 ?
+            "伤痕之刃已锻好，点击领取。" :
+            "锻造中。还要等 " + (flags[kFLAGS.SHEILA_LETHICITE_FORGE_DAY] + 14 - model.time.days) + " 天。")'''
+    addhan(smith, button_hint(smith.read_text('utf-8-sig'), 'forgeScarredBlade', blade,
+                              'Places/TelAdre/WeaponShop'))
+
+    # The clinic can send the player back to camp on insufficient funds.
+    # Quote the same undo price as the treatment before opening its menu.
+    clinic = c / 'classes/Scenes/Places/TelAdre/UmasShop.as'
+    services = clinic.read_text('utf-8-sig')
+    services = button_hint(services, 'massageMenu',
+        '"每次 75 颗宝石，耗时 1 小时。选定即付费，新效果替换旧效果。钱不够也会花 1 小时返回营地。"',
+        'Places/TelAdre/UmasShop')
+    services = button_hint(services, 'acupunctureMenu',
+        r'''(hasNeedleworkPerk() ? "还原现有针法需 " + needleworkUndoCost() + " 颗宝石。还原后才能更换针法。" :
+        "每次 125 颗宝石。只能保留一种针法，更换前要另付还原费。") +
+        "\n每次耗时 1 小时。诊金不足也会结束本次拜访，返回营地。"''',
+        'Places/TelAdre/UmasShop')
+    addhan(clinic, services)
 
     # Oswald uses the live merchant menu, not the old paged pawn screen.
     # Opening it establishes the price but does not sell anything.
@@ -445,7 +495,7 @@ def _island_services(patch):
     # subsequent visits replace the previous course and its resistances.
     patch('classes/Scenes/Places/HeXinDao.as',
           ('Han.scene("Arena","Places/HeXinDao"), soularena);',
-           'Han.scene("Arena","Places/HeXinDao"), soularena).hint("参加单挑、群战和挑战。每天 12:00～16:59 还可到「魂修讲堂」听课。");'),
+           'Han.scene("Arena","Places/HeXinDao"), soularena).hint("参加单挑、群战和挑战。每天 12:00～16:59 可到「魂修讲堂」听课。入门课需要智慧 10 和 50 颗宝石，后续课程收灵石。");'),
           ('restaurantShiraOfTheEast);',
            '''restaurantShiraOfTheEast).hint("东方希拉餐馆。每餐 1 块灵石，耗时 1 小时。\\n现有灵石：" +
                 flags[kFLAGS.SPIRIT_STONES] + " 块　已用餐：" + SceneLib.chichiScene.RestaurantMeals + " 次。");'''),
@@ -678,11 +728,11 @@ def _quest_journal(c, patch, addhan):
            '\n\t\t\tif (riverHint) outputText("\\n" + riverHint);'),
           ('outputText(Han.scene("\\n<b>End of Reign:</b> ","Questlog"));',
            '''if (flags[kFLAGS.DEMON_LABORATORY_DISCOVERED] == 0 && player.hasKeyItem("Zetaz's Map") >= 0)
-                outputText("。带着 Zetaz 的地图探索「山地」。");
+                outputText("。带着「Zetaz 的地图」探索「山地」，找到入口后就能从「地点」前往恶魔实验室。");
             outputText(Han.scene("\\n<b>End of Reign:</b> ","Questlog"));'''),
           ('outputText(Han.scene("\\n\\n<u><b>Side Quests</b></u>\\n","Questlog"));',
            '''if (flags[kFLAGS.D3_DISCOVERED] == 0 && player.hasKeyItem("Map to the Lethice’s Fortress") >= 0)
-                outputText("。带着「Lethice 要塞地图」探索「高山」。");
+                outputText("。带着「魔后要塞地图」探索「高山」，找到入口后就能从「地点」前往魔后要塞。");
             outputText(Han.scene("\\n\\n<u><b>Side Quests</b></u>\\n","Questlog"));'''),
           ('if (!quest.isKnown)', 'if (quest.journalStatus <= AbstractQuest.STATUS_UNKNOWN)'))
     anchor = 'override public function get description():String {'
@@ -693,7 +743,7 @@ def _quest_journal(c, patch, addhan):
            'var s:String = "第 " + stage + " / " + _numbers.length + " 阶　" + Han.scene("Bring "'),
           ('+ quantity+"。"', '+ tierQuantity(stage) + "，报酬：" + journalReward(stage) + "。";'),
           ('if (status == STATUS_COMPLETED) s +=',
-           '''if (journalStatus == STATUS_NOT_STARTED) s += "请到东游客栈找 Yang。";
+           '''if (journalStatus == STATUS_NOT_STARTED) s += "找 Yang 接取本阶委托。";
         if (journalStatus == STATUS_COMPLETED) s +='''),
           ('var status:int = this.status;', 'var status:int = journalStatus;'),
           ('var pcount:int = player.itemCount(item, true);',
@@ -720,7 +770,7 @@ def _quest_journal(c, patch, addhan):
             var remaining:Array = [];
             if (flags[kFLAGS.ZETAZ_IMP_HORDE_DEFEATED] <= 0) remaining.push("击败集会厅的小恶魔群");
             if (flags[kFLAGS.ZETAZ_FUNGUS_ROOM_DEFEATED] <= 0) remaining.push("去集会厅西侧的真菌洞厅取剑");
-            if (player.hasKeyItem("Zetaz's Map") < 0) remaining.push("取得 Zetaz 的地图");
+            if (player.hasKeyItem("Zetaz's Map") < 0) remaining.push("在寝室取得「Zetaz 的地图」");
             if (remaining.length) obj3[1] += "还需" + remaining.join("、") + "。";'''),
           ('obj2,\n\t\t\t\tobj3\n', 'obj2,\n\t\t\t\tobj3,\n\t\t\t\tobj4\n'))
 

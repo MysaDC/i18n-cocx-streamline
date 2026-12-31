@@ -1,4 +1,4 @@
-"""Shared controls and browser-specific instructions, after the scene pass."""
+"""Shared controls and save instructions, after the scene pass."""
 import re
 from cultivation_ui import clone_text, study_text
 from scenes import joined_output
@@ -54,8 +54,8 @@ def _saves(c, addhan):
     s = path.read_text('utf-8-sig')
     first = s.index('outputText(Han.tr("<b>Where are my saves located?</b>', s.index('public function saveLoad('))
     last = s.index('menu();', first)
-    # This build runs locally through the browser launcher. Directing players
-    # to the old Flash Player profile would lead them to the wrong files.
+    # Both launchers use this SWF. Only the web player has the JSON toolbar;
+    # neither the standalone player nor the patch page can import its backup.
     s = s[:first] + r'''outputText("<b>存档与备份</b>\n\n");
 	if (player && !EventParser.badEnded && !inDungeon) {
 		outputText("点「保存」选择存档栏。再次保存到当前栏会直接覆盖原进度。\n");
@@ -74,10 +74,12 @@ def _saves(c, addhan):
 	} else {
 		outputText("点「读取」选择已有存档。新角色进入游戏后才能保存。\n");
 	}
-	outputText("\n<b>网页版备份</b>\n");
-	outputText("换浏览器、移动游戏或清理数据前，请先在游戏里保存，再点网页顶栏的「导出备份」。JSON 文件包含已保存的存档栏、栏位备份和通用设置。\n\n");
-	outputText("恢复时点网页顶栏的「恢复备份」，选择之前导出的 JSON。确认后会覆盖同名记录并重启游戏，未保存的进度将丢失。\n\n");
-	outputText("下方的「从文件读取」只用于单个角色文件，不能读取网页版 JSON 备份。");
+	outputText("\n<b>用播放器打开 SWF</b>\n");
+	outputText("存档栏由播放器保管。换版本、播放器或目录前，先备份播放器的存档数据，保留原文件和路径。补丁页只生成 SWF，不会迁移存档。\n\n");
+	outputText("如播放器支持文件读写，「保存到文件」可单独导出当前角色。「从文件读取」只认这种单档，不接受网页备份 JSON。\n\n");
+	outputText("<b>用网页启动器游玩</b>\n");
+	outputText("换目录、换浏览器或清理数据前，先在游戏里保存，再点网页顶栏「导出备份」。JSON 包含已保存的存档栏、栏位备份和通用设置。\n\n");
+	outputText("JSON 只能在网页启动器中恢复。先备份现有进度，再点顶栏「恢复备份」选择文件。确认后会覆盖同名记录并重启游戏，未保存的进度会丢失。重启后点「存档 → 读取」选栏。");
 	''' + s[last:]
     s = s.replace('public function loadSaveDisplay(saveFile:Object, slotName:String):String',
                   '''private function slotCaption(id:String):String {
@@ -105,13 +107,13 @@ public function loadSaveDisplay(saveFile:Object, slotName:String):String''')
                   r'''outputText("<b>留空沿用当前角色的备注，最多可输入 " + mainView.nameBox.maxChars +
         " 个字符。\r<u>备注：</u></b>");''')
     s = s.replace('outputText(Han.tr("Attempted to save to file.","p0"));',
-                  'outputText("已请求导出单档，请检查浏览器的下载记录。之后请手动存档，重新指定自动保存栏位。");')
+                  'outputText("已请求导出当前角色。请到所选位置确认文件已生成。若通过网页启动器游玩，也可查看浏览器的下载记录。\\n\\n请再手动保存到一个存档栏，以便睡前自动保存。");')
     s = s.replace('outputText(Han.tr("Loaded Save","p0"));',
-                  r'outputText("\n已读取单档。请手动选择存档栏，保存当前角色。");')
+                  r'outputText("\n已读取角色文件。请先核对角色和进度，再点「存档 → 保存」，另选空栏保存。");')
     s = s.replace('outputText(Han.tr("<b>!</b> File is either corrupted or not a valid save","p0"));',
-                  'outputText("<b>无法读取这份单档。</b>文件可能不完整或格式不符。网页导出的 JSON 请从顶栏「恢复备份」导入。");')
+                  'outputText("<b>无法读取角色文件。</b>请确认文件完整，且由游戏内「保存到文件」导出。若是 JSON，请回到网页启动器，点顶栏「恢复备份」。");')
     s = s.replace('outputText(Han.tr("Would you like to load the backup version of this slot?","p0"));',
-                  'outputText("要改为读取" + slotCaption(slot) + "的游戏内备份吗？这不会恢复网页导出的 JSON。");')
+                  'outputText("要改读" + slotCaption(slot) + " 的游戏内备份吗？这只会载入备份，不会直接覆盖原栏。");')
     # A slot contains a name and notes, not a race. Leaving the box empty
     # copies the session note, which can differ from the destination slot.
     s = s.replace('holding += ":  <b>";', 'holding += "：<b>";')
@@ -121,32 +123,32 @@ public function loadSaveDisplay(saveFile:Object, slotName:String):String''')
                   '(!saveFile.data.notes || saveFile.data.notes == "No notes available." ? "暂无备注" : Han.literal(saveFile.data.notes))')
     s = s.replace('outputText(Han.tr("Game Loaded","p0"));',
                   r'''outputText("\n已读取" + slotCaption(slot) + "。" +
-            (slot.indexOf("_backup") >= 0 ? "请确认进度，再手动保存到普通存档栏。" : ""));''')
+            (slot.indexOf("_backup") >= 0 ? "请先核对进度，睡觉前手动保存到另一个空栏，以免自动保存覆盖备份。" : ""));''')
     s = s.replace('outputText(Han.tr("Restored backup of ","p0") + slotName);',
-                  'outputText("已用栏位备份覆盖" + slotCaption(slotName) + "。需要继续这份进度时，请再读取该栏。");')
+                  'outputText("已将栏位备份写回" + slotCaption(slotName) + "。当前角色没有切换。请点「存档 → 读取」重新读取该栏，核对进度。");')
     s = s.replace('addButton(6, "Load File", onLoadFromFileClick);',
-                  'addButton(6, "Load File", onLoadFromFileClick).hint("读取游戏内「保存到文件」导出的单档。网页顶栏导出的 JSON 请用「恢复备份」。");')
+                  'addButton(6, "Load File", onLoadFromFileClick).hint("读取「保存到文件」导出的单个角色。用播放器打开 SWF 时，请把要读取的文件副本放在 SWF 同一目录。网页备份 JSON 只能在网页启动器顶栏恢复。");')
     s = s.replace('addButton(5, "Save to File", onSaveToFileClick);',
                   '''addButton(5, "Save to File", onSaveToFileClick)
-            .hint("单独导出当前角色。导出后请再手动保存到目标栏，确保睡前自动保存有指定栏位。");''')
+            .hint("导出当前角色，不包含其他存档栏。需要播放器支持文件保存。导出后请手动存档，重新指定自动保存的栏位。");''')
     s = s.replace('addButton(3, "AutoSave: " + autoSaveSuffix, autosaveToggle);',
                   '''addButton(3, "AutoSave: " + autoSaveSuffix, autosaveToggle)
             .hint(player.autoSave ? "点击关闭睡前自动保存。修改后请手动存档。" :
                 "点击开启。每次在营地睡觉前自动写入当前栏，换栏后改存到新栏。");''')
     s = s.replace('addButton(9, "Restore", restore, slot);',
-                  'addButton(9, "恢复栏位备份", restore, slot).hint("用游戏内备份覆盖" + slotCaption(slot) + "，不读取网页备份。");')
-    # Browser saves are not adjacent .sol files. Keep the original error
-    # paths and restore action, but name the two distinct backup mechanisms.
+                  'addButton(9, "恢复栏位备份", restore, slot).hint("立即用该栏的游戏内备份覆盖" + slotCaption(slot) + "，不会切换当前角色。");')
+    # Saving copies the slot into its backup before checking the property
+    # count. Restoring that copy cannot guarantee a return to an earlier save.
     start = s.index('outputText(Han.tr("<b>Aborting save.')
     end = s.index('trace("Backup Save Aborted!', start)
     s = s[:start] + r'''outputText("<b>" + slotCaption(slot) + " 写入后数据不完整，本次保存未通过检查。</b>\n\n");
-            outputText("别再覆盖这个栏位。点「继续」后，可以另选空栏保存当前进度。\n\n");
-            outputText("「恢复栏位备份」会用该栏的游戏内备份覆盖当前记录。若有之前导出的 JSON，请从网页顶栏「恢复备份」。\n");
+            outputText("要保留当前进度，请点「继续」，在睡觉或读档前另选空栏保存。\n\n");
+            outputText("「恢复栏位备份」会立即覆盖本栏。备份也可能不完整，未必能找回上一次的进度。网页启动器导出的 JSON 只能用该启动器顶栏的「恢复备份」读取。\n");
             ''' + s[end:]
     s = s.replace('outputText(dataError.message);', 'EngineCore.rawOutputText(Han.alertText(dataError.message, true));')
     s = s.replace('outputText(dataError.getStackTrace());', 'EngineCore.rawOutputText(Han.literal(dataError.getStackTrace()));')
     s = re.sub(r'outputText\(Han\.tr\("<b>!</b> Save file not found,[^\n]+?;',
-               'outputText("<b>未能打开单档文件。</b>如需导入网页备份，请在顶栏点「恢复备份」并选择 JSON 文件。");', s)
+               'outputText("<b>未能打开角色文件。</b>用播放器打开 SWF 时，游戏会按文件名查找单档。请将副本放在 SWF 同一目录，确认播放器允许读取本地文件。若是网页备份 JSON，请用网页启动器顶栏的「恢复备份」。");', s)
     addhan(path, s)
 
 

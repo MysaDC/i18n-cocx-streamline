@@ -1,0 +1,76 @@
+    // Preview the same scaling with its mean bonus. Opening the bag must
+    // not roll the random part of calcHerbalismPower or consume a dose.
+    public function potionPreview(name:String):String {
+        if (name == "Cure") {
+            var targets:Array = cureTargets();
+            var info:String = targets.length ? "可解除：" + targets.join("、") + "。" : "当前没有可直接解除的异常状态。";
+            if (player.statStore.hasBuff("Weakened") || player.statStore.hasBuff("Drained")) {
+                info += "\n各级诅咒的减轻上限（虚弱／耗竭／受损）：\n属性值 " +
+                    (player.hasPerk(PerkLib.TrueCure) ? "16／13／10 点" : "6／3／0 点") + "，属性倍率 " +
+                    (player.hasPerk(PerkLib.DivineCure) ? "16%／13%／10%" : "6%／3%／0%") + "。";
+            } else if (player.statStore.hasBuff("Damaged")) {
+                info += "\n只有「受损」，没有「虚弱」或「耗竭」时，解药不会减轻诅咒。";
+            }
+            return info;
+        }
+        var base:Number = scalingBonusWisdom(false) + player.herbalismLevel * 10;
+        if (player.hasPerk(PerkLib.PlantKnowledge)) base += scalingBonusLibido(false);
+        base = Math.round(base);
+        if (name == "Poultice") {
+            var heal:Number = base + player.maxOverHP() * 0.2;
+            if (player.hasPerk(PerkLib.NaturalHerbalism)) heal *= 2;
+            var result:String = "基础治疗量约 " + Math.round(heal) + " 点。可减轻最多 4 个百分点的战伤。";
+            if (player.hasPerk(PerkLib.LingeringRecovery)) result += player.hasStatusEffect(StatusEffects.PlayerRegenerate)
+                ? "\n将当前的再生效果延长 3 回合。" : "\n获得 3 回合的药膏余效，持续恢复生命、减轻战伤。";
+            return result;
+        }
+        if (name == "Energy drink") return "法力和魂力各恢复约 " + (base * 5) + " 点，基础疲劳降幅约 " + (base * 5) + " 点。";
+        var type:StatusEffectType;
+        switch (name) {
+            case "Painkiller": type = StatusEffects.ArmorPotion; break;
+            case "Stimulant": type = StatusEffects.AttackPotion; break;
+            case "Perfume": type = StatusEffects.ArousalPotion; break;
+            default: return "";
+        }
+        if (player.hasStatusEffect(type))
+            return "同类药效仍在。再次使用会消耗一份，不会叠加或延长。\n" + activeHerb(type);
+        var power:Number = base * 0.05 + 10;
+        return "预计：" + herbEffect(type, power, Math.round(power / 100) + 5);
+    }
+
+    private function cureTargets():Array {
+        var names:Array = [];
+        for each (var tag:String in CombatAbilities.Cure.CurableBuffs) {
+            if (player.statStore.hasBuff(tag)) names.push(Han.tr(tag, "status"));
+        }
+        for each (var type:StatusEffectType in CombatAbilities.Cure.CurableEffects) {
+            if (!player.hasStatusEffect(type)) continue;
+            var label:String = Han.tr(type.id, "status");
+            if (names.indexOf(label) < 0) names.push(label);
+        }
+        return names;
+    }
+
+    public function activeHerb(type:StatusEffectType):String {
+        return herbEffect(type, player.statusEffectv1(type), player.statusEffectv2(type));
+    }
+
+    private function herbEffect(type:StatusEffectType, power:Number, duration:int):String {
+        if (type == StatusEffects.ArousalPotion)
+            return "香水还可持续 " + duration + " 小时。战斗中每回合造成基础欲望伤害 " +
+                (Math.round(power * 100) / 100) + " 点，对免疫挑逗的敌人无效。";
+        var text:String;
+        if (type == StatusEffects.ArmorPotion) {
+            text = "护甲物防 +" + Math.round(power);
+            if (player.isNaked() && !(player.haveNaturalArmor() && player.hasPerk(PerkLib.ImprovingNaturesBlueprintsNaturalArmor)))
+                text += "（当前没有合适的护甲，加成暂不生效）";
+        } else if (type == StatusEffects.AttackPotion) {
+            text = "近战攻击 +" + Math.round(power);
+            if (player.weaponName == "fists" && !player.hasPerk(PerkLib.ImprovingNaturesBlueprintsNaturalWeapons))
+                text += "（当前空手且未改良天生武器，加成暂不生效）";
+        } else {
+            text = "挑逗伤害倍率 +5%";
+        }
+        // The turn check removes a status only when its counter is already zero.
+        return text + (duration > 0 ? "，药效剩余 " + duration + " 回合。" : "，药效将在下次结算时消失。");
+    }

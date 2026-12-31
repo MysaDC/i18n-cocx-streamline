@@ -8,6 +8,27 @@
         return name + " " + need + (have < need ? "（缺 " + (need-have) + "）" : "") + "　";
     }
 
+    public function constructionShortfall(nails:int, wood:int, stone:int, hp:int = 0, mana:int = 0, shards:int = 0):void {
+        var missing:Array = [];
+        var expand:Array = [];
+        if (nails > CampStatsAndResources.NailsResc) missing.push("钉子 " + (nails - CampStatsAndResources.NailsResc) + " 枚");
+        if (wood > CampStatsAndResources.WoodResc) missing.push("木材 " + (wood - CampStatsAndResources.WoodResc) + " 份");
+        if (stone > CampStatsAndResources.StonesResc) missing.push("石料 " + (stone - CampStatsAndResources.StonesResc) + " 份");
+        var needMaterials:Boolean = missing.length > 0;
+        if (hp > 0 && hp > player.HP) missing.push("生命值 " + Math.ceil(hp - player.HP) + " 点");
+        if (mana > 0 && mana > player.mana) missing.push("法力 " + Math.ceil(mana - player.mana) + " 点");
+        if (shards > 0) {
+            var held:int = player.itemCount(useables.ELSHARD);
+            if (shards > held) missing.push("元素碎片 " + (shards - held) + " 块");
+        }
+        outputText("\n<b>开工还差：" + missing.join("、") + "。</b>");
+        if (nails > checkMaterialsCapNails()) expand.push("到特尔阿德雷的木匠铺购买钉子盒");
+        if (wood > checkMaterialsCapWood()) expand.push("建造木材库");
+        if (stone > checkMaterialsCapStones()) expand.push("建造石料库");
+        if (expand.length) outputText("\n当前储量上限不够，请先" + expand.join("、") + "。");
+        if (needMaterials) errorNotEnough();
+    }
+
     // usedFatigue is the threshold on the planning menu, not the
     // final fatigue charged by useFatigue after all adjustments.
     private function siteHint(title:String, award:int, nails:int, wood:int, stone:int,
@@ -101,6 +122,7 @@
         return (stage % 2 ? "扩建" : "铺设") + "第 " + level + " 条导管。元素能量上限：" + cap + " → " +
             (cap + 900 + 300*index) + "。\n史诗元素升阶需消耗导管储能。掌握「元素召唤师的学识（Ex）」后，普通元素升阶也能用储能。\n" +
             constructionStock("石料", 3+index, CampStatsAndResources.StonesResc) +
-            "元素碎片 " + (3+index) + "。开工至少要有 " + mana + " 点法力，实际消耗 " + (2*mana) +
+            constructionStock("元素碎片", 3+index, player.itemCount(useables.ELSHARD)) +
+            "\n开工门槛：" + constructionStock("法力", mana, player.mana) + "实际消耗 " + (2*mana) +
             " 点。\n耗时 4 小时，" + fatigueGate(50);
     }

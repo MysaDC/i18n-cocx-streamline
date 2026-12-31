@@ -98,6 +98,13 @@
     }
 
     public static function scorePhraseFn(slot:int, label:String = null):Function {
+        // Custom numeric comparisons also use -1. Only the plain-skin
+        // requirement should use the editor's texture vocabulary.
+        if (slot == -1 && label == "普通皮肤的质感") {
+            slot = SLOT_SKIN_BASE_ADJ;
+            label = "须为普通皮肤，底层质感";
+        }
+        if (slot == SLOT_SKIN_COLOR1 && label == "普通皮肤的主色") label = "须为普通皮肤，主色";
         if (label == null) {
             label = Han.tr(Slots[slot].name,"raceui");
             if (slot == SLOT_SKIN_BASE_TYPE) label = "底层皮肤";

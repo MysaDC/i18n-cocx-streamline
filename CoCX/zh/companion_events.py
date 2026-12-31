@@ -26,6 +26,29 @@ def monk_dialogue(source):
     return source
 
 
+def prayers(c, patch):
+    # Only the additions before createStatusEffect are read-only. Mirror
+    # those in the tooltip, keeping the prayer and its effects untouched.
+    path = 'classes/Scenes/Places/TempleOfTheDivine.as'
+    source = (c / path).read_text('utf-8-sig')
+    start = source.index('var blessingPower:Number = 0;')
+    end = source.index('player.createStatusEffect(StatusEffects.BlessingOfDivineMarae', start)
+    anchor = 'public function PlayerPrayAtTemple():void {'
+    preview = '''private function maraeBlessingHint():String {
+        ''' + source[start:end].rstrip() + '''
+        return "本次祝福：白魔法威力与治疗量各 +" + Math.round(blessingPower * 100) + "%。";
+    }
+    '''
+    hint = 'Han.scene("Pray to Marae for empowered white magic.","Places/TempleOfTheDivine")'
+    locked = '''Han.scene("You haven't restored this altar yet.","Places/TempleOfTheDivine")'''
+    reasons = []
+    for slot, god in [(1, 'Taoth'), (2, 'Fera'), (4, 'Fenrir')]:
+        button = f'addButtonDisabled({slot}, "{god}", '
+        reasons.append((button + locked, button + f'flags[kFLAGS.TEMPLE_OF_THE_DIVINE_{god.upper()}] != 1 '
+                        f'? "请先修复 {god} 的祭坛。" : ' + locked))
+    patch(path, (anchor, preview + anchor), (hint, hint + ' + "\\n" + maraeBlessingHint()'), *reasons)
+
+
 def _wedding_choices(patch):
     # The temple flag is set by speaking to Sapphire after restoring
     # Marae's altar. It doesn't require renovating the entire temple.
@@ -200,9 +223,13 @@ def _garden_services(c, addhan):
         var text:String = "第 " + slot + " 格：" + Han.scene(name,"Camp/Garden") +
             "，使用后剩 " + (amount - 1) + " 份。";
         if (name == "Perfume" && player.isAlraune()) return text + "\n你是花妖，仍会消耗香水，但不会获得效果。";
+        text += "\n" + SceneLib.combat.potionPreview(name);
         if (name == "Poultice" && player.hasPerk(PerkLib.SwiftConsume)) text += "\n快速服用：用药后可继续行动。";
-        if (name == "Stimulant" && player.hasPerk(PerkLib.ChemicalRage))
-            text += "\n化学狂暴：额外恢复 " + Math.round(player.maxWrath() * 0.2) + " 点怒气。";
+        if (name == "Stimulant" && player.hasPerk(PerkLib.ChemicalRage)) {
+            var amountWrath:Number = Math.round(player.maxWrath() * 0.2);
+            if (player.gaindHoldWithAllHandBonus()) amountWrath *= 2;
+            text += "\n化学狂暴：额外获得 " + amountWrath + " 点怒气，最多恢复至 " + player.maxOverWrath() + " 点。";
+        }
         return text;
     }
 

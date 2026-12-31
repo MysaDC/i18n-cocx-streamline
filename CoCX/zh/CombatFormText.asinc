@@ -1,0 +1,111 @@
+    // The menus and the melee settings call the same previews. The four
+    // calculation blocks come from v3; none of them grant or remove buffs.
+    private function formStatsText(strength:Number, toughness:Number, speed:Number):String {
+        return "力量 +" + strength + "，体质 +" + toughness + "，速度 +" + speed + "。";
+    }
+
+    public function warriorRageHint(automatic:Boolean = false):String {
+        @WARRIOR@
+        var lasting:Boolean = player.hasPerk(PerkLib.JobWarrior) && player.hasPerk(PerkLib.AsuraToughness);
+        var text:String = formStatsText(tempStr, tempTou, tempSpe);
+        if (lasting) text += "持续至战斗结束或解除阿修罗形态。";
+        else {
+            text += "持续 " + warriorsrageDuration + " 回合。";
+            if (player.hasPerk(PerkLib.EnchancedWarriorsRage))
+                text += "\n到期时若有 50 点怒气，会自动消耗并续上。「风暴冥想」生效时可免费续上。";
+        }
+        // applyAutocast2 checks for Tempest Trance; the manual action
+        // and the end-of-buff refresh check for its absence.
+        if (automatic) return "开战时至少要有 50 点怒气。仅在「风暴冥想」生效时扣除这 50 点。\n" + text;
+        return text + "\n" + manualRageCost();
+    }
+
+    private function manualRageCost():String {
+        if (player.wrath < 50) return "怒气不足。至少需要 50 点怒气，当前有 " + Math.floor(player.wrath) + " 点。";
+        if (player.checkTempestTrance()) return "需有 50 点怒气。「风暴冥想」生效，本次不扣怒气。";
+        return "消耗 50 点怒气。" + (player.checkVitalStrike() ? "触发「要害打击」，基础回复 200 点生命。" : "");
+    }
+
+    private function formCostText(cost:Number, automatic:Boolean):String {
+        if (automatic) {
+            if (player.hasPerk(PerkLib.ElementalBody)) return "拥有「元素」特质时，开战不会自动变身。";
+            return "开战时至少要有 " + cost + " 点怒气。自动变身不扣怒气，之后每次敌方行动结束时通常扣 " + cost + " 点。";
+        }
+        if (player.checkTempestTrance()) return "需有 " + cost + " 点怒气。「风暴冥想」免除变身和维持消耗，怒气不足仍会解除形态。";
+        return "变身消耗 " + cost + " 点怒气。此后每次敌方行动结束时再扣 " + cost +
+            " 点，含本回合。怒气不足时自动解除。";
+    }
+
+    public function crinosHint(automatic:Boolean = false):String {
+        @CRINOS@
+        var text:String = formStatsText(temp1, temp2, temp3) + "\n" + formCostText(mspecials.crinosshapeCost(), automatic);
+        if (automatic && flags[kFLAGS.ASURA_FORM_COMBAT_MODE])
+            text += "\n同时开启两种自动变身时，只尝试进入战狼形态。";
+        return text;
+    }
+
+    public function asuraHint(automatic:Boolean = false):String {
+        @ASURA@
+        var text:String = "形态加成：" + formStatsText(temp1, temp2, temp3);
+        if (automatic && flags[kFLAGS.CRINOS_SHAPE_COMBAT_MODE])
+            return "请先关闭战狼形态的自动施放，否则开战时不会自动化身阿修罗。\n" + text;
+        if (!automatic) {
+            var extra:Array = [];
+            if (player.hasPerk(PerkLib.JobWarrior) && player.hasPerk(PerkLib.AsuraToughness)) extra.push("战士之怒");
+            if (player.hasPerk(PerkLib.ItsZerkingTime)) {
+                if (player.hasPerk(PerkLib.Berzerker) && !player.hasStatusEffect(StatusEffects.Berzerking)) extra.push("狂暴");
+                if ((player.hasPerk(PerkLib.Lustzerker) || player.countRings(jewelries.FLLIRNG)) &&
+                        !player.hasStatusEffect(StatusEffects.Lustzerking)) extra.push("欲狂");
+            }
+            if (extra.length) text += "\n手动变身还会发动：" + extra.join("、") + "。";
+        }
+        return text + "\n" + formCostText(asuraformCost(), automatic);
+    }
+
+    public function asuraAwakening(automatic:Boolean):String {
+        var text:String = "怒火喷薄而出，你又生出两张面孔。" + (player.hasFourArms()
+            ? "第二对手臂下方又长出了一对手臂。" : "原来的双臂下方又长出了两对手臂。");
+        if (player.hasPerk(PerkLib.AsuraStrength)) {
+            var pairs:String = !automatic && player.hasPerk(PerkLib.ItsZerkingTime) ? "三" :
+                !automatic && player.hasPerk(PerkLib.LikeAnAsuraBoss) ? "两" : "一";
+            text += "你背后还伸出了" + pairs + "对半透明的手臂。";
+        }
+        return text + "你已化身阿修罗，谁也休想挡你的路！\n\n";
+    }
+
+    public function asuraHowlHint(gate:int):String {
+        var text:String = "先为自己疗伤，再发动普通近战攻击。治疗量受智力影响，可暴击。";
+        if (player.checkTempestTrance()) return text + "\n需有 " + gate + " 点怒气。「风暴冥想」生效，本次不扣怒气。";
+        return text + (gate == 100 ? "\n消耗 100 点怒气。" : "\n此处有 50 点怒气就能发动，实际扣除 100 点。");
+    }
+
+    public function destructionHint(hits:int):String {
+        var cost:Number = Math.round(player.maxWrath() * 0.5);
+        var text:String = hits == 12 ? "毁灭十二指凝出十二道指影，实际造成 6 段物理伤害。" :
+            "造成 " + hits + " 段物理伤害。";
+        text += "出招前怒气越高，伤害越高。各段共用一次暴击判定。";
+        return text + (player.checkTempestTrance() ? "\n需有至少一半怒气。「风暴冥想」生效，本次不扣怒气。" :
+            "\n消耗怒气上限的 50%（" + cost + " 点）。");
+    }
+
+    public function atavismHint():String {
+        return "力量 +" + player.strStat.totalCore + "，速度 +" + player.speStat.totalCore +
+            "，闪避 +10，物理暴击率倍率 +2。\n进入野性战斗，智力视为 1，无法施法。";
+    }
+
+    public function oniHint():String {
+        @ONI@
+        return "先蓄力 1 回合，再选「继续」进入暴走状态，持续 " + onirampageDuration +
+            " 回合。\n近战、远程等攻击的伤害变为 " + oniRampagePowerMulti() +
+            " 倍，物理和魔法抗性各提高 20 个百分点。无法施法或使用魔法类魂技。";
+    }
+
+    public function tyrantHint():String {
+        var count:int = TyrantiaFollower.TyrantiaTrainingSessions;
+        var text:String = "近战、远程等攻击的伤害变为 " + (Math.round(tyrantStagePowerMulti() * 10) / 10) +
+            " 倍。每回合基础欲望增加上限的 5%，物理抗性降低 20 个百分点。";
+        if (count >= 25) text += "\n欲望达到上限的一半时，训练带来的物抗加成可抵消此惩罚。";
+        if (count >= 30) text += "\n欲望达到超额上限后还能坚持 2 回合，降到该上限以下会重置计时。";
+        if (count >= 40) text += "\n魔法抗性提高 30 个百分点。";
+        return text;
+    }

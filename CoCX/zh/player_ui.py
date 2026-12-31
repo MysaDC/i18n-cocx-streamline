@@ -314,6 +314,25 @@ def _stats(s):
             combatStats += "<b>基础恢复：</b>战斗中每回合 +" + venomRate +
                 "，平时每 5 分钟约 +" + Math.round(venomRate * 0.1) + "。\n" + Han.venomUsage(player) + "\n";
         }''' + s[end:]
+    # Perfume ticks hourly; the other medicines use combat counters. Eating
+    # ironweed creates the same status as a painkiller.
+    begin = s.index('if (player.statusEffectv2(StatusEffects.ArousalPotion) > 0)')
+    end = s.index('if (player.hasStatusEffect(StatusEffects.CombatWounds))', begin)
+    s = s[:begin] + r'''if (player.hasStatusEffect(StatusEffects.ArousalPotion))
+            statEffects += combat.activeHerb(StatusEffects.ArousalPotion) + "\n";
+        if (player.hasStatusEffect(StatusEffects.ArmorPotion))
+            statEffects += "止痛药／铁草：" + combat.activeHerb(StatusEffects.ArmorPotion) + "\n";
+        if (player.hasStatusEffect(StatusEffects.AttackPotion))
+            statEffects += "兴奋剂：" + combat.activeHerb(StatusEffects.AttackPotion) + "\n";
+        if (player.hasStatusEffect(StatusEffects.TeasePotion))
+            statEffects += "人参：" + combat.activeHerb(StatusEffects.TeasePotion) + "\n";
+        ''' + s[end:]
+    # Hide floating-point residue from stacking temple upgrades and healing
+    # wounds. Only the latter can have fractional percentage points.
+    s = s.replace('player.statusEffectv2(StatusEffects.BlessingOfDivineMarae)*100',
+                  'Math.round(player.statusEffectv2(StatusEffects.BlessingOfDivineMarae) * 100)')
+    s = s.replace('player.statusEffectv1(StatusEffects.CombatWounds)*100',
+                  'Math.round(player.statusEffectv1(StatusEffects.CombatWounds) * 10000) / 100')
     # The v3 metal timers are keyed by the compact buff tags used by
     # isPresent(), not the spaced English titles shown on the sheet.
     for title in ('Soft Iron Ignot Physical Defense Buff',
@@ -469,9 +488,40 @@ def _perks(s):
                 outputText("\n「无尽狂怒」与「极寒欲怒」让每项直接从二阶开始。自动发动不扣起手怒气，" +
                     "但每项扣除超额生命上限的 25%（按当前上限为 " + hpEach + " 点）。");
                 if (autoFury == 3) outputText("两项都开时共扣 " + (2*hpEach) + " 点生命。");
-            } else outputText("\n「无尽狂怒」免除自动发动时的怒气消耗，后续仍需维持。");
+            } else outputText("\n「无尽狂怒」免除自动发动时的怒气消耗。");
+            if (player.hasPerk(PerkLib.EndlessRage))
+                outputText("\n每回合按阶位扣除怒气。怒气不足时不扣，状态保留；「风暴冥想」生效时会解除状态。");
             ''' + s[end:]
+    for key, label, hint in [('CRINOS_SHAPE', '战狼形态', 'crinosHint(true)'),
+                            ('ASURA_FORM', '阿修罗形态', 'asuraHint(true)'),
+                            ('WARRIORS_RAGE', '战士之怒', 'warriorRageHint(true)'),
+                            ('TYRANT_STATE', '霸主状态', 'tyrantHint()')]:
+        flag = f'flags[kFLAGS.{key}_COMBAT_MODE]'
+        automatic = '"开战时自动发动"'
+        if key == 'ASURA_FORM':
+            automatic = '(flags[kFLAGS.CRINOS_SHAPE_COMBAT_MODE] ? "自动（已被战狼形态覆盖）" : "开战时自动发动")'
+        pattern = (r'outputText\(Han\.tr\("\\n\\nYou can choose between starting fight with [^\n]+;\s*'
+                   r'outputText\([^\n]+' + re.escape(flag) + r'[^\n]+;')
+        line = f'outputText("\\n\\n{label}：<b>" + ({flag} ? {automatic} : "手动发动") + "</b>");'
+        s = re.sub(pattern, lambda _: line, s)
+        button = 'curry(toggleFlagMelee, kFLAGS.' + key + '_COMBAT_MODE))'
+        s = s.replace(button + ';', button + '.hint(combat.' + hint + ');')
     s = s.replace('bd.add("Arouse", curry(toggleFlagRanged,', 'bd.add("催情箭", curry(toggleFlagRanged,')
+    # The original prints an empty label before choosing Active/Inactive.
+    start = s.index('var poison:String = "";', s.index('function golemsskeletonsbehaviourOptions('))
+    end = s.index('if (player.statusEffectv4(StatusEffects.GolemUpgrades1) == 2) addButton', start)
+    s = s[:start] + r'''outputText("<b>淬毒武装：</b>" +
+                (player.statusEffectv4(StatusEffects.GolemUpgrades1) == 2 ? "已启用" : "未启用") + "\n\n");
+            ''' + s[end:]
+    s = s.replace('"Inactivate", golemsElementaryWeaponMode, 1);',
+                  '"停用元素", golemsElementaryWeaponMode, 1).hint("改回物理攻击，不再为元素武装额外消耗法力。");')
+    s = s.replace('"Inactivate", golemsPoisonedWeaponMode, 1);',
+                  '"停用淬毒", golemsPoisonedWeaponMode, 1).hint("取消淬毒武装的额外法力消耗。");')
+    s = s.replace('"Activate", golemsPoisonedWeaponMode, 2);',
+                  '"启用淬毒", golemsPoisonedWeaponMode, 2).hint("启用后派遣魔像会额外消耗法力，当前版本的攻击不会附加毒伤。");')
+    for element in ('Fire', 'Ice', 'Lightning', 'Darkness'):
+        s = re.sub(r'(addButton\(\d+, "' + element + r'", golemsElementaryWeaponMode, \d\));',
+                   r'\1.hint("切换魔像的攻击属性。派遣时额外消耗法力。");', s)
     for element in ('Poison', 'Corruption'):
         s = s.replace('"' + element + '", attackingElementalType,',
                       'Han.tr("' + element + '","combat"), attackingElementalType,')

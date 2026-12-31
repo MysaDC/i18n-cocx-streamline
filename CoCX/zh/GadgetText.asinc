@@ -1,0 +1,53 @@
+    private function gadgetStun(rounds:int, checkResolute:Boolean = true):String {
+        if (checkResolute && monster.hasPerk(PerkLib.Resolute)) return "目标有「坚毅」，不会眩晕。";
+        if (player.perkv1(IMutationsLib.LivingWeaponIM) >= 4) ++rounds;
+        return "使目标眩晕 " + rounds + " 回合。";
+    }
+
+    private function gadgetHint(item:String):String {
+        var info:String;
+        switch (item) {
+            case "Dynapunch Glove":
+                return "发射动力拳套，造成物理伤害。" + gadgetStun(2) + "冷却 8 回合。";
+            case "Taser":
+                // Workshop upgrade and battery are distinct key items.
+                var charged:Boolean = player.hasKeyItem("Taser overcharge battery") >= 0;
+                return (charged ? "装有独立的超充电池，造成雷电伤害。" : "未装独立的超充电池，不造成伤害。") +
+                    gadgetStun(charged ? 4 : 2, false) + "冷却 8 回合。";
+            case "Goblin Bomber":
+                info = "每场战斗可呼叫 1 次空袭，连续造成 5 次物理伤害。";
+                info += monster.hasPerk(PerkLib.Resolute) ? "目标有「坚毅」，不会眩晕。" : "使目标眩晕 2 回合。";
+                break;
+            case "Stun Grenade":
+                info = player.hasKeyItem("Stun Grenade II") >= 0 ? "震撼弹 II：造成雷电伤害。" : "震撼弹：";
+                info += gadgetStun(1) + "冷却 4 回合。";
+                break;
+            case "Goonade":
+                info = Han.keyHint(player.hasKeyItem("Caustic Goonade") >= 0 ? "Caustic Goonade" : item);
+                if (monster.hasStatusEffect(StatusEffects.Grounded)) info += "\n目标已经无法飞行。";
+                break;
+            default:
+                info = Han.keyHint(player.hasKeyItem(item + " II") >= 0 ? item + " II" : item);
+                break;
+        }
+        if (player.hasPerk(PerkLib.SimplifiedInterface))
+            info += flags[kFLAGS.IN_COMBAT_PLAYER_GOBLIN_GADGET_USED]
+                ? "\n本回合已用过装置，再用会结束行动。" : "\n本回合首次使用装置不占行动。";
+        return info;
+    }
+
+    private function shoutHint():String {
+        @SHOUT_GAIN@
+        var active:Boolean = player.hasStatusEffect(StatusEffects.CooldownWarriorShout);
+        var rounds:int = player.statusEffectv1(StatusEffects.CooldownWarriorShout);
+        @SHOUT_COOLDOWN@
+        var amount:Number = wsr * player.maxOverWrath();
+        if (amount > 0 && player.gaindHoldWithAllHandBonus()) amount *= 2;
+        var after:Number = amount > 0 && player.wrath + int(amount) > player.maxOverWrath()
+            ? player.maxOverWrath() : Math.max(0, player.wrath + amount);
+        var text:String = "不占行动。怒气：" + Math.round(player.wrath * 100) / 100 + " → " + Math.round(after * 100) / 100 + "。";
+        if (wsr < 0) text += "现在使用反而会损失怒气。";
+        if (active) text += "\n冷却计数剩余 " + rounds + "。每剩 1 回合，基础回复率降低 4.8 个百分点。再次使用不会重置计时。";
+        else text += "\n初始冷却 " + cooldown + " 回合。";
+        return text;
+    }

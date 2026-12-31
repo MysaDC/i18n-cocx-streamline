@@ -3,9 +3,10 @@
 所有相对路径均从 [CoCX/zh](CoCX/zh) 开始。改译一处文本时，先判断它来自场景、通用系统短语，还是由界面代码按运行状态拼接。位置键和构建方式见 [README](README.md)。
 
 - 系统词典、成就和术语：`CoCX/zh/lang/`、`CoCX/zh/terms.txt`。地点、地图和按钮的显示词表分别是 `geography.json`、`map.json` 和 `buttons.json`。人名通常保留原文。
-- `geography.py` 按原版房间标题、通行条件和领奖条件生成地图图例与任务提示。地点菜单和探索地图的提示区分直达、继续探索和返营。主线、支线和公会日志分别在 `MainQuestJournal.asinc`、`SideQuestJournal.asinc` 和 `GuildJournal.asinc`。蜂巢、凤凰塔和河流地下城的下一步提示按当前楼层、同伴进度及关键物品生成。`discovery_text.py` 按当前存档列出成就及图鉴进度。
+- `geography.py` 按原版房间标题、通行条件和领奖条件生成地图图例与任务提示。地点菜单和探索地图的提示区分直达、继续探索和返营。主线、支线和公会日志分别在 `MainQuestJournal.asinc`、`SideQuestJournal.asinc` 和 `GuildJournal.asinc`。蜂巢、凤凰塔和河流地下城的下一步提示按当前楼层、同伴进度及关键物品生成。
+- `discovery_text.py` 按当前存档列出成就与图鉴进度。成就计数和缺项取自 `SaveUpdater` 与 `Combat` 的判定条件。「探窟学徒」与 xXx 11–15 的显示按实际颁发的成就 ID 查记录，`checkAll(true)` 仍按原版 ID 统计。
 - `geography.py` 从上游「寻敌Ⅰ」读取解锁等级，将 `CaveHunt.asinc` 接入诡秘洞窟。只有普通战后菜单能进入摧心招揽的敌人才参与抽取。拜物教众先设置原有子类型再创建敌人，招揽与进化仍由战后回调结算。
-- `settings_ui.py` 处理设置选项及其保存，`ControlText.asinc` 让按键设置和游戏指南按玩家的实际绑定显示键名。`navigation.py` 处理通用提示和存档界面，旧档升级、覆盖警告和补选外观的文本在 `lang/saveupdate.json`。`player_ui.py` 和 `battle_ui.py` 处理玩家及战斗面板的动态文本。
+- `settings_ui.py` 处理设置选项及其保存，`ControlText.asinc` 让按键设置和游戏指南按玩家的实际绑定显示键名。`navigation.py` 的存档帮助区分播放器单档、游戏内栏位备份和网页启动器 JSON；旧档升级、覆盖警告和补选外观的文本在 `lang/saveupdate.json`。`player_ui.py` 和 `battle_ui.py` 处理玩家及战斗面板的动态文本。
 - `lang/alerts.json` 收录游戏内提示和按钮异常的中文说明。`Han.alertText` 先匹配完整消息，再匹配最长的完整词前缀。场景异常保留原始信息与可用的调用栈，播放器自身的报错由播放器处理。
 - `Han.requirement` 按原版条件对象显示特质、突变和种族阶位要求。可替代体质判定的属性按当前角色取值。特质效果和习得说明在 `lang/perk.json`，原版 `withBuffs` 自动列出的数值不必在正文中重复。
 - `player_ui.py` 的 `_super_perks` 处理超级特质的分页、兑换和职业要求。生存、玄秘、魔法训练的阶位显示取自各自的 `PerkClass.value1`，预览和已学特质共用 `Han.trainingBonus`；英文特质名仍供游戏识别。
@@ -29,6 +30,7 @@
 - `item_use.py` 从每本魂技、飞剑秘籍的使用逻辑提取前置条件、习得标记和重读回复量。`item_gear.py` 用原版御剑与飞剑攻击的计算式显示待购飞剑的费用。
 - `alchemy_ui.py` 显示试剂库存、提取损耗和配方不合的后果。`item_use.py` 从 `StatPillCrafting.PillRecipes` 读取六种属性丹的材料，有配方书时才显示对应配方。
 - `RecoveryText.asinc` 显示食物、疗伤丹、回魂丹和奥术恢复剂的预计回复量。进食提示按饱腹度、过量进食阈值和战伤治疗上限计算。使用回魂丹与奥术恢复剂后的实际回复量取自原版结算。
+- `HerbalText.asinc` 供药剂袋、战报和角色状态共用。用药前按不掷骰的属性均值估算，使用后读取实际回复量和状态计时。香水按小时结算，止痛药、兴奋剂和人参按战斗回合结算。
 - `WeaponFitText.asinc` 显示持握条件和武器攻击系数，档位由 `item_gear.py` 从 `Weapon.attack` 读取。`GearRaceText.asinc` 按角色面板的种族阶位说明装备加成，区分护甲物防、盾牌格挡和攻击数值或百分比。
 - `GearSetText.asinc` 从装备栏读取套装件数，从实际状态和特质读取生效信息。装备通用说明与固定项链说明共用这套文本。
 - `AetherText.asinc` 显示以太双子的喂食、进化与变形说明。`item_gear.py` 从原版的进化条件、喂食对象和变形回调生成所需清单及形态数值。
@@ -46,10 +48,19 @@
 - 汲血疗伤和汲血回魔的按钮在 `lang/combat.json` 中按层数命名。`battle_ui.py` 用各按钮传给技能的层数显示基础回复量。强力攻击和强力射击的怒气消耗上限都取决于「强力攻击（Su）」和「风暴冥想」；「强力射击（Su）」影响伤害倍率。
 - `battle_ui.py` 的 `_focus_hints` 区分念力招式的按钮门槛与实际消耗；`companion_combat.py` 在战斗译文接入后补上队友行动、助战伤害和驯兽名册。v3 可手动指挥 1～18 号驯兽，19、20 号只显示状态。
 - `battle_ui.py` 按回调区分同名擒抱和纠缠招式，敌情面板按状态来源显示各类束缚、流血和中毒。常用栏保留原技能 ID。
-- `TacticText.asinc` 处理防御、盾击、狂暴升阶、钻魂锥和飞行提示。`ImpactText.asinc` 按突变和对手状态显示物理特技的眩晕条件。钻魂锥从原版读取档位等级和每回合消耗；开战自动升空的资源门槛与手动飞行说明分开显示。
+- `TacticText.asinc` 处理防御、盾击、狂暴、钻魂锥和飞行提示。`battle_ui.py` 只为回合开始时先检查归零、否则减 1 的冷却计时器显示预计剩余回合。`ImpactText.asinc` 按突变和对手状态显示物理特技的眩晕条件。
+- `CombatFormText.asinc` 供战斗菜单和开战选项共用。战士之怒、战狼形态、阿修罗形态与鬼族暴走的数值预览取自原版发动函数中的计算段，自动施放另按 `applyAutocast2` 的门槛与扣费逻辑说明。技能的收藏键和回调参数仍用英文。
+- `GadgetText.asinc` 处理投掷物、机甲武器与战士怒吼提示，按已有升级、敌方特质和本回合的装置使用记录选择文本。`battle_ui.py` 中的灵能治疗与心灵技能分开显示剩余耐力门槛及实际消耗的资源。
 - `CoCX/zh/SceneConditions.asinc` 处理原版解析器无法识别的特定文案条件，`CoCX/zh/winions.py` 负责仆从名称、分组、资源消耗与升阶提示。
 - 剧情按源码文件隔离：例如 `classes/classes/Scenes/Areas/Lake.as` 对应 `CoCX/zh/scenes/Areas/Lake.json`。Tel'Adre 四家商铺的 XML 叙事在 `CoCX/zh/scenes/XML/teladreshops.json`。
 - 原文区分大小写，去掉首尾空白并把连续空白归为一个空格。中文保留变量、条件、标签、段落和实际数值。显示时按文件查词，程序标识、物品键与分支判断仍用原文。
+
+## 附加版的阅读配色
+
+- `reading.py` 从 NPC 类名、`EnemyList.ENEMIES` 的显示名及 `monsters`、`geography`、`keyhint`、`keyname` 词表生成 `reading.dat`。增补别称、无名角色、地点或无实物的任务道具分别改 `NAMES`、`ROLES`、`PLACES`、`GOODS`；空格写成 `_`，同色的名字用 `=` 连接。改动索引或渲染代码需重新 `build` 附加版。
+- `Reading.as` 在主文本和提示框显示前匹配最长名称，另读当前玩家、可命名角色和敌人的名字。成对引号可跨行内标签和多次拼接的剧情片段，不追踪说话人。两种状态栏按侧栏自己的底色选色。原有颜色标签和一般链接不重排，背包装备链接只修饰可见名称。
+- `CoCButton.itemIcon` 和 `ButtonData.forItem` 保留物品绑定的图标 ID，按钮附带价格、附魔或数量也能取色。战斗背包和制作菜单也借用 `I_` 图标，不能仅凭前缀把操作当成道具。无物品绑定的按钮只匹配整名（可带数量）。字形在原来的字号适配前应用。
+- `ItemType` 登记物品时先排队，等子类构造和动态命名完成后再收录显示名。背包链接按原事件参数关联物品，正文按名称匹配。`ItemInk.as` 从 `item.iconId` 和 `IconLib.getBitmap` 取得实际图标，按色相聚合主体像素，降低轮廓、阴影和高光权重。深浅两色按位图缓存，不改图集。v3 的 `res/icons.xml` 中部分装备没有独立图标，会沿用类别图标或灰色问号箱。
 
 ## 更新 README 中的进度
 
