@@ -88,6 +88,17 @@ public final class Han {
       .replace(/Clit (not )?pierced but labiaP(Short|Long) = '[^']*'/g, "阴蒂穿孔状态与饰品信息不一致")
       .replace(/\.\s+/g, "。");
  }
+ // A few error sites concatenate arguments directly onto the opening
+ // token, or put a variable object name before the diagnostic.
+ private static function alertKey(line:String):String {
+   var call:Array = /^(.+?(?:\(null,|\(name=|\(type='))/.exec(line);
+   if (call) return call[1];
+   var suffix:Array = /(is not a dynamic item!|, not GooGirl!|Invalid operator|Unknown operator)$/.exec(line);
+   if (suffix) return suffix[1];
+   if (/^In .+: Cannot dereference /.test(line)) return "Cannot dereference";
+   if (line.indexOf("Not a <zone> ") == 0) return "Not a zone";
+   return line;
+ }
  // Keep the original diagnostic for reports. Dynamic messages use the
  // longest whole-word prefix so IDs, arguments and paths are never translated.
  public static function alertText(message:String, details:Boolean=false):String {
@@ -97,7 +108,16 @@ public final class Han {
    const monsterPrefix:String = "Monster not initialized:";
    if (!details && raw.indexOf(monsterPrefix)==0)
        return "敌人数据不完整：" + monsterIssues(raw.substr(monsterPrefix.length));
-   var key:String = raw.split("\n")[0].replace(/^\s+|\s+$/g, "");
+   var first:String = raw.split("\n")[0].replace(/^\s+|\s+$/g, "");
+   var state:Array = /^Error (saving|loading) (ss\.[^:\s]+):/.exec(first);
+   if (state) {
+     var title:* = lookup("~@alerts:" + state[2]);
+     var section:String = title is String ? title : literal(state[2]);
+     return (state[1] == "saving" ? "未能保存「" + section + "」，请保留之前的存档。"
+                                 : "未能读取「" + section + "」，这部分进度可能不完整。")
+         + "\n原文：" + literal(raw);
+   }
+   var key:String = alertKey(first);
    while (key) {
      var hint:* = lookup("~@alerts:" + key);
      if (hint is String) return hint + (details || key != raw ? "\n原文：" + literal(raw) : "");
