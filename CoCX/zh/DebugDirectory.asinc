@@ -1,7 +1,17 @@
+        private static const DISPLAY_HELPERS:Object = {
+            ascensionPointsText:true, constructionShortfall:true, coinText:true, towerHint:true,
+            reagentCount:true, availableIngredient:true, canNameReagent:true, statRecipeHint:true,
+            ingredientHint:true, sharedReadingHint:true, shrineMeditationHint:true, tailItemHint:true,
+            exitHint:true, potionPreview:true, activeHerb:true, remainingCooldown:true, bashHint:true,
+            flightHint:true, furyStartText:true, furyText:true, meleePlan:true, meleeAttackHint:true,
+            meleeCastingHint:true, meleePoisonHint:true, rangedPlan:true, focusUpkeep:true,
+            warriorRageHint:true, crinosHint:true, asuraHint:true, asuraAwakening:true,
+            asuraHowlHint:true, destructionHint:true, atavismHint:true, oniHint:true,
+            tyrantHint:true, psionicCureInfo:true
+        };
+
         private static function isDisplayHelper(method:XML):Boolean {
-            return ["ascensionPointsText", "coinText", "bashHint", "flightHint", "furyText", "towerHint",
-                "canNameReagent", "ingredientHint", "sharedReadingHint", "shrineMeditationHint",
-                "tailItemHint"].indexOf(String(method.@name)) >= 0;
+            return DISPLAY_HELPERS[String(method.@name)] === true;
         }
 
         // A method name can mean very different things on different scenes.
@@ -19,10 +29,26 @@
             return text + "\n";
         }
 
-        private static function directoryMethod(scope:String, fn:String, prefix:String, required:int):String {
-            var key:String = scope + "." + fn;
-            var label:String = Han.tr(key, "debugui");
-            return directoryLink(prefix + fn, fn, label == key ? fn : label, required);
+        // Nested objects have no SceneLib name. Use the declaring class,
+        // not the current subclass, so inherited actions share one label.
+        private static function directoryLabel(scope:String, code:String, owner:String):String {
+            var key:String;
+            var label:String;
+            if (scope) {
+                key = scope + "." + code;
+                label = Han.tr(key, "debugui");
+                if (label != key) return label;
+            }
+            key = owner.substr(owner.lastIndexOf(":") + 1) + "." + code;
+            label = Han.tr(key, "debugui");
+            return label == key ? code : label;
+        }
+
+        private static function directoryWarning(obj:*, scope:String, code:String, needed:int):String {
+            var method:XMLList = describeType(obj).method.(@name == code);
+            var label:String = directoryLabel(scope, code, String(method.@declaredBy));
+            var title:String = label == code ? code : label + "（" + code + "）";
+            return "<b>" + title + "</b> 还需要 " + needed + " 个参数（如物品或敌人），无法在这里直接运行。请选择其他场景。";
         }
 
         private static function sceneReferences(paths:String):String {
