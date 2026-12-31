@@ -80,7 +80,7 @@
  "@v3:classes/classes/SceneHunter.as:19.1": "按钮显示当前状态，点击即可切换。除多配偶外，这些设置会在角色之间共用。",
  "@v3:classes/classes/SceneHunter.as:21.1": "除蠕虫相关内容外，游戏各处都已加入场景猎手的判定。",
  "@v3:classes/classes/SceneHunter.as:22.1": "<b>如果开关场景猎手选项后发现选项缺失、场景异常或剧情卡住等问题，请到 Discord 反馈。为实现这些功能，原作调整了大量代码，可能存在疏漏。</b>",
- "@v3:classes/classes/SceneHunter.as:116.1": "· He'Xin'Dao 也能买到 Lianna 的润滑喷雾，物品说明也会相应变化。",
+ "@v3:classes/classes/SceneHunter.as:116.1": "· 河心岛也出售 Lianna 的润滑喷雾，物品说明会相应调整。",
  "area": "面积",
  "length": "长度",
  "thickness": "粗细",
