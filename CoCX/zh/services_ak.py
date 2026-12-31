@@ -42,8 +42,40 @@ def joy_gifts(patch):
                     : "长度由 " + Han.dimension(joyCockLength()) + " 减至 " + Han.dimension(joyCockLength() - 1) + "。"));'''))
 
 
+def charybdis_training(patch):
+    # The instrument caps depend on the player's mutations and training perks.
+    instruments = []
+    for lesson, stat in (("Percussion Training (train str+)", "str"),
+                         ("String Training (train spe+)", "spe"),
+                         ("Trumpet Training (train tou+)", "tou")):
+        hint = f'.hint("{lesson}")'
+        instruments.append((hint, f'.hint("{lesson}" + "耗时 1 小时。每次最多增加 5 点。当前训练值："'
+                            f' + player.{stat}Stat.train.value + " / " + player.trainStatCap("{stat}", 100) + "。")'))
+
+    # Keep the disabled text separate: addButtonIfTrue discards the normal
+    # tooltip when the affection requirement or the lesson cap blocks study.
+    progress = '"已练习 " + CharyVocalTrained + " / 35 次。好感度：" + CharyAffectionMeter + "%。"'
+    affection = '"好感度：" + CharyAffectionMeter + "% → " + Math.min(100, CharyAffectionMeter + 5) + "%。"'
+    patch('classes/Scenes/NPCs/CharybdisFollower.as', *instruments,
+          (', charyJoinCamp);',
+           ', charyJoinCamp).hint("邀请 Charybdis 带船入驻营地，获得 1 枚辉光碎片。耗时 3 小时。");'),
+          (', charyJamOut);', f', charyJamOut).hint("合奏 1 小时。" + {affection});'),
+          ('"Req. 30%+ affection", CharyAffectionMeter >= 30);',
+           '"Req. 30%+ affection" + "当前好感度：" + CharyAffectionMeter + "%。", CharyAffectionMeter >= 30, '
+           '"选鼓、吉他或小号，分别训练力量、速度或体质。每次 1 小时。");'),
+          ('"Req. 50%+ affection (and have less then 35 trainings)", CharyAffectionMeter >= 50 && CharyVocalTrained < 35);',
+           f'"Req. 50%+ affection (and have less then 35 trainings)" + {progress}, '
+           f'CharyAffectionMeter >= 50 && CharyVocalTrained < 35, {progress}'
+           ' + "每次耗时 1 小时。再练 " + (5 - CharyVocalTrained % 5) + " 次可获得下一项特质。");'),
+          ('"Req. 60%+ affection", CharyAffectionMeter >= 60);',
+           '"Req. 60%+ affection" + "当前好感度：" + CharyAffectionMeter + "%。", '
+           f'CharyAffectionMeter >= 60, "出海后可选择钓鱼、游泳或用餐。" + {affection});'),
+          (', charyFish);', ', charyFish).hint("随船垂钓，收获 2 至 5 条鲜鱼。");'))
+
+
 def apply(c, patch, addhan, *, extras=True):
     joy_gifts(patch)
+    charybdis_training(patch)
     # The smith starts work immediately on some selections. Quote inputs
     # before the click; leave each recipe and its inventory callback intact.
     quotes = {
@@ -64,12 +96,21 @@ def apply(c, patch, addhan, *, extras=True):
     }
     hints = [(f', KonstantinCrafting{recipe});', f', KonstantinCrafting{recipe}).hint("{hint}");')
              for recipe, hint in quotes.items()]
-    for i, material in enumerate(('铁矿石', '月长石', '天金', '乌花合金锭'), 1):
+    for i, material in enumerate(('铁矿石', '月长石', '天金', '乌金锭'), 1):
         hints.append((f', KonstantinCraftinArrowItems, {i});',
-                      f', KonstantinCraftinArrowItems, {i}).hint("消耗 1 份{material}制作箭头，耗时 1 小时。");'))
+                      f', KonstantinCraftinArrowItems, {i}).hint("消耗 1 份{material}，制作 100 枚箭头，耗时 1 小时。");'))
+    # Single batches go through takeItem; five at a time go straight into the bag.
+    for recipe, note in (
+        ('"copper and tin", 1', '铜矿石、锡矿石各 1 块，炼成 1 根青铜条。'),
+        ('"copper and tin", 2, true', '铜矿石、锡矿石各 5 块，炼成 5 根青铜条，直接存入矿石袋。'),
+        ('"ebonbloom", 3', '用 1 朵乌花炼成 1 块乌金锭。'),
+        ('"ebonbloom", 4, true', '用 5 朵乌花炼成 5 块乌金锭，直接存入矿石袋。'),
+    ):
+        action = f', KonstantinSmeltingMenuProcess, {recipe})'
+        hints.append((action + ';', action + f'.hint("{note}耗时 1 小时。");'))
     patch('classes/Scenes/NPCs/Konstantin.as', *hints,
           ('+atype+', '+(arrowsType == 1 ? "铁" : arrowsType == 2 ? "月长石" : arrowsType == 3 ? "天金" : "乌花")+'),
-          ('freshly smelted "+material+"."', 'freshly smelted "+(craft <= 2 ? "青铜条" : "乌花合金锭")+(amount ? " ×5。" : "。")'),
+          ('freshly smelted "+material+"."', 'freshly smelted "+(craft <= 2 ? "青铜条" : "乌金锭")+(amount ? " ×5。" : "。")'),
           ('+material+', '+(material == "copper and tin" ? "铜矿和锡矿" : "乌花")+'))
 
     # These state labels never pass through individual button lookups. Leave
@@ -119,7 +160,11 @@ def apply(c, patch, addhan, *, extras=True):
     for scene in ('HolliScene', 'HolliPureScene'):
         extra = "腐化 +1。" if scene == 'HolliScene' else ""
         sap = "腐化 +1" if scene == 'HolliScene' else "腐化 −1"
+        guard = 'askBrokenHolliToGuard' if scene == 'HolliScene' else 'askHolliToGuard'
         patch(f'classes/Scenes/NPCs/{scene}.as',
+              (f', {guard});',
+               f', {guard}).hint(flags[kFLAGS.HOLLI_DEFENSE_ON] == 1 ? '
+               '"Holli 正在守夜。可以请她休息。" : "Holli 目前不守夜。可以请她看守营地。");'),
               ('Num2Text(flags[kFLAGS.HOLLI_FRUIT])', 'String(flags[kFLAGS.HOLLI_FRUIT])'),
               ('"Drink Sap", haveAMapleSyrupSnack);',
                '"Drink Sap", haveAMapleSyrupSnack).hint("疲劳 −100，饱腹度 +20，欲望 +15，性欲 +0.5，敏感度 +1，' + sap + '。耗时 1 小时。");'),
