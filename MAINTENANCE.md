@@ -57,7 +57,8 @@
 
 ## 附加版的阅读配色
 
-- `reading.py` 从 NPC 类名、`EnemyList.ENEMIES` 的显示名及 `monsters`、`geography`、`keyhint`、`keyname` 词表生成 `reading.dat`。增补别称、无名角色、地点或无实物的任务道具分别改 `NAMES`、`ROLES`、`PLACES`、`GOODS`；空格写成 `_`，同色的名字用 `=` 连接。改动索引或渲染代码需重新 `build` 附加版。
+- `reading.py` 从 NPC 类名、`EnemyList.ENEMIES` 的显示名、目的地按钮及 `monsters`、`geography`、`keyhint`、`keyname` 词表生成 `reading.dat`。增补别称、无名角色、菜单外的地点或无实物的任务道具分别改 `NAMES`、`ROLES`、`PLACES`、`GOODS`；空格写成 `_`，同色的名字用 `=` 连接。改动索引或渲染代码需重新 `build` 附加版。
+- `geography.PLACE_BUTTONS` 只收录旅行时要改名的按钮，例如 Marae 在地点菜单显示为「湖心岛」。`reading._travel_titles` 从处理后的 `Camp.places` 和分页菜单读取各分支的目的地，另取 `Exploration.btnExplore*` 和河心岛地下城入口的场景键。`Reading.as` 用按钮实际显示的译名匹配正文与提示框，不需要在 `PLACES` 重抄。翻页、返回、切换布局和拜访「鸡身女妖」不作为地名。
 - `Reading.as` 在主文本和提示框显示前匹配最长名称，另读当前玩家、可命名角色和敌人的名字。成对引号可跨行内标签和多次拼接的剧情片段，不追踪说话人。两种状态栏按侧栏自己的底色选色。原有颜色标签和一般链接不重排，背包装备链接只修饰可见名称。
 - `CoCButton.itemIcon` 和 `ButtonData.forItem` 保留物品绑定的图标 ID，按钮附带价格、附魔或数量也能取色。战斗背包和制作菜单也借用 `I_` 图标，不能仅凭前缀把操作当成道具。无物品绑定的按钮只匹配整名（可带数量）。字形在原来的字号适配前应用。
 - `ItemType` 登记物品时先排队，等子类构造和动态命名完成后再收录显示名。背包链接按原事件参数关联物品，正文按名称匹配。`ItemInk.as` 从 `item.iconId` 和 `IconLib.getBitmap` 取得实际图标，按色相聚合主体像素，降低轮廓、阴影和高光权重。深浅两色按位图缓存，不改图集。v3 的 `res/icons.xml` 中部分装备没有独立图标，会沿用类别图标或灰色问号箱。
