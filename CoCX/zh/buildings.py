@@ -3,6 +3,26 @@ import re
 from pathlib import Path
 
 
+def _shortfalls(text):
+    # Use the admission test, not the amounts later paid. The second
+    # warehouse and the elemental conduits deliberately show both figures.
+    def replace(m):
+        condition = m['condition']
+        need = dict(re.findall(r'(?:CampStatsAndResources|player)\.(\w+) >= (\w+)', condition))
+        shards = re.search(r'player\.hasItem\(useables\.ELSHARD, (\w+)\)', condition)
+        args = [need.get(k, '0') for k in ('NailsResc', 'WoodResc', 'StonesResc')]
+        if 'mana' in need:
+            args.extend([need.get('HP', '0'), need['mana'], shards[1] if shards else '0'])
+        return m['prefix'] + m['owner'] + 'constructionShortfall(' + ', '.join(args) + ');'
+
+    return re.sub(
+        r'(?P<prefix>(?P<owner>(?:SceneLib\.camp\.campUpgrades\.)?)checkMaterials\(\);\s*'
+        r'(?:outputText\([^\n]*\);\s*)?if \((?P<condition>CampStatsAndResources\.[^\n]+)\)\s*\{?\s*'
+        r'doYesNo\([^\n]+;\s*\}?\s*else\s*\{\s*)'
+        r'(?:errorNotEnough\(\)|outputText\([^\n]*Unfortunately, you do not have sufficient resources\.[^\n]*\));',
+        replace, text)
+
+
 def _upgrades(text):
     # Read each payment from the confirmation callback. The second
     # warehouse reuses the first one's payment but has a higher threshold.
@@ -40,6 +60,10 @@ def _upgrades(text):
     text = re.sub(r'(outputText\(Han\.scene\("<b>\(\+","Camp/CampUpgrades"\) \+ )amount'
                   r'(?= \+ [^\n]*?Math\.min\((CampStatsAndResources\.\w+),(checkMaterialsCap\w+\(\))\))',
                   r'\1storedAmount(amount, \2, \3)', text)
+    prompt = 'outputText(Han.scene("What you want to construct today?","Camp/CampUpgrades"));'
+    text = text.replace(prompt, prompt + r"""
+        if (flags[kFLAGS.CAMP_UPGRADES_SPARING_RING] < 1)
+            outputText("\n切磋擂台：需有 2 名可切磋的同伴，当前计入 " + camp.sparableCampMembersCount() + " 人。");""")
     anchor = 'public function buildmisc1Menu():void'
     return text.replace(anchor, helper + '\n    ' + anchor)
 
@@ -213,9 +237,9 @@ def _carpentry_prices(text):
 
 def apply(c, patch, addhan):
     path = c / 'classes/Scenes/Camp/CampUpgrades.as'
-    addhan(path, _upgrades(path.read_text('utf-8-sig')))
+    addhan(path, _upgrades(_shortfalls(path.read_text('utf-8-sig'))))
     path = c / 'classes/Scenes/Camp.as'
-    text = _defenses(path.read_text('utf-8-sig'))
+    text = _defenses(_shortfalls(path.read_text('utf-8-sig')))
     addhan(path, _training(_fishery(text)))
     patch('classes/PlayerInfo.as',
           ('+ camp.FisheryDailyProduction() +', '+ Math.max(0, camp.FisheryDailyProduction()) +'))
