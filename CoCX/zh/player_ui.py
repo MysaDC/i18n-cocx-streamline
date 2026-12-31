@@ -610,4 +610,10 @@ def apply(c, patch, addhan):
             return Han.tr(PlainNumberStats[stat])+' '+x;'''),
           ("return Han.tr(PercentageStats[stat])+' '+percent;",
            '''return Han.tr(PercentageStats[stat]) + (stat.indexOf(".mult") >= 0 ? "倍率 " : " ") + percent;'''),
-          ("Utils.numberOfThings(buff.tick, rates[buff.rate])", 'buff.tick+" "+Han.tr(rates[buff.rate],"playerui")'))
+          # BuffBuilder.combatPermanent uses a non-decrementing sentinel.
+          ('if (buff.rate != Buff.RATE_PERMANENT) {',
+           '''if (buff.rate == Buff.RATE_ROUNDS && buff.tick == 9999) {
+                    text += "（本场战斗）";
+                } else if (buff.rate != Buff.RATE_PERMANENT && buff.tick > 0) {'''),
+          ("text += ' ('+Utils.numberOfThings(buff.tick, rates[buff.rate])+')'",
+           'text += "（剩余 " + buff.tick + " " + Han.tr(rates[buff.rate], "playerui") + "）";'))

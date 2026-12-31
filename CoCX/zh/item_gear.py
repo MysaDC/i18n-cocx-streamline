@@ -92,14 +92,12 @@ def _weapon_fit(c, patch):
     hints = Path(__file__).with_name('WeaponFitText.asinc').read_text('utf-8')
     for token, kind in [('MASSIVE_STEPS', 'StrXL'), ('NORMAL_STEPS', 'Str'), ('SPEED_STEPS', 'Spe')]:
         hints = hints.replace(token, steps(kind))
+    racial = Path(__file__).with_name('GearRaceText.asinc').read_text('utf-8')
     patch('classes/Items/Equipable.as',
+          ('import classes.ItemType;', 'import classes.ItemType;\nimport classes.Race;'),
           ('var ipdesc:String = ie.description(this);', 'var ipdesc:String = gearEffectText(ie);'),
           ('public function effectDescription():String {',
-           '''protected function gearEffectText(ie:ItemEffect):String {
-            return ie.description(this);
-        }
-
-        public function effectDescription():String {'''))
+           racial + '\n    public function effectDescription():String {'))
     patch('classes/Items/Weapon.as',
           ('override public function effectDescriptionParts():Array {',
            hints + '\n    override public function effectDescriptionParts():Array {'),
