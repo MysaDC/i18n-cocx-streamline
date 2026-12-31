@@ -3,9 +3,10 @@
 所有相对路径均从 [CoCX/zh](CoCX/zh) 开始。改译一处文本时，先判断它来自场景、通用系统短语，还是由界面代码按运行状态拼接。位置键和构建方式见 [README](README.md)。
 
 - 系统词典、成就和术语：`CoCX/zh/lang/`、`CoCX/zh/terms.txt`。地点、地图和按钮的显示词表分别是 `geography.json`、`map.json` 和 `buttons.json`。人名通常保留原文。
-- `geography.py` 按原版房间标题、通行条件和领奖条件生成地图图例与任务提示。地点菜单和探索地图的提示区分直达、继续探索和返营。主线、支线和公会日志分别在 `MainQuestJournal.asinc`、`SideQuestJournal.asinc` 和 `GuildJournal.asinc`。蜂巢、凤凰塔和河流地下城的下一步提示按当前楼层、同伴进度及关键物品生成。`discovery_text.py` 按当前存档列出成就及图鉴进度。
+- `geography.py` 按原版房间标题、通行条件和领奖条件生成地图图例与任务提示。地点菜单和探索地图的提示区分直达、继续探索和返营。主线、支线和公会日志分别在 `MainQuestJournal.asinc`、`SideQuestJournal.asinc` 和 `GuildJournal.asinc`。蜂巢、凤凰塔和河流地下城的下一步提示按当前楼层、同伴进度及关键物品生成。
+- `discovery_text.py` 按当前存档列出成就与图鉴进度。成就计数和缺项取自 `SaveUpdater` 与 `Combat` 的判定条件。「探窟学徒」与 xXx 11–15 的显示按实际颁发的成就 ID 查记录，`checkAll(true)` 仍按原版 ID 统计。
 - `geography.py` 从上游「寻敌Ⅰ」读取解锁等级，将 `CaveHunt.asinc` 接入诡秘洞窟。只有普通战后菜单能进入摧心招揽的敌人才参与抽取。拜物教众先设置原有子类型再创建敌人，招揽与进化仍由战后回调结算。
-- `settings_ui.py` 处理设置选项及其保存，`ControlText.asinc` 让按键设置和游戏指南按玩家的实际绑定显示键名。`navigation.py` 处理通用提示和存档界面，旧档升级、覆盖警告和补选外观的文本在 `lang/saveupdate.json`。`player_ui.py` 和 `battle_ui.py` 处理玩家及战斗面板的动态文本。
+- `settings_ui.py` 处理设置选项及其保存，`ControlText.asinc` 让按键设置和游戏指南按玩家的实际绑定显示键名。`navigation.py` 的存档帮助区分播放器单档、游戏内栏位备份和网页启动器 JSON；旧档升级、覆盖警告和补选外观的文本在 `lang/saveupdate.json`。`player_ui.py` 和 `battle_ui.py` 处理玩家及战斗面板的动态文本。
 - `lang/alerts.json` 收录游戏内提示和按钮异常的中文说明。`Han.alertText` 先匹配完整消息，再匹配最长的完整词前缀。场景异常保留原始信息与可用的调用栈，播放器自身的报错由播放器处理。
 - `Han.requirement` 按原版条件对象显示特质、突变和种族阶位要求。可替代体质判定的属性按当前角色取值。特质效果和习得说明在 `lang/perk.json`，原版 `withBuffs` 自动列出的数值不必在正文中重复。
 - `player_ui.py` 的 `_super_perks` 处理超级特质的分页、兑换和职业要求。生存、玄秘、魔法训练的阶位显示取自各自的 `PerkClass.value1`，预览和已学特质共用 `Han.trainingBonus`；英文特质名仍供游戏识别。
@@ -29,6 +30,7 @@
 - `item_use.py` 从每本魂技、飞剑秘籍的使用逻辑提取前置条件、习得标记和重读回复量。`item_gear.py` 用原版御剑与飞剑攻击的计算式显示待购飞剑的费用。
 - `alchemy_ui.py` 显示试剂库存、提取损耗和配方不合的后果。`item_use.py` 从 `StatPillCrafting.PillRecipes` 读取六种属性丹的材料，有配方书时才显示对应配方。
 - `RecoveryText.asinc` 显示食物、疗伤丹、回魂丹和奥术恢复剂的预计回复量。进食提示按饱腹度、过量进食阈值和战伤治疗上限计算。使用回魂丹与奥术恢复剂后的实际回复量取自原版结算。
+- `HerbalText.asinc` 供药剂袋、战报和角色状态共用。用药前按不掷骰的属性均值估算，使用后读取实际回复量和状态计时。香水按小时结算，止痛药、兴奋剂和人参按战斗回合结算。
 - `WeaponFitText.asinc` 显示持握条件和武器攻击系数，档位由 `item_gear.py` 从 `Weapon.attack` 读取。`GearRaceText.asinc` 按角色面板的种族阶位说明装备加成，区分护甲物防、盾牌格挡和攻击数值或百分比。
 - `GearSetText.asinc` 从装备栏读取套装件数，从实际状态和特质读取生效信息。装备通用说明与固定项链说明共用这套文本。
 - `AetherText.asinc` 显示以太双子的喂食、进化与变形说明。`item_gear.py` 从原版的进化条件、喂食对象和变形回调生成所需清单及形态数值。
