@@ -908,6 +908,11 @@ def apply_scenes(home, classes, save, *, extras=True):
                           'outputText((player.hasCock()?"Your ":"")+(player.hasCock() && player.gender != 3?"[cock] tingles as it slowly')
         if scope in ('Dungeons/HelDungeon', 'Places/TelAdre/Scylla'):
             s = s.replace('if(player.cockTotal() > 1) outputText("s");', '')
+        if scope == 'NPCs/SophieBimbo':
+            # Other branches still use this suffix in English.
+            a = s.index('function beNice():void')
+            b = s.index('function beRough():void', a)
+            s = s[:a] + s[a:b].replace('if(player.cockTotal() > 1) outputText("s");', '') + s[b:]
         if scope == 'Monsters/ImpScene':
             # The use and removal of the toy are two optional sentences,
             # not inventory operations. Describe it only when actually owned.

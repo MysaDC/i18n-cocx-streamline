@@ -614,13 +614,25 @@ def _sidebar(c, addhan):
 
 
 def _event_messages(s):
-    # The blowhole paragraph is optional. Translate its fragments before
-    # gainOrLosePerk() concatenates them into an otherwise unknown key.
-    start = s.index('player.gainOrLosePerk(PerkLib.AquaticAffinity,')
-    end = s.index(' || needNext;', start)
-    block = lexer.sub(lambda m: 'Han.tr(' + m[0] + ')' if m[0].startswith('"') and len(m[0]) > 2 else m[0],
-                      s[start:end])
-    s = s[:start] + block + s[end:]
+    # These gains concatenate different fragments according to the body.
+    # Resolve the individual clauses before gainOrLosePerk sees the result.
+    for key in ('AquaticAffinity', 'BullStrength'):
+        start = s.index('player.gainOrLosePerk(PerkLib.' + key + ',')
+        end = s.index(' || needNext;', start)
+        block = lexer.sub(lambda m: 'Han.tr(' + m[0] + ')' if m[0].startswith('"') and len(m[0]) > 2 else m[0],
+                          s[start:end])
+        s = s[:start] + block + s[end:]
+    # The awarder already prints the perk description after the message.
+    s = s.replace('forest. "+PerkLib.QueenOfTheFairies.desc()', 'forest. "')
+    placeholder = '"Information Noona informs: Go yell for Lia on missing text here."'
+    for key, gained, lost in (
+        ('Icerunner', '哪怕脚下积雪没膝，你也能稳稳踏过去。', '积雪又会拖慢你的脚步了。'),
+        ('Skywalk', '你试着向前一跃，蹄下的空气竟像实地一样托住了你。', '你再也无法踏着空气奔跑了。'),
+    ):
+        start = s.index('player.gainOrLosePerk(PerkLib.' + key + ',')
+        end = s.index(' || needNext;', start)
+        s = s[:start] + s[start:end].replace(placeholder + ', ' + placeholder,
+                                             f'"{gained}", "{lost}"') + s[end:]
     # The dream dialogue composes pronouns before outputText runs. Only
     # local display variables are involved, not the player's gender or race.
     s = s.replace(' + textA + Han.tr(" seeds")', ' + Han.tr(textA) + "的精液"')

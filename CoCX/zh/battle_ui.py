@@ -257,6 +257,8 @@ def _fury(name, text):
 def _combat_ui(text):
     # The skillId is also the save key. Localize only the preview of the slot.
     text = text.replace('+favSkills[i]+', '+Han.tr(Han.tr(favSkills[i],"combat"),"battleui")+')
+    text = text.replace('button(13).show("Manual Mode", function():void {',
+                        'button(13).show(manualMode ? "关闭手动编辑" : "开启手动编辑", function():void {')
     text = text.replace('"Claws", combat.clawsRend', '"撕裂爪击", combat.clawsRend')
     text = text.replace('"Arouse", combat.SingArouse', '"催情曲", combat.SingArouse')
     text = text.replace('"Poison", combat.baseelementalattacks', '"毒素", combat.baseelementalattacks')
@@ -267,10 +269,28 @@ def _combat_ui(text):
     for line in text.splitlines(keepends=True):
         if 'outputText(' in line:
             line = _specialize(line)
-            if 'skillId' in line:
-                line = line.replace('skillId', 'Han.tr(Han.tr(skillId,"combat"),"battleui")').replace('"\'.\\n"', '"”。\\n"')
         lines.append(line)
-    return ''.join(lines)
+    text = ''.join(lines)
+    # Only in manual mode does an ordinary click open the editing menu.
+    # The shortcuts are not available then, even if Shift is held down.
+    begin = text.index('outputText(', text.index('private function favManualMenu('))
+    end = text.index('menu();', begin)
+    text = text[:begin] + r'''outputText("<b>编辑常用栏</b>　" + Han.tr(Han.tr(skillId, "combat"), "battleui") + "\n\n");
+        if (i >= 0) outputText("已放在第 " + (i + 1) + " 格。移除只会腾出栏位，不会遗忘技能。");
+        else if (favCount == 0) outputText("没有常用栏位。请到「其他 → 快捷栏」分配栏位。");
+        else if (favSkills.indexOf(null) < 0) outputText("常用栏已满。请先移除一项，或到「其他 → 快捷栏」增加栏位。");
+        else outputText("选择「加入」会将此项放入常用栏第 " + (favSkills.indexOf(null) + 1) + " 格。");
+        outputText("\n\n「使用」会施放技能或打开对应菜单。\n第一行操作后可继续编辑；第二行操作后会关闭手动编辑，恢复点击即使用。");
+        ''' + text[end:]
+    for action in ('add to', 'remove from'):
+        message = f'Shift+click to {action} favourites'
+        src = rf'Han.tr("\n\n{message}","battleui")'
+        note = r'"\n\n手动编辑已开启，点击选择操作。"'
+        if action == 'add to':
+            note += r' : favSkills.indexOf(null) < 0 ? "\n\n常用栏没有空位。可在「其他 → 快捷栏」调整栏位。"'
+        text = re.sub(r'bd\.toolTipText \+= [^\n]*' + re.escape(message) + r'[^\n]*;',
+                      lambda m: f'bd.toolTipText += (manualMode ? {note} : {src});', text)
+    return text
 
 
 def _breaths(text):
