@@ -44,7 +44,7 @@ def _gameplay(s):
     s = s.replace('toggleXPBankingOn : toggleXPBankingOff);',
                   '''toggleXPBankingOn : toggleXPBankingOff).hint(flags[kFLAGS.EXP_BANKING] > 0 ?
                 "开启后，战斗经验可以继续累积，综合难度降低一级。" :
-                "关闭后，结算战斗经验时最多保留升级所需经验的 3 倍。已超出的经验也会被扣除。综合难度提高一级。");''')
+                "关闭后，综合难度提高一级。每次战斗结算时，累计经验最多保留升到下一级所需经验的 3 倍，原有经验超出的部分也会扣除。");''')
     s = s.replace('addButton(7, Han.tr("Hunger (On)","settings"), enableHungerModifierForReal);',
                   '''addButton(7, flags[kFLAGS.HUNGER_ENABLED] == 1 ? "仅保留饥饿" :
                 Han.tr("Hunger (On)","settings"), enableHungerModifierForReal);''')
@@ -53,10 +53,10 @@ def _gameplay(s):
                 .hint("同时关闭饥饿和写实模式。");''')
     s = s.replace('addButton(5, Han.tr("Gameplay(2)","settings"), settingsScreenGameSettings2);',
                   '''addButton(5, Han.tr("Gameplay(2)","settings"), settingsScreenGameSettings2)
-                .hint("调整调试、恶搞、降低择偶标准、只增不减、永久节日和属性加成算法。");''')
+                .hint("切换调试、恶搞、降低择偶标准、只增不减和永久节日模式，也可以分别选择力量、速度、智慧和智力的攻击加成算法。");''')
     s = s.replace('addButton(4, Han.tr("Controls","settings"), displayControls);',
                   '''addButton(4, Han.tr("Controls","settings"), displayControls)
-                .hint("自定义主键和备用键。要查看当前键位，请回主菜单打开「游戏指南」。");''')
+                .hint("为同一操作设置两个快捷键，按其中任意一个即可。主菜单的「游戏指南」会列出当前键位。");''')
     s = s.replace('Han.tr("Toggle Debug","settings"), toggleDebug)',
                   'Han.tr("Toggle Debug","settings") + (debug ? "·开" : "·关"), toggleDebug)')
     s = s.replace('Han.tr("Worms","settings"), toggleWormsMenu)',
@@ -196,6 +196,6 @@ def apply(c, patch, addhan, *, extras=True):
     addhan(p, s)
     p = c / 'classes/InputManager.as'
     s = re.sub(r'(?m)^(\s*)_mainText\.htmlText = .*Hit the key that you want to bind.*?;$',
-               r'\1_mainText.htmlText = "<b>请为「" + BindingPane.actionTitle(funcName) + "」按下新的" + (isPrimary ? "主键" : "备用键") + "。</b>";',
+               r'\1_mainText.htmlText = "<b>正在设置「" + BindingPane.actionTitle(funcName) + "」的" + (isPrimary ? "主键" : "备用键") + "，请按下想绑定的键。</b>";',
                p.read_text(encoding='utf-8-sig'))
     addhan(p, s)
