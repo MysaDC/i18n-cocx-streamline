@@ -73,7 +73,13 @@ def apply(c, patch, addhan):
     before, marker, camp = path.read_text(encoding='utf-8-sig').partition(
         'public function processJackFrostEvent():void')
     before = before.replace('outputText("they");', 'outputText("它们");')
-    camp = camp.replace('outputText("they");', 'outputText("她们");')
+    # The sled scene assumes every child is a daughter. A son can be
+    # present too; keep all other uses of she/they (including Ember) intact.
+    for word, boy, girl in (('she', '他', '她'), ('She', '他', '她'),
+                            ('They', '他们', '她们'), ('they', '他们', '她们')):
+        subject = f'Han.scene("{word}","Holidays")' if word != "they" else '"they"'
+        camp = camp.replace(f'outputText({subject});',
+                            f'outputText(flags[kFLAGS.MARBLE_BOYS] > 0 ? "{boy}" : "{girl}");')
     text = before + marker + camp
     for test in ('> 1', '== 1'):
         text = text.replace('if (player.cockTotal() ' + test + ') outputText("s");', '')

@@ -670,7 +670,40 @@ public function jojoFollowerMeditate(doClear:Boolean = true):void {'''),
     if (form == 3) outputText("面容英俊，下颌方正，胸膛平坦。他的阴茎长 " + Han.dimension(15) + "，正满怀期待地渗着前液，等你随意摆布。");
     ''' + source[end:])
 
+    # The request at breakfast and the postponed trip use the same timer.
+    trip = '.hint("Marble 会离营探亲，约 10 天后才会有消息。若正与她同睡，之后需要重新邀请。")'
+    patch('classes/Scenes/NPCs/MarblePurification.as',
+          (',"Go",marbleFamilyGo);', ',"Go",marbleFamilyGo)' + trip + ';'),
+          (',"Stay",stayHereAndDontGoGetYerSisterShesABitch);',
+           ',"Stay",stayHereAndDontGoGetYerSisterShesABitch).hint("暂缓探亲。之后可以在营地找 Marble 选择「回家探亲」。");'))
+
+    # Below four, timeChange increments the same counter twice per hour
+    # for purified Marble. Nursing and the milking stall reset it together.
     patch('classes/Scenes/NPCs/MarbleScene.as',
+          (', marblePurification.marbleFamilyGo);', ', marblePurification.marbleFamilyGo)' + trip + ';'),
+          (', marblePurification.nursingFromPureMarble);',
+           ''', marblePurification.nursingFromPureMarble)
+            .hint(flags[kFLAGS.MARBLE_TIME_SINCE_NURSED_IN_HOURS] < 4 ? marbleMilkWait()
+                : "直接喝奶，耗时 1 小时。可恢复 20% 生命，减轻 30 点疲劳，欲望 +15。与「挤奶」共用 2 小时的恢复期。");'''),
+          ('private function marbleTalkOverhaul():void {',
+           '''private function marbleMilkWait():String {
+    var left:int = Math.ceil((4 - flags[kFLAGS.MARBLE_TIME_SINCE_NURSED_IN_HOURS]) / 2);
+    return "还得等 " + left + " 小时才有足够的奶。";
+}
+
+private function marbleTalkOverhaul():void {'''),
+          (', milkMarble);',
+           ''', milkMarble).hint("陪 Marble 去 Whitney 的农场挤奶。"
+                + (flags[kFLAGS.MARBLE_PURIFICATION_STAGE] >= 5 ? "挤奶后得等她重新产奶，才能再选「喝奶」。" : ""));'''),
+          ('"Visit her later... maybe when she\'s horny enough and not milked for some time?");',
+           '''flags[kFLAGS.MARBLE_PURIFICATION_STAGE] >= 5 ? marbleMilkWait()
+            : "Marble 的欲望须达到 20，当前为 " + Math.floor(flags[kFLAGS.MARBLE_LUST]) + "。");'''),
+          (', gotMilk);', ', gotMilk).hint("取一瓶奶放进背包，不会重置「喝奶」和「挤奶」的等待时间。");'),
+          (', marbleGathered)', ', marbleGathered).hint("领取 Marble 找到的物品，耗时 5 分钟。")'),
+          ('"Marble doesn\'t have anything for you yet.");',
+           '''"Marble doesn't have anything for you yet." +
+                (player.hasStatusEffect(StatusEffects.MarbleItemCooldown)
+                    ? "还需 " + player.statusEffectv1(StatusEffects.MarbleItemCooldown) + " 小时，之后才有机会找到新礼物。" : ""));'''),
           # approxHeight is also used by the next dialogue branch. Do
           # not translate that variable until it reaches the text window.
           ('outputText(approxHeight + " ");',

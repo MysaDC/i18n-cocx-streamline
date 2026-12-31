@@ -77,14 +77,18 @@ public function part2TrollEncounterTrain():void {'''),
 def apply(c, patch, addhan, *, extras=True):
     hive_construction(patch)
     zenji_training(patch)
-    # Zenji's stored 15/24/32 represents half-inches. A refusal does not
-    # spend the selected item. The two separate tusk states use whole inches.
+    # The wedding line has a closing italic tag only. Keep the original
+    # lookup key intact and complete the span at the call site.
+    reply = r'"\"Ah! [name]... D-don’t stop…</i>\" Zenji moans.\n"'
     patch('classes/Scenes/NPCs/ZenjiScenes.as',
+          (reply, '"<i>" + ' + reply),
           ('"Nightwatch", loverZenjiNightWatch).hint("Toggle Zenji’s night watch on or off.");',
            'ZenjiNightWatch == 0 ? "Nightwatch" : "停止守夜", loverZenjiNightWatch)'
            '.hint(ZenjiNightWatch == 0 ? "Toggle Zenji’s night watch on or off." : "让 Zenji 夜里休息，不必再看守营地。");'),
           ('addButton(3, "Leave him", loverZenjiShowoffYesLeaveHim);',
            'addButton(3, "让他自理", loverZenjiShowoffYesLeaveHim);'),
+          # Stored lengths are in half-inches; the two tusk states use
+          # whole inches. A refusal does not spend the selected item.
           ('public function loverZenjiGiveItem():void {',
            r'''private function zenjiGiftSize(grow:Boolean, tusks:Boolean):String {
             var current:Number = tusks ? player.statusEffectv4(StatusEffects.ZenjiModificationsList)
