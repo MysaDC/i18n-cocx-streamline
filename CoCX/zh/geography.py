@@ -123,22 +123,79 @@ def _area_labels(c, addhan):
         title = {'Lactoblasters': '"喷乳枪零件"', 'Derpnade Launcher': '"呆瓜榴弹炮零件"'}.get(key, m[1])
         return title + f', hint: Han.keyHint("{key}")'
 
+    # Some v3 nodes share a label (and even a name) but have different
+    # callbacks. Keep the encounter ID intact and disambiguate only the
+    # revealed title. Static item uses come from the inventory glossary.
+    variants = {
+        'Plains': {'gnollSpearThrowerScene.gnoll2Encounter': '豺狼人投矛手'},
+        'Mountain': {'lightelfScene.introLightELfScout': '光明精灵斥候',
+                     'lightelfScene.introLightELfSlaver': '光明精灵捕奴者'},
+        'HighMountains': {'lightelfScene.introLightELfRanger': '光明精灵游侠',
+                          'lightelfScene.introLightELfSniper': '光明精灵狙击手'},
+        'Caves': {'darkelfScene.introDarkELfScout': '黑暗精灵斥候',
+                  'darkelfScene.introDarkELfSlaver': '黑暗精灵捕奴者'},
+    }
+    uses = {
+        'BattlefieldBoundary': {'MGSFRPill': 'MGSFRP', 'LGSFRPill': 'LGSFRP',
+                                'Dil.ARC': 'D_ARCON', 'V.D.ARC': 'VDARCON'},
+        'Beach': {'Orca Sunscreen': 'OrcaSun'},
+        'BlightRidge': {'Imp Food': 'ImpFood'},
+        'Bog': {'Frog Mucus': 'F.Mucus'},
+        'Caves': {'Ebonbloom': 'Ebonblo', 'M. Crystal': 'MethirC', 'Eyedrops': 'EyeDrop'},
+        'DefiledRavine': {'Imp Food': 'ImpFood'},
+        'Desert': {'Cake': 'HDewCake', 'Date': 'JackalD', 'Berry': 'DesertB'},
+        'Forest': {'HealingHerb': 'HealHerb', 'Snakebane': 'SnakFlowr', 'Ginseng': 'Ginseng',
+                   'Truffle': 'PigTruf', 'Chitin': 'B.Chitn', 'Heal Pill': 'H. Pill',
+                   'HornedFruit': 'HornFru', 'Strange Flower': 'StrFlow'},
+        'GlacialRift': {'Snow Flower': 'SnowFlo', 'Red Spider Lily': 'RSLily'},
+        'Lake': {'Equinum': 'Equinum', 'W.Fruit': 'W.Fruit'},
+        'Tundra': {'Fafnir Tear': 'F.Tear'},
+        'VolcanicCrag': {'Drake Heart': 'DrakHrt', 'Ember Flower': 'Ember.F'},
+    }
+
     # Specific choices are visible only after full identification. Do not
     # expose them through the generic category or unrevealed node hints.
     notes = {
         'Boat': {'Row': '划船 1 小时，之后可继续探索。', 'Fishing': '花 15 分钟钓一条鲜鱼。'},
-        'Lake': {'Boat': '发现小船后，本次探索结束。花 1 小时回营，之后从「探索 → 小船」出发。'},
-        'Beach': {'New Area': '发现海船，解锁「近海」。耗时 2 小时，之后可继续探索。'},
+        'Lake': {'walk': '沿湖散步 30 分钟。腐化值超过 30、欲望超过上限的 60% 或性欲超过上限的 40% 时，欲望会上升；否则可锻炼智力。',
+                 'Eggs': '选择一种光，改变腹中蛋的颜色。也可选择逃跑，保留原来的颜色。',
+                 'Boat': '发现小船后，本次探索结束。花 1 小时回营，之后从「探索 → 小船」出发。'},
+        'Beach': {'Walk': '在沙滩上跋涉 30 分钟，有机会锻炼力量或体质。只有低于 100 的属性才会提升。',
+                  'New Area': '发现海船，解锁「近海」。耗时 2 小时，之后可继续探索。'},
         'Forest': {'Root': '你已看清露出地面的树根，可以直接跨过去，避免受伤。'},
         'Ocean': {'Fishing': '花 15 分钟钓一条鲜鱼。', 'Walk': '划船 30 分钟，有机会锻炼力量或速度。',
                   'New Area': '发现远洋航路。耗时 2 小时，之后可继续探索。'},
-        'Desert': {'Chest': '把储物箱搬回营地，最多增加 6 格储物空间（上限 16 格）。本次探索到此结束。',
+        'Desert': {'Walk': '在流沙中跋涉 30 分钟，有机会锻炼力量或体质。',
+                   'New Area': '解锁沙漠腹地。耗时 2 小时，之后可继续探索。',
+                   'Nails': '用木匠工具箱从废墟里撬下钉子。智力、力量、体质和速度越高，可能找回的钉子越多。',
+                   'W. Staff': '去失火的图书馆拾取巫师法杖。',
+                   'Chest': '把储物箱搬回营地，最多增加 6 格储物空间（上限 16 格）。本次探索到此结束。',
                    'Ruins': '搜寻埋在沙里的宝箱，可找到 150～199 颗宝石。'},
-        'Bog': {'M. Chest': '取出箱里的宝石，把箱子搬回营地，最多增加 4 格储物空间（上限 16 格）。'},
-        'GlacialRift': {'Chest': '首次找到华丽的箱子最多可增加 4 格储物空间（上限 16 格）。之后再来，能找到宝石或石料。'},
-        'BattlefieldBoundary': {'Scrap': '回收 2～3 块金属片，直接存入营地。'},
-        'BattlefieldOuter': {'Scrap': '回收 3～5 块金属片，直接存入营地。'},
+        'Bog': {'M. Chest': '取出箱里的 350～499 颗宝石，把箱子搬回营地，最多增加 4 格储物空间（上限 16 格）。'},
+        'GlacialRift': {'Loot': '从雪地里拾取冰锥或神赐蜜酒，各有一半的几率。',
+                        'Chest': '首次找到华丽的箱子可得 400～799 颗宝石，最多增加 4 格储物空间（上限 16 格）。之后再来可得 40～199 颗宝石或 10～30 份石料（不超过库存上限）。'},
+        'BattlefieldBoundary': {'Scrap': '回收 2～3 块金属片，直接存入营地。',
+                                'New Area': '解锁战场外围。耗时 1 小时，之后可继续探索。',
+                                'Dead cultivators': '搜寻修士留下的乾坤袋。B1、B2、B3 各有三分之一的几率。',
+                                'Dead demons': '拾取 250～300 颗宝石和一枚魂晶。初始为劣质，角色达到 25、50、75 级时依次升为普通、优质、极品。'},
+        'BattlefieldOuter': {'Scrap': '回收 3～5 块金属片，直接存入营地。',
+                             'Gigant Mech': '检查机甲残骸。需要女儿们的工坊才能把机甲运走。',
+                             'Dead cultivators': '搜寻修士留下的乾坤袋。A2 的几率为 50%，A3 和 B1 各为 25%。',
+                             'Dead demons': '拾取 300～400 颗宝石和一枚魂晶。初始为普通，角色达到 35、70 级时依次升为优质、极品。'},
+        'BlightRidge': {'New Area': '抵达峡谷入口。选择「进谷探索」才会解锁亵渎峡谷，耗时 1 小时。',
+                        'Walk': '在枯萎山脊散步 30 分钟，性欲会略有上升。'},
+        'DefiledRavine': {'Walk': '在亵渎峡谷散步 30 分钟，性欲会比在枯萎山脊时涨得更多。'},
+        'Swamp': {'New Area': '解锁泥沼。耗时 1 小时，之后可继续探索。'},
+        'Ashlands': {'New Area': '解锁火山峭壁外围。耗时 2 小时，之后可继续探索。'},
+        'Tundra': {'New Area': '解锁冰川裂隙外围。耗时 2 小时，之后可继续探索。',
+                   'coal coll': '帮忙筹备冬日庆典。接下委托后，带 10 块煤回冻原交给半人鹿姑娘。'},
+        'VolcanicCrag': {'Walk': '在火山峭壁行走 30 分钟，锻炼速度。'},
+        'Mountain': {'Hike': '远足 30 分钟，锻炼体质和速度。腐化值达到 90 时，性欲和欲望也会上升。'},
+        'Plains': {'L.Wooden Bow': '查看遗落的巨弓。可以直接离开。拿起它会受到诅咒，强制替换当前远程武器。'},
     }
+    for area in ('Ashlands', 'Caves', 'Cliffs', 'GlacialRift', 'LightlessReach', 'Tundra'):
+        notes.setdefault(area, {})['Walk'] = '徒步探索 30 分钟，锻炼体质。'
+
     root = c / 'classes/Scenes'
     for path in [*root.glob('Areas/*.as'), root / 'Places/Boat.as']:
         source = path.read_text('utf-8-sig')
@@ -154,9 +211,30 @@ def _area_labels(c, addhan):
             mine = f'Han.scene("Mine","Areas/{path.stem}")'
             prompt = f'Han.scene("Do you wish to mine it?","Areas/{path.stem}")'
             text = text.replace(mine + ',', mine + ', hint: ' + prompt + ',')
-        for original, note in notes.get(path.stem, {}).items():
-            field = rf'''(\blabel\s*:\s*Han\.scene\(["']{re.escape(original)}["'],"(?:Areas|Places)/\w+"\))'''
-            text = re.sub(field, rf'\1, hint: "{note}"', text)
+        for callback, title in variants.get(path.stem, {}).items():
+            field = (r'(\blabel\s*:\s*)Han\.scene\("(?:Light Elf|Dark Elf|Gnoll)","Areas/\w+"\)'
+                     rf'(?=,[^}}]*?\b{re.escape(callback)}\b)')
+            text = re.sub(field, rf'\1"{title}"', text)
+        if path.stem == 'Plains':
+            for callback, title, item in [('findOviElix', '催卵灵药', 'OviElix'),
+                                          ('findKangaFruit', '袋鼠果', 'KangaFt')]:
+                field = rf'Han\.scene\("Items","Areas/Plains"\)(?=,[^}}]*?\b{callback}\b)'
+                text = re.sub(field, f'"{title}", hint: Han.tr("{item}","usehint")', text)
+        if path.stem == 'Lake':
+            text = text.replace('call: walkAroundLake', 'label: "湖边快走", hint: "沿湖快走 30 分钟，锻炼速度。", call: walkAroundLake')
+        if path.stem == 'Forest':
+            for callback, note in [('forestWalkFn', '在林间散步 30 分钟，锻炼体质。腐化值低于 80 时还能锻炼智力，否则性欲和欲望会上升。'),
+                                   ('deepwoodsWalkFn', '在幽林散步 30 分钟，锻炼体质和智力。')]:
+                text = re.sub(rf'\bcall\s*:\s*{callback}\b', f'hint: "{note}", call: {callback}', text)
+        if path.stem == 'Desert':
+            text = re.sub(r'\bcall\s*:\s*mirageDesert\b', 'hint: "追逐幻影，耗时 15 分钟，欲望降低 15 点。", call: mirageDesert', text)
+
+        hints = {key: f'"{note}"' for key, note in notes.get(path.stem, {}).items()}
+        for key, item in uses.get(path.stem, {}).items():
+            hints[key] = f'Han.tr("{item}","usehint")'
+        for original, hint in hints.items():
+            field = rf"""(\blabel\s*:\s*Han\.scene\(["']{re.escape(original)}["'],"(?:Areas|Places)/\w+"\))"""
+            text = re.sub(field, rf'\1, hint: {hint}', text)
         if text != source:
             addhan(path, text)
 
@@ -274,6 +352,94 @@ def _dungeon_hints(menu, source, patch):
     return menu
 
 
+def _town_shops(c, addhan):
+    path = c / 'classes/Scenes/Places/TelAdre.as'
+    text = path.read_text('utf-8-sig')
+
+    def button_hint(source, callback, hint):
+        field = rf'(\baddButton\(\d+,\s*Han\.scene\("[^"]+","Places/TelAdre"\), {re.escape(callback)}\));'
+        return re.sub(field, rf'\1.hint({hint});', source)
+
+    for callback, note in [
+        ('armorShops', '逛铁匠铺、裁缝店、武器店、珠宝店和穿孔工作室。这里还有木匠铺、奇货铺和枪械店。'),
+        ('oswaldPawn', '向 Oswald 出售背包物品，卖出后不能赎回。要扩充背包，请选「杂项」。'),
+        ('bakeryScene.bakeryuuuuuu', '购买面包、饮品和会引起变异的果蔬。'),
+        ('carpentryShopEntry', '买卖钉子、木材和石料。想在营地动工，可先花 200 颗宝石买木匠工具箱。'),
+        ('buyCarrotFromOswald', '立即花 500 颗宝石买下胡萝卜。'),
+    ]:
+        text = button_hint(text, callback, f'"{note}"')
+
+    # Oswald uses the live merchant menu, not the old paged pawn screen.
+    # Opening it establishes the price but does not sell anything.
+    begin = text.index('private function oswaldPawnMenuNew()')
+    end = text.index('merchantMenu.onShow', begin)
+    pawn = re.sub(r'outputText\(Han\.scene\("Thanks to a little magic[^\n]+', '', text[begin:end])
+    text = text[:begin] + pawn + r"""outputText(merchantMenu.playerSellFactor == 1 ?
+        "Oswald 愿意按原价收购你的物品。" : "Oswald 按半价收购，每件单独抹去不足 1 颗宝石的零头。");
+    outputText("售出后不能赎回。");
+    """ + text[end:]
+
+    # Copy the pure slot calculation with the proposed size instead of
+    # changing the key item to preview the Strong Back bonuses.
+    inventory = (c / 'classes/Scenes/Inventory.as').read_text('utf-8-sig')
+    start = inventory.index('public function getMaxSlots()')
+    slots = inventory[inventory.index('var slots:int =', start):inventory.index('return slots;', start)]
+    slots = slots.replace('if (player.hasKeyItem("Backpack") >= 0) slots += player.keyItemvX("Backpack", 1);',
+                          'slots += size;')
+    marker = 'private function buyBackpack():void {'
+    text = text.replace(marker, 'private function packCapacity(size:int):int {\n    ' + slots +
+                        'return slots;\n}\n\n' + marker)
+    for title, size in [('Small', 2), ('Medium', 4)]:
+        text = re.sub(rf'(outputText\(Han\.scene\("\\n{title}: [^"]+","Places/TelAdre"\))\);',
+                      rf'\1 + "　实际容量：" + packCapacity({size}) + " 格");', text)
+    menu = text.index('menu();', text.index(marker))
+    current = r'outputText("\n\n当前容量：" + inventory.getMaxSlots() + " 格　持有宝石：" + player.gems + " 颗");'
+    text = text[:menu] + current + '\n\t' + text[menu:]
+
+    shortfall = 'Han.scene("You count out your gems and realize it\'s beyond your price range.","Places/TelAdre")'
+    text = text.replace(shortfall, shortfall + ' + "还差 " + (price - player.gems) + " 颗宝石。"')
+
+    # A purchase must be affordable in full before the excess is refunded.
+    # Wood and stone stack the two sale bonuses, nails do not. Read the
+    # actual unit rates and caps from the six settlement callbacks.
+    helpers = [r"""private function materialOffer(name:String, stock:Number, cap:Number,
+        count:int, price:int, buying:Boolean):String {
+    var total:Number = count * price;
+    var result:String = name + "库存：" + stock + " / " + cap + "　单价：" + price + " 颗宝石";
+    if (!buying) return result + "\n本批可得 " + total + " 颗宝石，售后剩余 " + (stock - count) + "。";
+    result += "\n需先支付 " + total + " 颗宝石。";
+    if (player.gems < total) return result + "还差 " + (total - player.gems) + " 颗。";
+    var excess:Number = Math.max(0, stock + count - cap);
+    if (excess > 0) result += "超出上限的部分会退回 " + (excess * price) + " 颗宝石。";
+    return result + "\n入库后：" + (stock + count - excess) + " / " + cap + "　实付：" + ((count - excess) * price) + " 颗宝石。";
+}"""]
+    for material, title in [('Nails', '钉子'), ('Wood', '木材'), ('Stone', '石料')]:
+        name = 'Stones' if material == 'Stone' else material
+        stock = f'CampStatsAndResources.{name}Resc'
+        cap = f'SceneLib.campUpgrades.checkMaterialsCap{name}()'
+        begin = text.index('private function carpentryShopBuy' + material + 'Yes()')
+        price = re.search(r'player.gems -= \(\w+ \* (\d+)\)', text[begin:])[1]
+        begin = text.index('private function carpentryShopSell' + material + 'Yes()')
+        start = text.index('var ', begin)
+        credit = text.index('player.gems += ', start)
+        calculations = text[start:credit].strip()
+        payout = text[credit + len('player.gems += '):text.index(';', credit)]
+        calculations = calculations.replace(f'= {material.lower()};', '= 1;')
+        helpers.append(f'private function rate{material}():Number {{\n'
+                       f'    {calculations}\n    return {payout};\n}}')
+        for action, unit, buying in [('Buy', price, 'true'), ('Sell', 'rate' + material + '()', 'false')]:
+            callback = 'carpentryShop' + action + material
+            field = rf'(, {callback}Amount, (\d+|{re.escape(stock)})\));'
+            text = re.sub(field, rf'\1.hint(materialOffer("{title}", {stock}, {cap}, \2, {unit}, {buying}));', text)
+            summary = f'"{title}库存：" + {stock} + " / " + {cap} + "　单价：" + {unit} + " 颗宝石。"'
+            if callback == 'carpentryShopBuyNails':
+                summary = 'player.hasKeyItem("Carpenter\'s Toolbox") < 0 ? "先买木匠工具箱才能买钉子。" : ' + summary
+            text = button_hint(text, callback, summary)
+    marker = 'public function carpentryShopInside():void {'
+    text = text.replace(marker, '\n\n'.join(helpers) + '\n\n' + marker)
+    addhan(path, text)
+
+
 def _island_services(patch):
     # Meals share a single status. The first hour elapses when dining;
     # subsequent visits replace the previous course and its resistances.
@@ -386,6 +552,27 @@ def _explore(s):
     s = s.replace('pocketwatchdiscoveryYes, Han.scene("Req. something \'super\'.","Exploration"), player.superPerkPoints > 0);',
                   'pocketwatchdiscoveryYes, Han.scene("Req. something \'super\'.","Exploration"), player.superPerkPoints > 0, '
                   '"献出 1 点超级特质点，获得怀表。在营地可用它合并特质。\\n剩余点数：" + player.superPerkPoints + " → " + (player.superPerkPoints-1));')
+    # The unlabelled world nodes get their title from the encounter
+    # name. Only add the clue to the full reveal, leaving that ID alone.
+    for callback, note in [
+        ('SceneLib.alvinaFollower.alvinaFirstEncounter', '接近那位身穿长袍的黑发女子。见过她后，再到「探索」里寻找湖畔和森林外围。'),
+        ('discoverHXD', '在「地点」菜单解锁河心岛，结束本次探索，花 2 小时返回营地。'),
+        ('SceneLib.telAdre.discoverTelAdre', '到城门接受检查。若有 Exgartuan 寄宿，或腐化值减去腐化耐受后仍达 70，须有「虚假之光」才能进城。'),
+        ('SceneLib.bazaar.findBazaar', '腐化值与腐化耐受之和达到 33，守门人就会放行。否则得打赢他才能进集市。'),
+        ('hiddencavediscovery', '发现隐秘洞窟，随后直接进入地下城。'),
+        ('pocketwatchdiscovery', '献出 1 点超级特质点即可拿走怀表，用来在营地合并特质。也可以放弃。'),
+        ('SceneLib.lake.discover', '解锁湖畔，耗时 1 小时。再去湖畔寻找小船和农场。'),
+        ('SceneLib.forest.discoverOuter', '解锁森林外围，耗时 1 小时。可从那里继续前往森林深处。'),
+        ('SceneLib.desert.discoverOuter', '解锁沙漠外围，耗时 1 小时。可从那里前往沙漠腹地。沙漠外围探索次数超过 10 次后，还有机会发现沙漠洞窟。'),
+        ('SceneLib.battlefiledboundary.discover', '解锁战场边缘，耗时 1 小时。可从那里继续前往战场外围。'),
+        ('SceneLib.mountain.discoverHills', '解锁丘陵，耗时 30 分钟。可从那里前往低山。打听到恶魔工厂的消息后，再来丘陵寻找入口。'),
+        ('SceneLib.plains.discover', '解锁平原，耗时 1 小时。白天可去平原寻找奥卡村。'),
+        ('SceneLib.swamp.discover', '解锁沼泽，耗时 2 小时。可从那里继续前往泥沼。'),
+        ('SceneLib.blightridge.discover', '解锁枯萎山脊，耗时 1 小时。可从那里寻找亵渎峡谷和欲望之巢。'),
+        ('SceneLib.beach.discover', '解锁海滩，耗时 2 小时。再去海滩找船，就能出海。'),
+        ('SceneLib.caves.discover', '解锁洞穴，耗时 2 小时。可从那里寻找隧道、冻原和灰烬荒原。'),
+    ]:
+        s = re.sub(rf'\bcall\s*:\s*{re.escape(callback)}\b', f'hint: "{note}", call: {callback}', s)
     # The improved true golem reuses the basic golem's short label.
     s = re.sub(r'(label: Han\.scene\("Improved True Golem","Exploration"\),\s*shortLabel: )'
                r'Han\.scene\("Golem VI","Exploration"\)', r'\1"魔像Ⅶ"', s)
@@ -717,6 +904,7 @@ def apply(c, patch, addhan, *, extras=True):
     menu = _dungeon_hints(menu, s, patch)
     addhan(p, s[:first] + menu + s[last:])
     _island_services(patch)
+    _town_shops(c, addhan)
     p = c / 'classes/Scenes/Exploration.as'
     exploration = p.read_text('utf-8-sig')
     if extras:
