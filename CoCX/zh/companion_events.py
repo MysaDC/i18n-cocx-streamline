@@ -650,12 +650,23 @@ public function jojoFollowerMeditate(doClear:Boolean = true):void {'''),
           ('addButton(0,"Talk",talkToEtnaDaughter);',
            'addButton(0,"Talk",talkToEtnaDaughter).hint("问问她今天做了什么。日常话题随机出现，可能解锁守夜。");'))
 
+    # navigation._party labels the active callbacks. The disabled buttons
+    # have no callback, but the same positions still mean join or leave.
+    for scene, label in (('GhoulishVampireServant', 'Team'), ('TyrantiaFollower', 'JoinMe')):
+        patch(f'classes/Scenes/NPCs/{scene}.as', *(
+            (f'addButtonDisabled({index}, "{label} ({slot})",',
+             f'addButtonDisabled({index}, "{action}·{slot}号位",')
+            for index, slot, action in ((0, 1, '入队'), (5, 1, '离队'), (1, 2, '入队'), (6, 2, '离队'))
+        ))
+
     # Name the next action rather than showing the same guard toggle both ways.
     patch('classes/Scenes/NPCs/GhoulishVampireServant.as',
           ("""addButton(2, "Guard Camp", ghoulishVampireServantMainGuardCamp).hint("Set to 'defend / not defend' the camp.");""",
            """var onGuard:Boolean = player.statusEffectv1(StatusEffects.Familiar) != 0;
-    addButton(2, onGuard ? "停止守卫" : "守卫营地", ghoulishVampireServantMainGuardCamp)
-        .hint("让" + flags[kFLAGS.GHOULISH_VAMPIRE_SERVANT_NAME] + (onGuard ? "结束值守。" : "开始守卫营地。"));"""))
+    addButton(2, onGuard ? "停止守夜" : "开始守夜", ghoulishVampireServantMainGuardCamp)
+        .hint("让 " + flags[kFLAGS.GHOULISH_VAMPIRE_SERVANT_NAME] + (onGuard ? " 休息，不必再守夜。" : " 夜里守卫营地。"));"""),
+          ('addButton(5, "Team", ghoulishVampireServantHenchmanOption);',
+           'addButton(5, "Team", ghoulishVampireServantHenchmanOption).hint("安排 " + flags[kFLAGS.GHOULISH_VAMPIRE_SERVANT_NAME] + " 随队出战或留在营地。");'))
 
     # The English sentence spans six output calls and interleaves several
     # gender-specific pronouns. Read the same stored form once for the page.
