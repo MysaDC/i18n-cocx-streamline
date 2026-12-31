@@ -74,7 +74,82 @@ public function part2TrollEncounterTrain():void {'''),
     patch('classes/Scenes/NPCs/ZenjiScenes.as', *hints)
 
 
+def neisa_pay(patch):
+    # The counter advances at midnight. Neisa collects at 06:00, but the
+    # camp button can settle the same invoice earlier, even on the last day.
+    patch('classes/Scenes/NPCs/NeisaFollower.as',
+          ('public function neisaCampMenu():void {',
+           '''private function neisaDue():Number {
+        var stage:Number = flags[kFLAGS.NEISA_FOLLOWER];
+        return neisaMPA() + (stage == 17 ? 3 : stage == 16 ? 2 : stage == 15 ? 1 : 0);
+    }
+    public function neisaCampMenu():void {'''),
+          ('addButton(0, "Appearance", neisaAppearance)',
+           r'''var stage:Number = flags[kFLAGS.NEISA_FOLLOWER];
+    var due:Number = neisaDue();
+    var balance:Number = flags[kFLAGS.SPIRIT_STONES];
+    outputText("好感度：" + flags[kFLAGS.NEISA_AFFECTION] + "　每周工钱：" + neisaMPA() + " 块灵石。"
+        + (stage < 14 ? "距离发薪日还有 " + (14 - stage) + " 天。到期当天早上 6 点结算。" :
+            "\n本次应付 " + due + " 块灵石，现有 " + balance + " 块。"
+            + (balance < due ? "还差 " + (due - balance) + " 块。" : "")
+            + (stage == 17 ? "这次再付不清，Neisa 就会离队回客栈。" : "逾期每过一晚加收 1 块。")));
+    addButton(0, "Appearance", neisaAppearance)'''),
+          ('"Pay Neisa due payment (make sure to not lack spirit stones for it)"',
+           '"Pay Neisa due payment (make sure to not lack spirit stones for it)" + "应付 " + due + " 块灵石。耗时 5 分钟。"'),
+          ('outputText("You pay the spirit stone you owe Neisa as she comes over to collect.',
+           r'''outputText("支付 " + neisaDue() + " 块灵石，还剩 " + (flags[kFLAGS.SPIRIT_STONES] - neisaDue()) + " 块。\n");
+        outputText("You pay the spirit stone you owe Neisa as she comes over to collect.'''))
+
+
+def phylla_supplies(c, patch):
+    # Copy only the deterministic colony thresholds. Opening the menu
+    # must never roll for gems or advance either daily counter.
+    path = 'classes/Scenes/NPCs/PhyllaScene.as'
+    source = (c / path).read_text(encoding='utf-8-sig')
+    gem_start = source.index('var kidsMod:int = 0;')
+    gem_steps = source[gem_start:source.index('//Success', gem_start)]
+    stone_steps = source[source.index('var kidsMod2:int = 0;'):source.index('var stones:int = 3 + rand(7)')]
+    patch(path,
+          ('addButton(5, "Find Gems", phyllaDigsForGems);',
+           gem_steps + stone_steps + '''
+            var room:Number = Math.max(0, SceneLib.campUpgrades.checkMaterialsCapStones() - CampStatsAndResources.StonesResc);
+            outputText("\\n\\n蚁群：" + flags[kFLAGS.ANT_KIDS] + " / " + (250 * (1 + flags[kFLAGS.ANTHILL_EXPANSION]))
+                + "　石料还能存 " + room + " 块。");
+            addButton(5, "Find Gems", phyllaDigsForGems).hint(flags[kFLAGS.PHYLLA_GEMS_HUNTED_TODAY] == 0
+                ? "耗时 10 分钟。有 " + ((9 + kidsMod) * 5) + "% 的几率找到 " + (10 + kidsMod * 2)
+                    + "～" + (19 + kidsMod * 2) + " 颗宝石。每天只能尝试一次。"
+                : "今天已经找过了。再问也要花 10 分钟，明天再来吧。");'''),
+          ('addButton(6, "Take Stones", phyllaStones);',
+           '''addButton(6, "Take Stones", phyllaStones).hint("每次耗时 10 分钟，可取 "
+                + (3 + kidsMod2 * 5) + "～" + (9 + kidsMod2 * 5) + " 块石料。"
+                + (room == 0 ? "仓库已满，无法入库。" : room < 9 + kidsMod2 * 5 ? "超出容量的部分无法入库。" : ""));'''),
+          ('CampStatsAndResources.StonesResc += stones;',
+           '''var stored:Number = Math.max(0, Math.min(stones,
+                SceneLib.campUpgrades.checkMaterialsCapStones() - CampStatsAndResources.StonesResc));
+            CampStatsAndResources.StonesResc += stones;'''),
+          (r'outputText("\n\nYou gain " + stones + " stones.");',
+           r'''outputText("\n\n取到 " + stones + " 块石料，已入库 " + stored + " 块。");'''))
+
+
+def michiko_appraisal(patch):
+    # The fee applies to one occupied inventory slot, not to each unit.
+    patch('classes/Scenes/NPCs/Michiko.as',
+          ('if (items.length > 1) {',
+           r'''outputText("\n待鉴定：" + items.length + " 格　全部鉴定：" + (items.length * 100)
+            + " 颗宝石　现有：" + player.gems + " 颗");
+        if (items.length > 1) {'''),
+          ('player.gems -= 100;',
+           r'''player.gems -= 100;
+        outputText("\n\n鉴定费：100 颗宝石。还剩 " + player.gems + " 颗。");'''),
+          ('player.gems -= items.length*100;',
+           r'''player.gems -= items.length*100;
+        outputText("\n\n已鉴定 " + items.length + " 格物品，花费 " + (items.length * 100) + " 颗宝石。还剩 " + player.gems + " 颗。");'''))
+
+
 def apply(c, patch, addhan, *, extras=True):
+    michiko_appraisal(patch)
+    phylla_supplies(c, patch)
+    neisa_pay(patch)
     hive_construction(patch)
     zenji_training(patch)
     # The wedding line has a closing italic tag only. Keep the original
