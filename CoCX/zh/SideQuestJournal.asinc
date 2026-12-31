@@ -61,8 +61,8 @@
     // the stairs to floor five are separate steps in the original game.
     private function riverObjectives():String {
         var progress:Number = flags[kFLAGS.RIVER_DUNGEON_FLOORS_PROGRESS];
-        if (flags[kFLAGS.NEISA_FOLLOWER] == 0) return "到河心岛的地下城入口问问守卫。";
-        if (flags[kFLAGS.NEISA_FOLLOWER] < 3) return "到河心岛的东游客栈找持盾少女 Neisa，和她组队进入地下城。";
+        if (flags[kFLAGS.NEISA_FOLLOWER] == 0) return "到河心岛选择「河流地下城」，先向洞口的守卫打听入内条件。";
+        if (flags[kFLAGS.NEISA_FOLLOWER] < 3) return "到河心岛的「东游客栈」找 Neisa 组队。初次见面选「持盾少女」，之前谢绝过她就选「Neisa」。答应雇用她后会立即进入地下城。";
         if (progress < 2) {
             if (progress == 0) return "一层 A 区和 B 区各有一尊魔像守卫，都在分区北端。";
             return flags[kFLAGS.AETHER_SINISTER_EVO] < 1 ?

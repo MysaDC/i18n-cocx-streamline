@@ -3,24 +3,24 @@
         if (DemonLab.MainAreaComplete < 3) {
             goals.push("由南向北打通舞厅（" + DemonLab.MainAreaComplete + " / 3）");
         }
-        if (DemonLab.DridersState < 2) goals.push("在暴君实验室击败暴君，解救蛛人");
-        if (DemonLab.FSpreaderState < 1) goals.push("从舞厅中央向西，处理播火者实验室的危机");
-        else if (DemonLab.FSpreaderState == 1) goals.push("调查舞厅北端的避难室大门");
-        if (DemonLab.NightwalkerLabstate < 2) goals.push("击败夜行者");
+        if (DemonLab.DridersState < 2) goals.push("从舞厅南侧向西进暴君实验室，下楼穿过蛛人监牢，向北击败暴君并解救蛛人");
+        if (DemonLab.FSpreaderState < 1) goals.push("从舞厅中央向西进播火者实验室，击败龙魔群");
+        else if (DemonLab.FSpreaderState == 1) goals.push("从舞厅北侧向北，调查避难室大门");
+        if (DemonLab.NightwalkerLabstate < 2) goals.push("从舞厅北侧向东进夜行者实验室，选择「上楼」迎战夜行者");
         if (player.hasKeyItem("Map to the Lethice’s Fortress") < 0)
-            goals.push("从避难室的书桌上取得「Lethice 要塞地图」");
-        return "。还需" + goals.join("、") + "。";
+            goals.push("从舞厅北侧向北进避难室，调查「书桌」取得「魔后要塞地图」");
+        return "。尚待完成：" + goals.join("；") + "。";
     }
 
     private function keepObjectives():String {
         var goals:Array = [];
         if (flags[kFLAGS.D3_MIRRORS_SHATTERED] <= 0 && flags[kFLAGS.D3_JEAN_CLAUDE_DEFEATED] <= 0)
-            goals.push("在蛇怪洞窟击败镜魔或蛇怪首领（二选一）");
+            goals.push("击败镜魔或蛇怪王 Jean-Claude（二选一）。前厅东边是镜室，调查「墨镜」即可迎战镜魔。前厅北边是蛇怪出没的喜鹊大厅");
         if (flags[kFLAGS.D3_GARDENER_DEFEATED] <= 0) goals.push("击败西南步道的魅魔园丁");
         if (flags[kFLAGS.D3_CENTAUR_DEFEATED] <= 0) goals.push("击败东北庭院的双性半人马");
         if (flags[kFLAGS.LETHICE_DEFEATED] <= 0) {
-            if (flags[kFLAGS.D3_STATUE_DEFEATED] <= 0) goals.push("击败庭院广场的活雕像");
-            goals.push("前往王座厅击败魔后 Lethice");
+            if (flags[kFLAGS.D3_STATUE_DEFEATED] <= 0) goals.push("从西步道向东或从东步道向西，进入庭院广场击败活雕像");
+            goals.push("从北庭院向北进入王座厅，击败魔后 Lethice");
         }
-        return "。还需" + goals.join("、") + "。";
+        return "。尚待完成：" + goals.join("；") + "。";
     }

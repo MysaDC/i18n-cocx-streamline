@@ -678,11 +678,11 @@ def _quest_journal(c, patch, addhan):
            '\n\t\t\tif (riverHint) outputText("\\n" + riverHint);'),
           ('outputText(Han.scene("\\n<b>End of Reign:</b> ","Questlog"));',
            '''if (flags[kFLAGS.DEMON_LABORATORY_DISCOVERED] == 0 && player.hasKeyItem("Zetaz's Map") >= 0)
-                outputText("。带着 Zetaz 的地图探索「山地」。");
+                outputText("。带着「Zetaz 的地图」探索「山地」，找到入口后就能从「地点」前往恶魔实验室。");
             outputText(Han.scene("\\n<b>End of Reign:</b> ","Questlog"));'''),
           ('outputText(Han.scene("\\n\\n<u><b>Side Quests</b></u>\\n","Questlog"));',
            '''if (flags[kFLAGS.D3_DISCOVERED] == 0 && player.hasKeyItem("Map to the Lethice’s Fortress") >= 0)
-                outputText("。带着「Lethice 要塞地图」探索「高山」。");
+                outputText("。带着「魔后要塞地图」探索「高山」，找到入口后就能从「地点」前往魔后要塞。");
             outputText(Han.scene("\\n\\n<u><b>Side Quests</b></u>\\n","Questlog"));'''),
           ('if (!quest.isKnown)', 'if (quest.journalStatus <= AbstractQuest.STATUS_UNKNOWN)'))
     anchor = 'override public function get description():String {'
@@ -693,7 +693,7 @@ def _quest_journal(c, patch, addhan):
            'var s:String = "第 " + stage + " / " + _numbers.length + " 阶　" + Han.scene("Bring "'),
           ('+ quantity+"。"', '+ tierQuantity(stage) + "，报酬：" + journalReward(stage) + "。";'),
           ('if (status == STATUS_COMPLETED) s +=',
-           '''if (journalStatus == STATUS_NOT_STARTED) s += "请到东游客栈找 Yang。";
+           '''if (journalStatus == STATUS_NOT_STARTED) s += "找 Yang 接取本阶委托。";
         if (journalStatus == STATUS_COMPLETED) s +='''),
           ('var status:int = this.status;', 'var status:int = journalStatus;'),
           ('var pcount:int = player.itemCount(item, true);',
@@ -720,7 +720,7 @@ def _quest_journal(c, patch, addhan):
             var remaining:Array = [];
             if (flags[kFLAGS.ZETAZ_IMP_HORDE_DEFEATED] <= 0) remaining.push("击败集会厅的小恶魔群");
             if (flags[kFLAGS.ZETAZ_FUNGUS_ROOM_DEFEATED] <= 0) remaining.push("去集会厅西侧的真菌洞厅取剑");
-            if (player.hasKeyItem("Zetaz's Map") < 0) remaining.push("取得 Zetaz 的地图");
+            if (player.hasKeyItem("Zetaz's Map") < 0) remaining.push("在寝室取得「Zetaz 的地图」");
             if (remaining.length) obj3[1] += "还需" + remaining.join("、") + "。";'''),
           ('obj2,\n\t\t\t\tobj3\n', 'obj2,\n\t\t\t\tobj3,\n\t\t\t\tobj4\n'))
 
