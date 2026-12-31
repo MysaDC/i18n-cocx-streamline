@@ -282,9 +282,8 @@ def kindra_archery(patch):
         var skill:Number = player.statusEffectv1(StatusEffects.Kindra);
         var basic:Number = player.statusEffectv1(StatusEffects.Kelt);
         var barrage:Boolean = player.hasStatusEffect(StatusEffects.KnowsBarrage);
-        var hint:String = flags[kFLAGS.KINDRA_DAILY_TRAINING] < 1
-            ? Han.scene("Train your archery skills with her.", "NPCs/KindraFollower") : "今天已经练过了，明天再来。";
-        if (skill < 50 && basic < 100) return "先把基础箭术练到 100。当前：" + basic + " / 100。";
+        if (skill < 50 && basic < 100) return "\n先把基础箭术练到 100。当前：" + basic + " / 100。";
+        var hint:String = flags[kFLAGS.KINDRA_DAILY_TRAINING] < 1 ? "\n今天还可练 1 次。" : "\n今天已经练过了，明天再来。";
         hint += "\n进阶箭术：" + skill + " / 150。";
         if (skill < 50) return hint + "练到 50 后开始练习多靶速射。";
         if (!barrage) return hint + "学会「弹幕」需课前熟练度达到 90，练习后速度达到 150、智力达到 120。"
@@ -297,7 +296,7 @@ def kindra_archery(patch):
     }
     public function trainingArcheryWithKindra():void {'''),
           ('trainingArcheryWithKindra).hint("Train your archery skills with her.");',
-           'trainingArcheryWithKindra).hint(kindraLesson());'))
+           'trainingArcheryWithKindra).hint("Train your archery skills with her." + kindraLesson());'))
 
 
 def evangeline_recovery(patch):
