@@ -312,6 +312,50 @@ def _travel_hints(c, patch, addhan):
         addhan(path, source)
 
 
+def _field_items(c, patch):
+    # Read the price and key from each purchase, not the merchant's pitch.
+    for trader, offers in (
+        ('Giacomo', ('DangerousPlantsBook', 'TravellersGuide', 'HentaiComic', 'YogaGuide')),
+        ('Rocksteady', ('Torch', 'MysteriousSeed', 'Decorations')),
+    ):
+        filename = f'classes/Scenes/Explore/{trader}.as'
+        source = (c / filename).read_text('utf-8-sig')
+        pairs = []
+        for offer in offers:
+            start = source.index(f'function buy{offer}():void')
+            buy = source[start:source.index('function ', start + len('function '))]
+            price = re.search(r'player\.gems -= (\d+);', buy)[1]
+            key = re.search(r'player\.createKeyItem\("([^"]+)"', buy)[1]
+            label = (f'(player.hasKeyItem("{key}") >= 0 ? "已持有。" : "售价 {price} 颗宝石。" + '
+                     f'(player.gems < {price} ? "还差 " + ({price} - player.gems) + " 颗。" : ""))')
+            pairs.append((f', pitch{offer});',
+                          f', pitch{offer}).hint({label} + "\\n" + Han.keyHint("{key}"));'))
+        patch(filename, *pairs)
+
+    # A common button label can lead to different grades of soul pills.
+    # Preview the actual item before the pickup callback advances the chest counter.
+    for place, callbacks in (
+        ('HiddenCave', ('SoulPill', 'SoulPill2', 'SoulPill3', 'SoulPill4', 'TSharkTooth',
+                        'GoldenSeed', 'MaraFruit', 'SalamFireWat', 'Diamond')),
+        ('Factory', ('GroPlus', 'Lactaid', 'DemonizeMe')),
+    ):
+        filename = f'classes/Scenes/Dungeons/{place}.as'
+        source = (c / filename).read_text('utf-8-sig')
+        pairs = []
+        for callback in callbacks:
+            start = source.index(f'function take{callback}():void')
+            item = re.search(r'inventory\.takeItem\(([\w.]+),', source[start:source.index('}', start)])[1]
+            pairs.append((f'"Dungeons/{place}"), take{callback});',
+                          f'"Dungeons/{place}"), take{callback}).hint("取出：" + Han.itemLabel({item}) + Han.useHint({item}.id));'))
+        patch(filename, *pairs)
+    patch('classes/Scenes/Dungeons/DeepCave.as',
+          (', ZetazsBedroomDrawer);', ', ZetazsBedroomDrawer).hint(Han.keyHint("Soul Gem Research"));'))
+    patch('classes/Scenes/Dungeons/Factory.as',
+          (', takeWardTome);', ''', takeWardTome).hint(player.inte < 50 ?
+              "智力达到 50 才能从杂物中认出结界法典。当前智力：" + player.inte + "。" :
+              Han.keyHint("Warding Tome"));'''))
+
+
 def _labyrinth(patch):
     # The shortcuts add to room (initially 1), not to the number of
     # defeated bosses. Only a landing at exactly 51 opens the fountain
@@ -930,6 +974,7 @@ def apply(c, patch, addhan, *, extras=True):
           ('if (player.hasKeyItem("Key Of Darkness") < 0 || flags[kFLAGS.RIVER_DUNGEON_FLOORS_PROGRESS] <= 7) outputText(',
            'if (player.hasKeyItem("Key Of Darkness") < 0 && flags[kFLAGS.RIVER_DUNGEON_FLOORS_PROGRESS] <= 7) outputText('))
     _labyrinth(patch)
+    _field_items(c, patch)
     patch('classes/Scenes/Areas/Forest/WorldTree.as',
           (', AcceptTransform);', ', AcceptTransform).hint("聆听世界树的歌声，身体将向世界树形态转变。可重复选择，实际变化取决于当前形态。");'),
           (', DeclineWolrdTreeOffer);', ', DeclineWolrdTreeOffer).hint("这次先不变身。花 1 小时返回营地，日后仍可再来。");'),
