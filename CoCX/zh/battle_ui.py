@@ -254,6 +254,66 @@ def _fury(name, text):
     return text
 
 
+def _herbal_medicine(text):
+    # The original log prints the two raw numbers "power duration", even
+    # when the status manager ignored the new dose because one was active.
+    helper = Path(__file__).with_name('HerbalText.asinc').read_text('utf-8')
+    start = text.index('public function calcHerbalismPower()')
+    end = text.index('\n    }', text.index('public function Perfume()', start))
+    s = text[start:end]
+    s = s.replace('var power:Number = calcHerbalismPower();',
+                  '''var woundsBefore:Number = player.statusEffectv1(StatusEffects.CombatWounds);
+        var power:Number = calcHerbalismPower();''')
+    s = s.replace('pc.HPChange(power,false, false);',
+                  'var restored:Number = pc.HPChange(power,false, false);')
+    s = s.replace('CommasForDigits(power *-1);', r'''outputText(" " + Math.round(restored * 100) / 100 + " 点生命。");
+        var healed:Number = woundsBefore - player.statusEffectv1(StatusEffects.CombatWounds);
+        if (healed > 0) outputText("\n战伤造成的生命上限损失减少了 " + Math.round(healed * 10000) / 100 + " 个百分点。");''')
+    marker = 'else player.createStatusEffect(StatusEffects.PlayerRegenerate, 3, 0, 0, 1);'
+    s = s.replace(marker, marker + r'''
+            outputText("\n持续恢复：再生效果延长 3 回合，现剩 " + player.statusEffectv1(StatusEffects.PlayerRegenerate) + " 回合。");''')
+    s = s.replace('var power:Number = calcHerbalismPower()*5;',
+                  '''var fatigueBefore:Number = player.fatigue;
+        var manaBefore:Number = player.mana;
+        var soulBefore:Number = player.soulforce;
+        var power:Number = calcHerbalismPower()*5;''')
+    s = s.replace('+power+Han.tr(" resources.","combat")',
+                  r''' + "\n消除疲劳 " + Math.round((fatigueBefore - player.fatigue) * 100) / 100 +
+            " 点，恢复法力 " + Math.round((player.mana - manaBefore) * 100) / 100 +
+            " 点、魂力 " + Math.round((player.soulforce - soulBefore) * 100) / 100 + " 点。"''')
+    s = s.replace('for each (var buff:String in CombatAbilities.Cure.CurableBuffs)',
+                  '''var targets:Array = cureTargets();
+        var cursed:Boolean = player.statStore.hasBuff("Weakened") || player.statStore.hasBuff("Drained");
+        for each (var buff:String in CombatAbilities.Cure.CurableBuffs)''')
+    message = s.index('outputText(', s.index('public function Cure()'))
+    after = s.index(';', message) + 1
+    s = s[:after] + r'''
+        if (targets.length) outputText("\n已解除：" + targets.join("、") + "。");
+        if (cursed) outputText("\n已用解药减轻属性诅咒。");
+        else if (!targets.length) outputText("\n没有可解除的异常状态。");''' + s[after:]
+    for action, kind in [('Ginseng', 'TeasePotion'), ('Painkiller', 'ArmorPotion'),
+                         ('Stimulant', 'AttackPotion'), ('Perfume', 'ArousalPotion')]:
+        effect = 'StatusEffects.' + kind
+        at = s.index('var power:', s.index('public function ' + action + '()'))
+        s = s[:at] + 'var active:Boolean = player.hasStatusEffect(' + effect + ');\n        ' + s[at:]
+        # Perfume prints the flavour text before creating the effect.
+        msg = s.index('outputText(', at)
+        result = s.index(';', msg) + 1
+        line = re.sub(r'\s*\+\s*power\s*\+\s*" "\s*\+\s*duration\s*\+\s*""', '', s[msg:result])
+        s = s[:msg] + line + s[result:]
+        at = max(msg, s.index('player.createStatusEffect(' + effect, at))
+        after = s.index(';', at) + 1
+        s = (s[:after] + r'''
+            outputText("\n" + (active ? "同类药效没有叠加或延长。原有效果：" : "") + activeHerb(''' +
+             effect + '));' + s[after:])
+    s = s.replace('if (player.hasPerk(PerkLib.ChemicalRage)) pc.WrathChange(Math.round(player.maxWrath() * 0.2));',
+                  r'''if (player.hasPerk(PerkLib.ChemicalRage)) {
+            var gained:Number = pc.WrathChange(Math.round(player.maxWrath() * 0.2));
+            outputText("\n化学狂暴：怒气 +" + Math.round(gained * 100) / 100 + "。");
+        }''')
+    return text[:start] + helper + '\n    ' + s + text[end:]
+
+
 def _grapple_ui(text):
     # The same labels open different actions according to the current hold.
     # The callback and the favourite ID must remain the original ones.
@@ -1297,6 +1357,7 @@ def apply(c, patch, addhan, *, extras=True):
             text = _grapple_specials(text)
         elif name == 'Combat':
             text = _release_messages(text)
+            text = _herbal_medicine(text)
         if text != old:
             addhan(path, text)
 

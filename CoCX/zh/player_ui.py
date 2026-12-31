@@ -314,6 +314,19 @@ def _stats(s):
             combatStats += "<b>基础恢复：</b>战斗中每回合 +" + venomRate +
                 "，平时每 5 分钟约 +" + Math.round(venomRate * 0.1) + "。\n" + Han.venomUsage(player) + "\n";
         }''' + s[end:]
+    # Perfume ticks hourly; the other medicines use combat counters. Eating
+    # ironweed creates the same status as a painkiller.
+    begin = s.index('if (player.statusEffectv2(StatusEffects.ArousalPotion) > 0)')
+    end = s.index('if (player.hasStatusEffect(StatusEffects.CombatWounds))', begin)
+    s = s[:begin] + r'''if (player.hasStatusEffect(StatusEffects.ArousalPotion))
+            statEffects += combat.activeHerb(StatusEffects.ArousalPotion) + "\n";
+        if (player.hasStatusEffect(StatusEffects.ArmorPotion))
+            statEffects += "止痛药／铁草：" + combat.activeHerb(StatusEffects.ArmorPotion) + "\n";
+        if (player.hasStatusEffect(StatusEffects.AttackPotion))
+            statEffects += "兴奋剂：" + combat.activeHerb(StatusEffects.AttackPotion) + "\n";
+        if (player.hasStatusEffect(StatusEffects.TeasePotion))
+            statEffects += "人参：" + combat.activeHerb(StatusEffects.TeasePotion) + "\n";
+        ''' + s[end:]
     # The v3 metal timers are keyed by the compact buff tags used by
     # isPresent(), not the spaced English titles shown on the sheet.
     for title in ('Soft Iron Ignot Physical Defense Buff',

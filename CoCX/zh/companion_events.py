@@ -200,9 +200,13 @@ def _garden_services(c, addhan):
         var text:String = "第 " + slot + " 格：" + Han.scene(name,"Camp/Garden") +
             "，使用后剩 " + (amount - 1) + " 份。";
         if (name == "Perfume" && player.isAlraune()) return text + "\n你是花妖，仍会消耗香水，但不会获得效果。";
+        text += "\n" + SceneLib.combat.potionPreview(name);
         if (name == "Poultice" && player.hasPerk(PerkLib.SwiftConsume)) text += "\n快速服用：用药后可继续行动。";
-        if (name == "Stimulant" && player.hasPerk(PerkLib.ChemicalRage))
-            text += "\n化学狂暴：额外恢复 " + Math.round(player.maxWrath() * 0.2) + " 点怒气。";
+        if (name == "Stimulant" && player.hasPerk(PerkLib.ChemicalRage)) {
+            var amountWrath:Number = Math.round(player.maxWrath() * 0.2);
+            if (player.gaindHoldWithAllHandBonus()) amountWrath *= 2;
+            text += "\n化学狂暴：额外获得 " + amountWrath + " 点怒气，最多恢复至 " + player.maxOverWrath() + " 点。";
+        }
         return text;
     }
 
