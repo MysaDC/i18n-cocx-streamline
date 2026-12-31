@@ -368,6 +368,49 @@ private function rathazulStockNote():String {
            '''"Rathazul isn't currently producing this item or you can't afford to buy it." + rathazulStockNote());'''))
 
 
+def _curse_relief(patch):
+    # Match Creature.removeCurse without calling it: the three tiers have
+    # separate limits, and only sensitivity is harmful when positive.
+    preview = r'''private function curseRelief(mult:Boolean, limits:Array):String {
+    var stats:Array = ["str","spe","tou","int","wis","lib","sens"];
+    var names:Array = ["力量","速度","体质","智力","智慧","性欲","敏感度"];
+    var tags:Array = ["Weakened","Drained","Damaged"];
+    var changes:Array = [];
+    for (var index:int = 0; index < stats.length; index++) {
+        var sensitivity:Boolean = stats[index] == "sens";
+        if (mult && sensitivity) continue;
+        var stat:String = stats[index] + (mult ? ".mult" : "");
+        var relief:Number = 0;
+        for (var tier:int = 0; tier < limits.length; tier++) {
+            var value:Number = player.statStore.findBuffableStat(stat).valueOfBuff(tags[tier]);
+            var penalty:Number = sensitivity ? value : -value;
+            if (penalty > 0) relief += Math.min(limits[tier], penalty * (mult ? 100 : 1));
+        }
+        if (relief > 0) changes.push(names[index] + (sensitivity ? " −" : " +")
+            + Math.round(relief * 100) / 100 + (mult ? " 个百分点" : " 点"));
+    }
+    return "\n" + (mult ? "倍率" : "固定值") + "：" + (changes.length
+        ? changes.join("、") + "。" : "这次没有能减轻的诅咒。");
+}
+
+'''
+    for scene, method in (('NadiaFollower', 'CuringCurseScene1'),
+                          ('AyaneFollower', 'ayaneCuringCurse'),
+                          ('LunaFollower', 'nurseLuna')):
+        anchor = f'public function {method}():void {{'
+        patch(f'classes/Scenes/NPCs/{scene}.as', (anchor, preview + anchor))
+    patch('classes/Scenes/NPCs/NadiaFollower.as',
+          ('"Cure curses that affect stats non-multiplier bonuses.")',
+           '"Cure curses that affect stats non-multiplier bonuses." + curseRelief(false, [20, 20, 20]))'),
+          ('"Cure curses that affect stats multiplier bonsues.")',
+           '"Cure curses that affect stats multiplier bonsues." + curseRelief(true, [20, 20, 20]))'),
+          (', uncurseItemsMenu).disableIf',
+           ', uncurseItemsMenu).hint("查看背包和身上已鉴定的诅咒装备。只检查宝石余额，不会扣款。").disableIf'))
+    patch('classes/Scenes/NPCs/AyaneFollower.as',
+          ('"Cure curse effects.");',
+           '"Cure curse effects." + curseRelief(false, [15, 10, 5]) + curseRelief(true, [15, 10, 5]));'))
+
+
 def _camp_gifts(patch):
     # Each scene uses a local button factory. Attach the preview before
     # disableIf so the inventory warning is still shown for missing items.
@@ -419,6 +462,7 @@ def _camp_gifts(patch):
 
 
 def apply(c, patch, addhan, *, extras=True):
+    _curse_relief(patch)
     _camp_gifts(patch)
     _rathazul_services(patch)
     _cabin_supplies(c, addhan)

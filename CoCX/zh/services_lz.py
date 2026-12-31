@@ -1,7 +1,7 @@
 """Camp services: show the same ingredients, charges and time as the action."""
 
 
-def hive_construction(patch):
+def hive_construction(c, patch):
     # Construction starts strictly above the hatch threshold. At equality
     # the original hint claimed that only the passage of time was needed.
     hints = []
@@ -12,6 +12,30 @@ def hive_construction(patch):
                 f' : "(Not enough time passed yet)" + {room}Timeout + " 小时。")')
         hints.append((old, hint))
     patch('classes/Scenes/NPCs/TifaHive.as', *hints,
+          # Keep the brewer's quote alongside the item card. Both prices
+          # use the same divisor as the purchase and the strict funds gate.
+          (r'outputText("Will you buy " + honey.longName + "?\n\n\n");',
+           r'''outputText(MultiBuy.offerText(honey, honey.value / 5) + "\n\n");
+    outputText("Will you buy " + Han.tr(honey.shortName, "item") + "？\n"
+        + "支付后至少要剩 1 颗宝石。随身花妖蜜：" + player.itemCount(consumables.RAUNENECT) + " 瓶。\n\n");'''),
+          ('buttons.add(i[0].shortName, curry(forgeBeestStuff, i), d)',
+           r'''d += "\n随身材料：甲壳片 " + player.itemCount(useables.B_CHITN) + " 块"
+            + (i[2] ? "、花妖蜜 " + player.itemCount(consumables.RAUNENECT) + " 瓶" : "")
+            + "、宝石 " + player.gems + " 颗。";
+        buttons.add(Han.itemLabel(i[0], true), curry(forgeBeestStuff, i),
+            d + "\n" + i[0].description, Han.itemLabel(i[0]))'''),
+          # Upgrade materials are fixed. The loop variable i still points
+          # to the last crafting recipe and says nothing about this slot.
+          *((f'if(i[{idx}]) d += rgf(BEE_ITEM_UPGRADE_', 'd += rgf(BEE_ITEM_UPGRADE_')
+            for idx in (1, 2, 3)),
+          ('buttons.add(s.itype.shortName, curry(upgradeBeestStuff, s.itype), d)',
+           r'''var quality:int = (s.itype as IDynamicItem).quality;
+            if (quality < BEE_ITEM_UPGRADE_MAXLVL)
+                d += "\n随身材料：巨蜂蜜 " + player.itemCount(consumables.BEEHONY)
+                    + " 瓶、花妖蜜 " + player.itemCount(consumables.RAUNENECT) + " 瓶、宝石 " + player.gems + " 颗。";
+            buttons.add(Han.itemLabel(s.itype, true), curry(upgradeBeestStuff, s.itype),
+                "品质 " + quality + (quality < BEE_ITEM_UPGRADE_MAXLVL ? " → " + (quality + 1) : "")
+                    + "　" + d + "\n" + s.itype.description, Han.itemLabel(s.itype))'''),
           ('"Craft",   amberforgeCraft);',
            '"打造", amberforgeCraft).hint("用甲壳片和宝石打造武器、盾牌或护甲。部分配方还需要花妖蜜。选定后耗时 1 小时。");'),
           ('"Upgrade", amberforgeUpgrade);',
@@ -20,6 +44,14 @@ def hive_construction(patch):
             + " 级。耗时 1 小时。消耗 " + BEE_ITEM_UPGRADE_BEEHONY + " 瓶巨蜂蜜、"
             + BEE_ITEM_UPGRADE_RAUNECT + " 瓶花妖蜜和 " + BEE_ITEM_UPGRADE_GEMS
             + " 颗宝石。宝石余额须高于标价。");'''))
+
+    # The copy has a different quality suffix. Announce the item actually
+    # handed over, after moddedCopy constructs it, before opening inventory.
+    hive = 'classes/Scenes/NPCs/TifaHive.as'
+    source = (c / hive).read_text('utf-8-sig')
+    result = next(line.strip() for line in source.splitlines() if 'The bees get to work tempering' in line)
+    handoff = 'inventory.takeItem(n, camp.returnToCampUseOneHour);'
+    patch(hive, (result, ''), (handoff, result.replace('i.longName', 'Han.itemLabel(n)') + '\n\t' + handoff))
 
     patch('classes/Scenes/NPCs/TifaFollower.as',
           ('addButton(1, "Talk", tifaMainMenuTalk);',
@@ -143,11 +175,50 @@ def michiko_appraisal(patch):
         outputText("\n\n已鉴定 " + items.length + " 格物品，花费 " + (items.length * 100) + " 颗宝石。还剩 " + player.gems + " 颗。");'''))
 
 
+def urta_bar(patch):
+    # "Be Yourself" resets the usual schedule. "No Change" in the
+    # Scylla conversation really does leave the existing schedule alone.
+    advice = r'''outputText("\n\n多喝：从 9:00 起喝醉。少喝：保持清醒。"
+            + (pregnancy.isPregnant ? "Urta 怀孕期间不喝酒。" : ""));
+        '''
+    patch('classes/Scenes/NPCs/Urta.as',
+          ('addButton(0,"Urta",urtaDiscussesSelf);',
+           '''addButton(0,"Urta",urtaDiscussesSelf).hint("聊聊 Urta 自己的事、她的工作和遇到的偏见。"
+        + (urtaJustFriends() ? "" : flags[kFLAGS.URTA_QUEST_STATUS] == 0.5 ? "还可以问起不孕的事。"
+            : flags[kFLAGS.URTA_QUEST_STATUS] == 1 ? "还可以商量是否恢复生育能力。" : ""));'''),
+          ('addButton(1,"Edryn",urtaDiscussesEdryn);',
+           '''addButton(1,"Edryn",urtaDiscussesEdryn).hint("打听 Urta 和 Edryn 是怎么认识的，以及两人共事的经历。");'''),
+          ('addButton(2,"The Watch",urtaDiscussesTheWatch);',
+           '''addButton(2,"The Watch",urtaDiscussesTheWatch).hint("了解城卫队的成员、职责、管辖范围，以及如何处置罪犯。");'''),
+          ('addButton(3, "Alcoholism", urtaDiscussesAlcholism);',
+           '''addButton(3, "Alcoholism", urtaDiscussesAlcholism)
+        .hint("和 Urta 商量以后喝多少酒。" + (pregnancy.isPregnant ? "她现在怀着孕，不会喝醉。"
+            : flags[kFLAGS.URTA_DRINK_TOOGLE] == -1 ? "她现在只喝几杯，不会喝醉。"
+            : "按现在的喝法，她从 " + (flags[kFLAGS.URTA_DRINK_TOOGLE] == 1 ? "9:00" : "13:00") + " 起就醉了。"));'''),
+          ('simpleChoices("Drink More", tellUrtaToBeADrunkenHussy',
+           advice + 'simpleChoices("Drink More", tellUrtaToBeADrunkenHussy'),
+          ('simpleChoices("Drink More", urtaDiscussAlcoholDrinkMore',
+           advice + r'''outputText("照常喝：从 13:00 起喝醉。选「分手」会直接结束恋情。");
+        simpleChoices("Drink More", urtaDiscussAlcoholDrinkMore'''),
+          ('simpleChoices("Drink A Lot", urtaDiscussAlcoholDrinkMore',
+           advice + '''outputText("照常喝：从 13:00 起喝醉。");
+        simpleChoices("Drink A Lot", urtaDiscussAlcoholDrinkMore'''),
+          ('"Requires a fitting cock or Deluxe Dildo.");',
+           '"Requires a fitting cock or Deluxe Dildo." + "尺寸值须小于 " + urtaCapacity() + "。");'),
+          # Plurals and the sh/s contrast are already in the Chinese text.
+          ('if(y >= 0) outputText("s");', ''),
+          ('if(cocks > 1 && y >= 0) outputText("s");', ''),
+          ('if(player.cockTotal() > 1) outputText("s");', ''),
+          ('if(!urtaDrunk()) outputText("s");\n\telse outputText("h");',
+           'if(urtaDrunk()) outputText("h");'))
+
+
 def apply(c, patch, addhan, *, extras=True):
+    urta_bar(patch)
     michiko_appraisal(patch)
     phylla_supplies(c, patch)
     neisa_pay(patch)
-    hive_construction(patch)
+    hive_construction(c, patch)
     zenji_training(patch)
     # The wedding line has a closing italic tag only. Keep the original
     # lookup key intact and complete the span at the call site.
@@ -291,7 +362,8 @@ def apply(c, patch, addhan, *, extras=True):
           ('addButton(13, "ToothacheQ", BelisaNadiaTalk);',
            'addButton(13, "ToothacheQ", BelisaNadiaTalk).hint("请 Nadia 前往湖边，替 Belisa 解除毒牙上的诅咒。");'),
           ('addButton(10, "Healing", HealingScene);',
-           'addButton(10, "Healing", HealingScene).hint("恢复生命，清除战伤，减轻 50% 疲劳。欲望增加 33 点，耗时 45 分钟。");'),
+           '''addButton(10, "Healing", HealingScene).hint("恢复生命，清除战伤，最多减轻 "
+                + Math.round(player.maxFatigue() * 0.5) + " 点疲劳。欲望增加 33 点，耗时 45 分钟。");'''),
           ('"Nadia is not yet ready to cure your curses again.");',
            '"Nadia is not yet ready to cure your curses again." + "还需 " + flags[kFLAGS.NADIA_CURE_COOLDOWN] + " 小时。");'),
           ('+ Appearance.breastCup(NadiaCupSize) +', '+ Han.tr(Appearance.breastCup(NadiaCupSize)) +'),
@@ -310,7 +382,10 @@ def apply(c, patch, addhan, *, extras=True):
                 : "用餐耗时 1 小时。补充饱腹度，恢复 5% 生命和法力，减轻 20% 疲劳。力量、体质、速度各提高 5%，持续 1 天。");'''),
           ('addButton(4, "Nurse", nurseLuna)',
            '''addButton(4, "Nurse", nurseLuna)
-                .hint("恢复 10% 生命，减轻战伤和属性削弱。治疗后需等待 24 小时。")'''),
+                .hint("恢复 10% 生命，战伤减轻至多 5 个百分点，欲望增加 " + Math.round(player.maxLust() * 0.2)
+                    + " 点。治疗后需等待 24 小时。" + (flags[kFLAGS.LUNA_FOLLOWER] > 10
+                        ? "若谢绝后续邀请，1 小时后回营。" : "耗时 4 小时。")
+                    + curseRelief(false, [10, 5]) + curseRelief(true, [10, 5]))'''),
           ('Nursed, "Luna needs time to recharge her Mana before she can heal you again. Try tomorrow."',
            'Nursed, "Luna needs time to recharge her Mana before she can heal you again. Try tomorrow." + "还需 " + NursedCooldown + " 小时。"'))
     patch('classes/Scenes/NPCs/LilyFollower.as',

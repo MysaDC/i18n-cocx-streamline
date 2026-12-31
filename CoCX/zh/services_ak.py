@@ -28,6 +28,18 @@ def joy_gifts(patch):
         hints['giveJoyAPinkEgg, ' + large] = '"确认后消耗 1 枚蛋，Joy 会失去阴茎。之后仍可用纯净淫魔饮剂恢复。"'
         hints['giveJoyABlueEgg, ' + large] = '"立即消耗 1 枚蛋，使 Joy 的胸部恢复到 DD 罩杯。她只肯吃一次。"'
     patch('classes/Scenes/NPCs/JoyScene.as',
+          ('"Train with Joy and improve your overall strength")',
+           '''"Train with Joy and improve your overall strength"
+                + "疲劳值不能超过 " + (player.maxOverFatigue() - 40) + "。"
+                + (player.lust >= 70 ? "你现在无法集中精神，Joy 会提议改做别的事。"
+                    : player.fatigue > player.maxOverFatigue() - 40 ? "现在太累了，先休息吧。" : ""))'''),
+          (', trainStrength);',
+           ''', trainStrength).hint("练习力量，耗时 1 小时，疲劳 +40。"
+                + (player.str > 33 ? "以你现在的力量，欲望还会增加 20 点。" : ""));'''),
+          (', trainToughness);', ', trainToughness).hint("练习体质，耗时 1 小时，疲劳 +40。");'),
+          (', trainSpeed);',
+           ''', trainSpeed).hint("练习速度，耗时 1 小时，疲劳 +40。"
+                + (player.spe < 90 ? "速度越低，额外练习的次数越多。每次练习后重新判定。" : ""));'''),
           ('text += " ";', ''),
           *((f', {action});', f', {action}).hint({hint});') for action, hint in hints.items()),
           ('addButton(0, "Breasts", reductoJoysBreasts);',
@@ -57,6 +69,22 @@ def charybdis_training(patch):
     progress = '"已练习 " + CharyVocalTrained + " / 35 次。好感度：" + CharyAffectionMeter + "%。"'
     affection = '"好感度：" + CharyAffectionMeter + "% → " + Math.min(100, CharyAffectionMeter + 5) + "%。"'
     patch('classes/Scenes/NPCs/CharybdisFollower.as', *instruments,
+          ('addButton(1, "Stay", charyRangedTraining);',
+           '''var archery:Number = player.statusEffectv1(StatusEffects.Kelt);
+            addButton(1, "练飞刀", charyRangedTraining)
+                .hint((player.hasStatusEffect(StatusEffects.Kelt)
+                    ? "基础箭术：" + archery + " → " + Math.min(100, archery + 10) + " / 100。"
+                    : "尚未开启基础箭术，练飞刀不会增加熟练度。")
+                    + (archery > 80 && CharyAffectionMeter > 79 ? "练完后可选择亲密互动。" : "耗时 2 小时。"));'''),
+          ('public function charyVocalTraining():void {',
+           '''private function nextVoiceLesson():String {
+        var perks:Array = ["命令口吻","横膈膜控制","口令战术家","训练军士","看！那是什么？","战友情谊","歌剧操演家"];
+        if (CharyVocalTrained >= 35) return "所有课程均已完成。";
+        return "每次耗时 1 小时。再练 " + (5 - CharyVocalTrained % 5)
+            + " 次可获得「" + perks[int(CharyVocalTrained / 5)] + "」。";
+    }
+
+    public function charyVocalTraining():void {'''),
           (', charyJoinCamp);',
            ', charyJoinCamp).hint("邀请 Charybdis 带船入驻营地，获得 1 枚辉光碎片。耗时 3 小时。");'),
           (', charyJamOut);', f', charyJamOut).hint("合奏 1 小时。" + {affection});'),
@@ -66,7 +94,7 @@ def charybdis_training(patch):
           ('"Req. 50%+ affection (and have less then 35 trainings)", CharyAffectionMeter >= 50 && CharyVocalTrained < 35);',
            f'"Req. 50%+ affection (and have less then 35 trainings)" + {progress}, '
            f'CharyAffectionMeter >= 50 && CharyVocalTrained < 35, {progress}'
-           ' + "每次耗时 1 小时。再练 " + (5 - CharyVocalTrained % 5) + " 次可获得下一项特质。");'),
+           ' + nextVoiceLesson());'),
           ('"Req. 60%+ affection", CharyAffectionMeter >= 60);',
            '"Req. 60%+ affection" + "当前好感度：" + CharyAffectionMeter + "%。", '
            f'CharyAffectionMeter >= 60, "出海后可选择钓鱼、游泳或用餐。" + {affection});'),
@@ -465,6 +493,13 @@ def minx_shop(patch):
 
 
 def apply(c, patch, addhan, *, extras=True):
+    patch('classes/Scenes/NPCs/HelFollower.as',
+          ('"Swim in stream with Helia.")',
+           '''"Swim in stream with Helia." + (flags[kFLAGS.HEL_CAN_SWIM] == 0
+            ? "她还不会游泳，可以先问问她在怕什么。" : "耗时 1 小时。"))'''),
+          ('"Push It",pushHelToSwim);', '"Push It",pushHelToSwim).hint("问清她担心什么，再决定要不要教她。");'),
+          ('"Teach Her",teachHelToSwim);',
+           '"Teach Her",teachHelToSwim).hint("花 1 小时教会 Helia 游泳。以后再选「洗澡」就能一起下水了。");'))
     minx_shop(patch)
     encounter_choices(patch)
     evangeline_recovery(patch)
