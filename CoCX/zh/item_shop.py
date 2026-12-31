@@ -101,6 +101,15 @@ def _quantities(c, addhan):
         text = path.read_text(encoding='utf-8-sig')
         if scope == 'API/MultiBuy':
             pos = text.index('private static function debitItemMulti')
+            # The confirmation clears the screen; "of them" no longer has
+            # an item to refer to, and a failed deposit can return zero.
+            receipt = text.index('outputText(', text.index('var amountDeposited:int', pos))
+            end = text.index('if(amountDeposited < currentQuantity)', receipt)
+            text = text[:receipt] + r'''outputText("\n" + Han.itemLabel(itype) +
+            (amountDeposited ? "：放入背包 " + amountDeposited + " 件" : "：背包放不下，未能放入") +
+            "，背包内共 " + player.itemCount(itype) + " 件。");
+
+        ''' + text[end:]
             text = text[:pos] + _DETAILS + '\n\t' + text[pos:]
             # Same integer conversion as the debit. Confirming must show the
             # charge again, after the quantity screen has been cleared.
@@ -340,6 +349,21 @@ def _counters(c, addhan):
 
     def lumi(text):
         text = _blueprint_offers(text)
+        # The three generic installation receipts also handle gun scopes,
+        # which need no mech. Avoid attaching them to the "nothing" slot.
+        for hours, quick in ((4, 1), (8, 4), (12, 8)):
+            start = text.index(f'function lumiWorkshopSharedPart{hours}Hours(')
+            receipt = text.index('outputText(', start)
+            end = text.index('player.createKeyItem(', receipt)
+            text = text[:receipt] + rf'''var timeSpent:int = player.hasStatusEffect(StatusEffects.PCDaughtersWorkshop) ? {quick} : {hours};
+        var partName:String = Han.tr(itemName, "keyname");
+        var result:String = "你花了 " + timeSpent + " 小时，做好了" + partName;
+        if (itemName.indexOf("Gun Scope") != 0) {{
+            if (player.hasPerk(PerkLib.SelfImprovement)) result += "，并把它装到了自己身上";
+            else if (!player.vehicles.isNothing) result += "，并把它装到了" + Han.tr(player.vehiclesName,"item") + "上";
+        }}
+        outputText(result + "。\n\n");
+        ''' + text[end:]
         text = text.replace(r'''+"（100 颗宝石）");''',
                             r'''+"（100 颗宝石）\n" + improvables[i][1].description, "强化后的物品");''')
         text = text.replace('addButtonDisabled(i,improvables[i][0].shortName);',
