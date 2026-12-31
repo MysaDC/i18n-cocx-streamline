@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import shutil
 
+from geography import PLACE_BUTTONS
 from scenes import read_table
 
 
@@ -43,24 +44,18 @@ ROLES = """
 史莱姆 软泥怪 蛛人 蜘蛛化人 蛇发女妖 蛇怪 蜥蜴人 鼠人 马化人 绵羊人 牛头人 牛娘
 小恶魔 恶魔 恶魔女王 恶魔士兵 恶魔守卫 梦魔 魅魔 双性魔 地狱犬 牛头人领主
 豺狼人 羊人 石像鬼 魔像 训练假人 野性小恶魔 哥布林刺客 狐人 妖狐 狼人
-精灵 木精灵 光明精灵 黑暗精灵 巨魔 鹰身女妖 火蜥蜴 触手兽 蛇女 吸血鬼 僵尸
+精灵 木精灵 光明精灵 黑暗精灵 巨魔 鹰身女妖 鸡身女妖 火蜥蜴 触手兽 蛇女 吸血鬼 僵尸
 拜物教徒 拜物教众 拜物狂信徒 拜物传教士 拜物祭司 拜物审判官 蜂后 蜂娘 蜜蜂娘
 蜂族卫兵 黄蜂娘 胡蜂娘 人造天使 石像鬼守卫 龙女 兔女郎 蜥蜴娘 母牛娘 蝎尾狮
 shark-girl Shark-girl Shark-Girl goblin Goblin goblins Goblins guard Guard shopkeeper Shopkeeper
 """
 
-# geography.json holds proper nouns. Include area names and local destinations
-# that aren't in that dictionary (usually translated in root, buttons or p0).
+# Local sites and narrative aliases outside the travel menus and geography.json.
 PLACES = """
-营地 营地外围 营地边缘 湖畔 湖心岛 玛蕾湖 森林 森林外围 森林深处 幽林 低山 山地
-高山 丘陵 沙漠 沙漠外围 沙漠腹地 战场边缘 战场外围 战场腹地 平原 沼泽 泥沼
-枯萎山脊 亵渎峡谷 海滩 近海 远洋 深海 海沟 冻原 冰川裂隙 冰川裂隙外围 冰川裂隙腹地
-灰烬荒原 火山峭壁 无光之境 断崖 洞穴 隧道 诡秘洞窟 深邃洞窟 隐秘洞窟 沙漠洞窟
-暮光林地 欲望之巢 河流地下城 蜂巢 恶魔巢穴 恶魔工厂 魔王要塞 恶魔要塞 破败神殿
-妖狐神社 精灵林地 巨魔村 鼠镇 蛛人镇 奥卡 奥卡村酒馆 支配者领地 东游客栈 冒险者公会 灵魂竞技场
-黑公鸡酒馆 滑溜溜按摩馆 自慰擂台 奇珍旧货铺 美发沙龙 绿洲高塔 鸟神宫殿 冬装店
-农场 伐木场 采石场 药园 法师塔 试炼场 魔法塔 竞技场 腐化之泉 献祭坑
-腐化林地 渔场 工厂 潘神迷宫 城镇废墟 魔像师商店 护甲店 武器店 神社 神殿 宝石金库
+营地 营地外围 营地边缘 玛蕾湖 森林 沙漠 战场腹地 深海 冰川裂隙 冰川裂隙腹地 火山峭壁
+魔王要塞 恶魔要塞 蛛人镇 奥卡 奥卡村酒馆 东游客栈 冒险者公会 灵魂竞技场
+黑公鸡酒馆 滑溜溜按摩馆 自慰擂台 奇珍旧货铺 药园 法师塔 试炼场 魔法塔 竞技场 腐化之泉 献祭坑
+腐化林地 渔场 潘神迷宫 魔像师商店 护甲店 武器店 神殿 宝石金库
 Camp Forest Desert Mountain Lake Plains Swamp Battlefield Tundra Beach Caves Glacial_Rift
 High_Mountains Blight_Ridge Defiled_Ravine Ashlands Volcanic_Crag Lightless_Reach Eldritch_Caves
 Deep_Sea Deep_Cave Sand_Cave River_Dungeon Troll_Village Mouse_Town Soul_Arena Adventurer_Guild
@@ -78,10 +73,45 @@ def _words(labels):
     return {label.replace('_', ' ') for label in labels.split()}
 
 
+def _travel_titles(scenes):
+    # Use the post-translation source. Collect both layouts and both branches
+    # of rebuilt villages / converted dungeons without evaluating save flags.
+    camp = (scenes / 'Camp.as').read_text('utf-8-sig')
+    first = camp.index('public function places():void')
+    menu = camp[first:camp.index('private function maraeIsland():void', first)]
+    buttons = re.findall(r'\b(?:bd\.add\(|addButton\(\d+,\s*)"([^"]+)",\s*([\w.]+)\)', menu)
+    destinations = set()
+    for title, callback in buttons:
+        if callback == 'SceneLib.mountain.chickenHarpy':
+            continue  # A visit labelled with the NPC's title.
+        if callback == 'maraeIsland' or callback.startswith(('SceneLib.', 'camp.cabinProgress.')):
+            destinations.add(title)
+    if not set(PLACE_BUTTONS.values()) <= destinations:
+        raise ValueError('地点菜单未收录全部专译目的地，请核对 Camp.places 和分页菜单。')
+
+    # Both layouts call the same area builders. The river dungeon has its
+    # own entrance in He'Xin'Dao; its local "Dungeon" is not the menu heading.
+    explore = (scenes / 'Exploration.as').read_text('utf-8-sig')
+    first = explore.index('private function btnExploreForestOutskirts')
+    builders = explore[first:explore.index('private function canMeetXuviel', first)]
+    titles = re.findall(r'new ButtonData\(Han\.scene\("([^"]+)","(Exploration)"\),\s*SceneLib\.', builders)
+    if not titles or len(titles) != builders.count('private function btnExplore'):
+        raise ValueError('探索区域按钮定义已变化，请核对 Exploration.btnExplore 系列。')
+    island = (scenes / 'Places/HeXinDao.as').read_text('utf-8-sig')
+    river = re.findall(r'Han\.scene\("([^"]+)","(Places/HeXinDao)"\),\s*entranceToRiverDungeon\)', island)
+    if not river:
+        raise ValueError('无法读取河心岛的河流地下城入口名称。')
+    return sorted(destinations), sorted(set(titles + river))
+
+
 def _index(c):
     lang = Path(__file__).with_name('lang')
     geography = read_table(lang / 'geography.json')
     places = _words(PLACES) | set(geography) | set(geography.values())
+    destinations, regions = _travel_titles(c / 'classes/Scenes')
+    # Keep the narrative forms of renamed sites (e.g. Lumi 实验室) too.
+    p0 = read_table(lang / 'p0.json')
+    places.update(p0[key] for key in PLACE_BUTTONS if key in p0 and key != 'Marae')
     goods = _words(GOODS) | set(read_table(lang / 'keyhint.json')) | set(read_table(lang / 'keyname.json'))
     names = {}
     for p in (c / 'classes/Scenes/NPCs').glob('*.as'):
@@ -111,7 +141,8 @@ def _index(c):
         if key in monsters:
             roles.update(monsters[key].partition('（')[0].split('／'))
     return dict(names=dict(sorted(names.items())), roles=sorted(roles),
-                places=sorted(places), goods=sorted(goods))
+                places=sorted(places), goods=sorted(goods),
+                destinations=destinations, regions=regions)
 
 
 def apply(c, patch):

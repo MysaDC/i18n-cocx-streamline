@@ -30,6 +30,16 @@ def localize_places(dictionary, glossary):
             dictionary[key] = token.sub(render, text)
 
 
+# Only replace these names in the travel menu. Elsewhere, for example,
+# Marae names the character rather than the destination.
+PLACE_BUTTONS = {
+    'Marae': '湖心岛', 'Shrine': '妖狐神社', 'Mansion': '妖狐宅邸',
+    'Stronghold': '魔后要塞', 'Cathedral': '大教堂废墟',
+    "Lumi's Lab": '炼金实验室', "Anzu's Palace": '鸟神宫殿',
+    'Town Ruins': '鼠镇废墟', 'Factory': '恶魔工厂', 'Great Tree': '幽林巨树',
+}
+
+
 def _place_hints(menu, extras):
     # The same lookup ("Search the mountains.") is used for the salon,
     # Minerva and the quarry. Pick the clue while the destination is known;
@@ -931,14 +941,9 @@ def apply(c, patch, addhan, *, extras=True):
     first = s.index('public function places():void')
     last = s.index('private function maraeIsland():void', first)
     menu = s[first:last]
-    for name, label in [
-        ('Marae', '湖心岛'), ('Shrine', '妖狐神社'), ('Mansion', '妖狐宅邸'),
-        ('Stronghold', '魔后要塞'), ('Cathedral', '大教堂废墟'),
-        ("Lumi's Lab", '炼金实验室'), ("Anzu's Palace", '鸟神宫殿'),
-        ('Town Ruins', '鼠镇废墟'), ('Factory', '恶魔工厂'),
-        ('Great Tree', '幽林巨树'), ('Next', '下一页'),
-    ]:
+    for name, label in PLACE_BUTTONS.items():
         menu = menu.replace('"' + name + '",', '"' + label + '",')
+    menu = menu.replace('"Next",', '"下一页",')
     # Name the actual Explore buttons, not just a generic landscape.
     for key, text in [
         ("Visit the demonic factory in the mountains.", "前往丘陵的恶魔工厂。"),
