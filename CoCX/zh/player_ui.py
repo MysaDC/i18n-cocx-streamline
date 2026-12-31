@@ -168,6 +168,30 @@ def _super_perks(s):
 
 def _stats(s):
     s = _super_perks(_perk_names(s))
+    # The two "General" buttons open different views. "Clear" also names a
+    # lotion; here it reselects every filter instead of turning filtering off.
+    s = s.replace('addButton(5, "General", displayStats);', 'addButton(5, "属性总览", displayStats);')
+    s = s.replace('addButton(7, "NPC\'s", displayStatsNpcs);', 'addButton(7, "人物关系", displayStatsNpcs);')
+    s = s.replace('addButtonIfTrue(11, "General", curry(displayStatsAbilities,',
+                  'addButtonIfTrue(11, "通用能力", curry(displayStatsAbilities,')
+    s = s.replace('addButtonIfTrue(14, "Specials", curry(displayStatsAbilities,',
+                  'addButtonIfTrue(14, "特技", curry(displayStatsAbilities,')
+    s = s.replace('addButton(4,"Filter",changeFilter, 0)',
+                  'addButton(4, filterChoices[0] ? "关闭筛选" : "开启筛选", changeFilter, 0)')
+    s = s.replace('addButton(14,"Clear",clearFilter);',
+                  'addButton(14, "全部选中", clearFilter).hint("重新选中全部属性和「无属性要求」，保留筛选模式。");')
+    s = s.replace('if (filterChoices[0] == 1) perks = perks.filter(filterPerks);',
+                  r'''if (filterChoices[0] == 1) {
+            perks = perks.filter(filterPerks);
+            if (!perks.length) outputText("没有符合筛选条件的特质。请更换筛选项，或选择「全部选中」。\n");
+        }''')
+    s = s.replace('var primaryStats:Array = [player.strStat,player.touStat,player.speStat,player.intStat,player.wisStat,player.libStat];',
+                  r'''outputText("括号内为基础值加点前后的变化。总值还计入属性倍率、训练和额外加成。\n\n");
+        var primaryStats:Array = [player.strStat,player.touStat,player.speStat,player.intStat,player.wisStat,player.libStat];''')
+    s = s.replace('addButton(13, "Reset", resetAttributes);',
+                  'addButton(13, "重置", resetAttributes).hint("撤销本次分配，退回尚未确认的全部属性点。");')
+    s = s.replace('addButton(14, "Done", finishAttributes);',
+                  'addButton(14, "完成", finishAttributes).hint("确认本次加点。尚未使用的属性点会保留。");')
     # The basic job counter includes All-Rounder but not Soul Cultivator.
     s = s.replace(r'player.currentBasicJobs() + Han.tr(" / 13 (11 Jobs + All-Rounder Job and Soul Cultivator)\n")',
                   r'''player.currentBasicJobs() + " / 12（含全才）　魂修：" +
@@ -376,6 +400,10 @@ def _wisp_options(s):
 
 def _perks(s):
     s = _perk_names(s)
+    s = s.replace('addButton(0,"Prev",perkDatabase,', 'addButton(0,"上一页",perkDatabase,')
+    s = s.replace('addButton(1,"Next",perkDatabase,', 'addButton(1,"下一页",perkDatabase,')
+    s = s.replace('addButtonDisabled(0,"Prev");', 'addButtonDisabled(0,"上一页");')
+    s = s.replace('addButtonDisabled(1,"Next");', 'addButtonDisabled(1,"下一页");')
     s = s.replace('addButton(4, "Soul Fist", toggleSoulFist);',
                   '''addButton(4, "Soul Fist", toggleSoulFist)
                 .hint("开启后，战斗中每回合消耗 " + Math.round(Math.sqrt(player.maxSoulforce() * 0.01)) +
