@@ -363,18 +363,40 @@ def _report(text):
                         'statusTypes = statusTypes.concat(monster.displaySpecialStatuses());')
     for name in ("generalTypes", "elementalTypes", "statusTypes"):
         text = text.replace(name + '.join(", ")', 'battleTypeList(' + name + ')')
+    # Monster.monsterIsStunned() covers several reasons for losing an
+    # action, including searching for a hidden player. Keep the hunter gate.
+    text = text.replace('if (monster.monsterIsStunned()) statusTypes.push("Stunned");',
+                        '''if (monster.monsterIsStunned()) {
+                    if (monster.hasStatusEffect(StatusEffects.Stunned)) statusTypes.push("眩晕");
+                    if (monster.hasStatusEffect(StatusEffects.FrozenSolid)) statusTypes.push("冰封");
+                    if (monster.hasStatusEffect(StatusEffects.StunnedTornado)) statusTypes.push("困在龙卷风中");
+                    if (monster.hasStatusEffect(StatusEffects.Polymorphed)) statusTypes.push("遭到变形");
+                    if (monster.hasStatusEffect(StatusEffects.HypnosisNaga)) statusTypes.push("被催眠");
+                    if (monster.hasStatusEffect(StatusEffects.Sleep)) statusTypes.push("沉睡");
+                    if (monster.hasStatusEffect(StatusEffects.Fascinated)) statusTypes.push("着迷");
+                    if (monster.hasStatusEffect(StatusEffects.InvisibleOrStealth) ||
+                        monster.hasStatusEffect(StatusEffects.Camouflage)) statusTypes.push("正在搜寻你");
+                }''')
+    # Below the sensitivity threshold an empty array doesn't mean no
+    # status. Show the same requirement that guards the collection above.
+    for group, minimum in (('generalTypes', 25), ('elementalTypes', 25), ('statusTypes', 75)):
+        text = text.replace('battleTypeList(' + group + ')',
+                            f'(player.sens < {minimum} ? "敏感度需达到 {minimum}" : battleTypeList({group}))')
     text = text.replace('public function display():void {', '''
     private function battleTypeList(values:Array):String {
         var result:Array = [];
         for each (var key:String in values) {
             if (!key) continue;
             var label:String = Han.tr(key,"combat");
-            result.push(label == key ? Han.tr(key,"battleui") : label);
+            if (label == key) label = Han.tr(key,"battleui");
+            if (result.indexOf(label) < 0) result.push(label);
         }
         return result.length ? result.join("、") : "—";
     }
 
     public function display():void {''')
+    # Shield absorption is a raw prefix provided by Player.takeDamage.
+    text = text.replace('+ text + dmgText +', '+ Han.tr(text,"battleui") + dmgText +')
     # Only the second occurrence is text. The first is the [font-...] key.
     text = text.replace('dmgText + " " + elementTag +', 'dmgText + " " + Han.tr(elementTag,"battleui") +')
     text = text.replace('out += "<b> x" + dmgRunCounts', 'out += "<b> ×" + dmgRunCounts')
@@ -391,6 +413,19 @@ def _report(text):
 # "Soulforce Cost:" out of the array. Resistance math likewise needs the
 # English damage words; Han.preview is only called AFTER adjustment.
 _ABILITY_HELPERS = r'''
+    private function battleUnavailable(raw:String):String {
+        var current:String = "（当前欲望 " + (Math.floor(player.lust * 100) / 100) + "）。";
+        if (raw == "You can't use any grey magics.")
+            return "灰魔法要求欲望在 50 至 " + (player.maxLust() - 50) + " 之间" + current;
+        if (raw == "You aren't turned on enough to use any black magics." ||
+            raw == "You aren't turned on enough to use any hex magics.")
+            return (category == CAT_SPELL_HEX ? "咒术" : "黑魔法") + "要求欲望至少为 " + combat.magic.getBlackMagicMinLust() + current;
+        if (raw == "You are far too aroused to focus on white magic." ||
+            raw == "You are far too aroused to focus on divine magic.")
+            return (category == CAT_SPELL_DIVINE ? "神圣魔法" : "白魔法") + "要求欲望低于 " + combat.magic.getWhiteMagicLustCap() + current;
+        return Han.tr(raw,"battleui");
+    }
+
     private function battleCost(raw:String, index:int, list:Array):String {
         var colon:int = raw.indexOf(":");
         if (colon < 0) return Han.tr(raw,"battleui");
@@ -424,13 +459,10 @@ _ABILITY_HELPERS = r'''
         // Flying swords use the lower-case element tag, including "blackice".
         var volley:Array = /^Deals ~([\d,.]+) (fire|ice|lightning|darkness|poison|wind|water|earth|acid|plasma|blackice|physical) damage\.$/.exec(raw);
         if (volley) return "造成约 " + volley[1] + " 点" + Han.tr(volley[2],"battleui") + "伤害。";
-        // Blood Missiles and Meteor Shower quote one hit. Both Blood
-        // Dewdrops variants already multiply their preview by four.
+        // Blood Missiles and Meteor Shower quote one hit.
         var chain:Array = /^~([\d,.]+)\(x(\d+)\) (magical|fire) damage\.?$/.exec(raw);
         if (chain) return chain[2] + " 段，每段约 " + chain[1] +
             (chain[3] == "fire" ? " 点火焰伤害。" : " 点魔法伤害。");
-        var drops:Array = /^~([\d,.]+) blood damage$/.exec(raw);
-        if (drops) return "4 段合计约 " + drops[1] + " 点物理伤害。";
         raw = raw.replace(/\bno rounds\b/g,"0 rounds").replace(/\bone round\b/g,"1 round");
         raw = raw.replace(/^-(\d+)% lust vuln., /, "目标的欲望易感倍率 +$1%，")
             .replace(/; \+([\d.]+) own lust/, "；自身基础欲望增加 $1 点")
@@ -472,11 +504,31 @@ def _resource_labels(patch):
                 cost += "，灵质精华额外消耗 " + amount + " 点生命值";
             return cost;
         }''',
+        'AbstractBloodSoulSkill': '''if (key == "Soulforce Cost:") {
+            // Infusion tests the blood price but deducts super.sfCost().
+            var price:String = "注魂消耗：" + amount + " 点魂力";
+            if (canUseBlood && player.hasStatusEffect(StatusEffects.BloodCultivator))
+                return price + "（血修可在魂力不足时施放，仍扣除全部魂力）";
+            return price + (sfCost() == amount ? "" : "（施放门槛：" + sfCost() + " 点魂力）");
+        }''',
+        'AbstractNecroSpell': '''if (key == "Bones Cost:") {
+            var held:int = demonBonesAvailable();
+            var result:String = "恶魔骨骼：";
+            if (held >= amount) result += "消耗 " + amount;
+            else if (player.hasPerk(PerkLib.BoneSoul) || player.hasPerk(PerkLib.Equilibrium))
+                result += "不足 " + amount + " 也可施放，仅消耗 " + held;
+            else result += "需要 " + amount;
+            result += "（现有 " + held + "）";
+            var multiplier:Number = boneSoulBonus(int(amount));
+            if (multiplier > 1) result += "，骨魂倍率 ×" + multiplier + "（已计入预估）";
+            return result;
+        }''',
         'AbstractSpecial': '''if (key == "Soulforce Cost:" && player.perkv1(IMutationsLib.EctoplasmicEssenceIM) >= 4)
             return super.resourceLabel(key, amount) + "，灵质精华额外消耗 " + amount + " 点生命值";''',
     }
-    anchor = 'override public function useResources():void {'
     for name, body in bodies.items():
+        anchor = ('override public function costDescription():Array {' if name == 'AbstractNecroSpell'
+                  else 'override public function useResources():void {')
         patch(f'classes/Scenes/Combat/{name}.as',
               (anchor, '''override protected function resourceLabel(key:String, amount:Number):String {
         ''' + body + '''
@@ -494,7 +546,7 @@ def _ability(text):
     text = text.replace('}).join(", ");', '}).join("、");')
     text = text.replace('Han.preview(effectDesc)', 'battlePreview(effectDesc)')
     text = text.replace('bd.hint(fullDesc,deactivating ?', 'bd.hint(fullDesc,timingType == TIMING_TOGGLE && isActive() ?')
-    text = text.replace('Han.tr(ucheck,"combat")', 'Han.tr(ucheck,"battleui")')
+    text = text.replace('Han.tr(ucheck,"combat")', 'battleUnavailable(ucheck)')
     text = text.replace('return "You need to wait "+numberOfThings(ccd, "more round")+" before you can use this ability again."',
                         'return Han.tr("You need to wait ","battleui")+ccd+Han.tr(" before you can use this ability again.","battleui");')
     for value in ('description', 'name'):
@@ -576,6 +628,154 @@ def _awards(text):
     return text[:a] + _specialize(block) + text[b:]
 
 
+def _effect_body(text, body):
+    """Set the display-only method; some v3 support spells inherit an empty one."""
+    header = 'override public function describeEffectVs(target:Monster):String {'
+    method = header + '\n\t\t' + body.strip() + '\n\t}'
+    if header in text:
+        start = text.index(header)
+        end = re.search(r'\n[ \t]*}', text[start:]).end()
+        return text[:start] + method + text[start + end:]
+    if 'import classes.Monster;' not in text:
+        text = text.replace('import classes.StatusEffects;', 'import classes.StatusEffects;\nimport classes.Monster;')
+    anchor = 'override protected function doSpellEffect('
+    return text.replace(anchor, method + '\n\n\t' + anchor)
+
+
+def _charge_hint(name, text):
+    # Copy the local calculations only. In particular, don't run the cast or
+    # its auto-renewal. An existing charge uses the stored roll and counter.
+    base = name.removesuffix('Spell')
+    status = 'ChargeRWeapon' if base == 'ChargeRangeWeapon' else base
+    start = text.index(f'var {base}BoostCap:')
+    end = text.index('perkRelatedDurationBoosting();', start) + len('perkRelatedDurationBoosting();')
+    formula = re.sub(r'(?m)^[ \t]*//[^\n]*\n', '', text[start:end])
+    if base == 'ChargeWeapon':
+        label = '''if (player.weaponName == "fists" && !player.hasPerk(PerkLib.ImprovingNaturesBlueprintsNaturalWeapons))
+            return "";
+        var bonus:String = "主手攻击 +" + (ChargeWeaponBoost * (player.meleeMainWeaponSize() + 1));
+        if (!player.weaponOff.isNothing)
+            bonus += "，副手攻击 +" + (ChargeWeaponBoost * (player.meleeOffWeaponSize() + 1));'''
+    elif base == 'ChargeRangeWeapon':
+        label = '''if (player.weaponRangeName == "nothing") return "";
+        if (player.isUsingTome()) return "当前远程栏不享受充能的攻击加成。";
+        var bonus:String = "远程攻击 +" + ChargeRangeWeaponBoost;'''
+    else:
+        label = '''if (player.isNaked() && !(player.haveNaturalArmor() && player.hasPerk(PerkLib.ImprovingNaturesBlueprintsNaturalArmor)))
+            return player.haveNaturalArmor() ? "当前天生护甲不享受充能的物防加成。" : "";
+        var bonus:String = "物防 +" + ChargeArmorBoost;'''
+    return _effect_body(text, formula + f'''
+        if (isActive()) {{
+            {base}Boost = Math.round(player.statusEffectv1(StatusEffects.{status}));
+            {base}Duration = player.statusEffectv2(StatusEffects.{status});
+        }}
+        {label}
+        return bonus + (isActive() ? "，剩余 " : "，持续 ") + {base}Duration + " 回合。";''')
+
+
+def _healing_hint(name, text):
+    if name == 'HealSpell':
+        # Use the same non-random stat projections as the spell previews.
+        start = text.index('var heal:Number = 0;')
+        end = text.index('//Determine if critical heal!', start)
+        formula = re.sub(r'(scalingBonus\w+)\(\)', r'\1(false)', text[start:end]).rstrip()
+        return _effect_body(text, formula + '''
+        return "预计恢复 " + numberFormat(Math.round(heal)) + " 点生命值，暴击治疗约 " +
+            numberFormat(Math.round(heal * 1.75)) + " 点。战伤惩罚最多减轻 3 个百分点。";''')
+    if name == 'CureSpell':
+        # No player.buff() here: asking for a missing buff can create it.
+        return _effect_body(text, '''var clearable:Array = [];
+        for each (var buff:String in CurableBuffs) {
+            if (player.statStore.hasBuff(buff)) clearable.push(Han.tr(buff,"status") + "（属性减益）");
+        }
+        for each (var effect:StatusEffectType in CurableEffects) {
+            if (player.hasStatusEffect(effect)) clearable.push(Han.tr(effect.id,"status"));
+        }
+        var result:String = clearable.length ? "可清除：" + clearable.join("、") + "。" : "";
+        if (player.statStore.hasBuff("Weakened")) result += "虚弱：各属性最多恢复 6 点，倍率最多恢复 6 个百分点。";
+        if (player.statStore.hasBuff("Drained")) result += "耗竭：各属性最多恢复 3 点，倍率最多恢复 3 个百分点。";
+        return result ? result : "当前没有可以净化的异常状态。";''')
+    if name == 'BalanceOfLifeSpell':
+        text = text.replace('import classes.PerkLib;', 'import classes.PerkLib;\nimport classes.IMutations.IMutationsLib;')
+        return _effect_body(text, '''var tier:Number = player.perkv1(IMutationsLib.StillHeartIM);
+        var rate:Number = 5 + Math.max(0, tier - 2);
+        var remaining:Number = player.statusEffectv1(StatusEffects.BalanceOfLife);
+        return "每次触发恢复生命上限的 " + rate + "%。" +
+            (remaining > 0 ? "剩余 " + remaining + " 回合，可再延长 " : "持续 ") + calcDuration() + " 回合。";''')
+    # Restore, Regenerate and the poultice share a timer. Extending it does
+    # not change which healing flags were set by the original application.
+    restore = name == 'RestoreSpell'
+    if not restore:
+        text = text.replace('outputText(Han.tr(" This should hold up for about three ","combat"));',
+                            'outputText(isActive() ? "原有效果再延长 3" : "这股力量能维持 3");')
+        text = text.replace('outputText(Han.tr("more ","combat"));', '')
+    prefix = 'CombatAbilities.Heal.describeEffectVs(target) + "随后："' if restore else '""'
+    amount = 'CombatAbilities.Regenerate.calcHeal()' if restore else 'calcHeal()'
+    first = 'false' if restore else 'true'
+    suffix = '' if restore else ' + "反噬几率 " + calcBackfirePercent() + "%。"'
+    return _effect_body(text, f'''var active:Boolean = isActive();
+        var regular:Boolean = active ? player.statusEffectv2(StatusEffects.PlayerRegenerate) == 1 : {first};
+        var lingering:Boolean = active && player.statusEffectv4(StatusEffects.PlayerRegenerate) == 1;
+        var result:String = {prefix};
+        if (active) result += "原有效果剩余 " + player.statusEffectv1(StatusEffects.PlayerRegenerate) + " 回合，再延长 ";
+        else result += "持续 ";
+        result += calcDuration() + " 回合。";
+        if (regular) result += "每回合预计恢复 " + numberFormat({amount}) + " 点生命值。";
+        else {{
+            result += "每回合战伤惩罚最多减轻 1 个百分点。";
+            result += lingering ? "药膏余效每回合预计恢复 " + numberFormat(Math.round({amount} * 0.25)) + " 点生命值。"
+                                : "期间不会逐回合回复生命值。";
+        }}
+        return result{suffix};''')
+
+
+def _sustained_hint(name, text):
+    if name == 'SoulFistSkill':
+        return _effect_body(text, '''var upkeep:Number = Math.round(Math.sqrt(player.maxSoulforce() * 0.01));
+        return "每回合消耗 " + upkeep + " 点魂力，不按攻击次数扣除。剩余魂力不高于 " + upkeep + " 点时解除。";''')
+    if name == 'FusionSpecialFieryRageSkill':
+        return _effect_body(text, '''return (player.hasPerk(PerkLib.ElementalMajesty) ? "近战伤害 ×3，欲望增量降低 20%" : "近战伤害 ×2，欲望增量降低 10%") +
+            "。每回合消耗魂力上限的 5%（" + Math.round(player.maxSoulforce() * 0.05) +
+            " 点），不足时解除。生命再生率降低 10 个百分点，与「超越极限」的再生惩罚不叠加。";''')
+    if name == 'CrimsonOverflowSkill':
+        return _effect_body(text, '''if (!player.hasPerk(PerkLib.WayOfTheBlood))
+            return "超额生命上限倍率提高 10 个百分点，持续到战斗结束。";
+        var hours:Number = player.statusEffectv1(StatusEffects.CrimsonOverflow);
+        var limit:Number = 6 * calcDuration() * player.progressBloodDemon();
+        return "每剩余 1 小时，超额生命上限倍率提高 5 个百分点。当前 " + hours + " 小时，" +
+            (hours < limit ? "本次延长 " + calcDuration() + " 小时。" : "已达延长上限。");''')
+    if name == 'TranceSkill':
+        start = text.index('var TranceBoost:Number')
+        end = text.index('tempStrTou = TranceBoost;', start)
+        label = '''return "力量、体质各提高 " + TranceBoost + " 点。每回合消耗 50 点魂力，魂力不足时解除。";'''
+    else:
+        start = text.index('var ScarletSpiritChargeBoost:Number')
+        end = text.index('tempStrTouSpe = ScarletSpiritChargeBoost;', start)
+        label = '''return "力量、体质、速度倍率各 +" + (ScarletSpiritChargeBoost * 2) +
+            "%，智力、智慧倍率各 +" + ScarletSpiritChargeBoost + "%。每回合损失生命上限的 5%（" +
+            Math.round(player.maxHP() * 0.05) + " 点）。";'''
+    return _effect_body(text, re.sub(r'(?m)^[ \t]*//[^\n]*\n', '', text[start:end]) + label)
+
+
+def _blood_hint(name, text):
+    # Preserve the English damage token until adjustPreviewForTarget has
+    # applied resistance. The generic "blood" token falls through to magic,
+    # even though these attacks call doPlayerPhysDamage/doMinionPhysDamage.
+    if name == 'BloodReqiuemSkill':
+        return _effect_body(text, '''var reduction:String = "构装体、元素、血肉构装体和幽灵降低 20%，植物降低 50%，其他目标降低 80%";
+        if (target) {
+            var resistant:Boolean = target.hasPerk(PerkLib.EnemyConstructType) || target.hasPerk(PerkLib.EnemyElementalType) ||
+                target.hasPerk(PerkLib.EnemyFleshConstructType) || target.hasPerk(PerkLib.EnemyGhostType);
+            reduction = "当前目标降低 " + (resistant ? 20 : target.hasPerk(PerkLib.EnemyPlantType) ? 50 : 80) + "%";
+        }
+        return "~" + numberFormat(calcDamage(target)) + " physical damage。抑制基础生命再生，" + reduction +
+            "，持续 4 回合。重复使用可延长时间。";''')
+    hits = re.search(r'calcDamage\(target\) \* (\d+)', text)[1]
+    kind = 'true' if name == 'HeartSeekerPuppiesSkill' else 'physical'
+    return text.replace('return "~" + numberFormat(', f'return "{hits} 段合计约 " + numberFormat(').replace(
+        '" blood damage"', f'" {kind} damage"')
+
+
 def _ranked_soulskill(name, text):
     # The four skills use the same promotion schedule. Their "uses"
     # counter stops at the requirement until the cultivation check passes.
@@ -643,7 +843,79 @@ def apply(c, patch, addhan, *, extras=True):
         elif name == 'PhysicalSpecials':
             text = re.sub(r'num2Text\((sAtks\[\d\]), 100\)', r'String(\1)', text)
             text = text.replace('buttons.add("Charge", charging)', 'buttons.add("冲锋", charging)')
+        elif name in ('ChargeArmorSpell', 'ChargeWeaponSpell', 'ChargeRangeWeaponSpell'):
+            text = _charge_hint(name, text)
+        elif name in ('HealSpell', 'CureSpell', 'RestoreSpell', 'RegenerateSpell', 'BalanceOfLifeSpell'):
+            text = _healing_hint(name, text)
+        elif name in ('SoulFistSkill', 'CrimsonOverflowSkill', 'ScarletSpiritChargeSkill', 'FusionSpecialFieryRageSkill'):
+            text = _sustained_hint(name, text)
+        elif name in ('BloodSwipeSkill', 'BloodSwipePuppiesSkill', 'BloodDewdropsSkill',
+                      'BloodDewdropsPuppiesSkill', 'HeartSeekerPuppiesSkill', 'BloodReqiuemSkill'):
+            text = _blood_hint(name, text)
+        elif name == 'PunishingKickSkill':
+            text = text.replace('+ calcCooldown() + " rounds"', '+ calcDuration() + " rounds"')
+        elif name == 'ManaShieldSpell':
+            text = text.replace('import classes.StatusEffects;', 'import classes.StatusEffects;\nimport classes.PerkLib;')
+            text = text.replace('"Mana Cost: 1 mana point per 1 point of damage blocked"', 'shieldRate()')
+            anchor = 'override public function costDescription():Array {'
+            text = text.replace(anchor, '''private function shieldRate():String {
+        var perMana:int = player.hasPerk(PerkLib.ImprovedManaShield) ? 4 : 1;
+        if (player.hasPerk(PerkLib.DefensiveStaffChanneling) &&
+            (player.weapon.isStaffType() || player.weaponOff.isStaffType() || player.weapon.isWandType() ||
+             player.weaponOff.isWandType() || player.isPartiallyStaffTypeWeapon())) perMana *= 2;
+        var result:String = "每点法力吸收 " + perMana + " 点伤害";
+        if (player.hasPerk(PerkLib.ArcaneShielding)) result += "，对魔法伤害可吸收 " + (5 * perMana) + " 点";
+        if (player.hasPerk(PerkLib.GreySageIntelligence)) result += "。防御时即使法力耗尽也能挡下余伤";
+        return result + "。";
+    }
+
+    ''' + anchor)
+        elif name == 'BloodShieldSpell':
+            text = _effect_body(text, '''var capacity:Number = isActive() ? player.statusEffectv1(StatusEffects.BloodShield) : calcPower();
+        var result:String = (isActive() ? "血盾剩余容量：" : "血盾容量：") + numberFormat(capacity) + " 点。";
+        if (player.hasStatusEffect(StatusEffects.ManaShield)) return result + "法力护盾生效时不会动用血盾。";
+        if (player.hasPerk(PerkLib.BloodAffinity)) result += "先将伤害减半。";
+        if (player.hasPerk(PerkLib.WayOfTheBlood)) result += "「鲜血之道」减伤 " + (5 * player.progressBloodDemon()) + "%。";
+        return result;''')
+        elif name == 'BlizzardSpell':
+            start = text.index('var blizzardmagnitude:Number')
+            end = text.index('player.createStatusEffect(StatusEffects.Blizzard', start)
+            text = _effect_body(text, text[start:end] +
+                                '''return isActive() ? "冰雪屏障剩余 " + player.statusEffectv1(StatusEffects.Blizzard) + " 回合。"
+                        : "冰雪屏障持续 " + Math.round(blizzardmagnitude) + " 回合。";''')
+        elif name == 'BlindSpell':
+            text = _effect_body(text, '''if (target is LivingStatue) return "雕像不受失明影响。";
+        var threshold:int = 60 - player.inte * 0.4;
+        var chance:int = Math.min(100, 99 - Math.min(20, threshold));
+        if (target is Lethice && (target as Lethice).fightPhase == 2)
+            return "有 " + chance + "% 几率让恶魔群陷入骚乱，不会附加失明状态。";
+        return "失明几率 " + chance + "%，基础持续 " + Math.ceil(Math.min(2 + player.inte / 20, 10)) + " 回合。";''')
+        elif name == 'BoneArmorSpell':
+            text = _effect_body(text, '''return "护盾吸收后，剩余伤害减半。" +
+            (isActive() ? "剩余 " + player.statusEffectv1(StatusEffects.BoneArmor) : "持续 " + calcDuration()) + " 回合。";''')
+        elif name == 'BoneshatterSpell':
+            text = _effect_body(text, '''var loss:Number = calcDebuffPower(target, false);
+        var current:Number = target ? target.statusEffectv1(StatusEffects.Boneshatter) : 0;
+        var note:String = current >= 0.9 ? "削弱已达上限，本次不再降低力量。" :
+            "削减当前力量的 " + Math.round(loss * 100) + "%" +
+            (target ? "（" + Math.round(loss * target.str) + " 点）" : "") + "。";
+        return "~" + calcDamage(target, false, false) + " true damage。" + note;''')
+        elif name == 'NecroticRotSpell':
+            text = _effect_body(text, '''var layers:Number = target ? target.statusEffectv1(StatusEffects.NecroticRot) : 0;
+        return "~" + calcDamage(target, false, false) + " true damage。当前 " + layers +
+            " 层，施放后增伤 " + ((layers + 1) * 25) + "%。";''')
+        elif name == 'FusionSpecialAdamantineShellSkill':
+            text = _effect_body(text, '''return "护盾吸收后，剩余伤害降低 " +
+            (player.hasPerk(PerkLib.ElementalMajesty) ? "50%（元素威仪）" : "75%") +
+            "，持续 " + calcDuration() + " 回合。";''')
+        elif name == 'FusionSpecialMomentofClaritySkill':
+            text = _effect_body(text, '''var rate:int = player.hasPerk(PerkLib.ElementalMajesty) ? 10 : 5;
+        return "免疫欲望伤害，每回合降低欲望上限的 " + rate + "%（" +
+            Math.round(player.maxLust() * rate / 100) + " 点），持续 " + calcDuration() + " 回合。";''')
+        elif name == 'DivineShieldSpell':
+            text = _effect_body(text, '''return "魔法承伤倍率降低 " + calcMagnitude() + " 个百分点，持续 " + calcDuration() + " 回合。";''')
         elif name == 'TranceSkill':
+            text = _sustained_hint(name, text)
             # The upstream caption is copied from Violet Pupil Transformation.
             text = text.replace('return "Deactiv VPT";', 'return "解除入定";')
             text = text.replace('return "V P Trans";', 'return "入定";')
@@ -711,9 +983,6 @@ def apply(c, patch, addhan, *, extras=True):
                                 '''return "持续 " + calcDuration() + " 回合，" +
             (target && target.isFlying() ? "飞行目标不受减速影响。" : "地面目标速度 −20。") +
             "血域强度 " + calcPower() + "；原版从敌方读取汲取强度，敌方没有血域时，基础汲取量为 0。";''')
-        elif name == 'RegenerateSpell':
-            text = text.replace('return ""+calcHeal()+" HP for "+calcDuration()+" rounds"',
-                                'return "每回合恢复 " + numberFormat(calcHeal()) + " 点生命值，持续 " + calcDuration() + " 回合。"')
         elif name == 'CreateElementSkill':
             text = text.replace('return "Create E. (" + element + ")";',
                                 'return Han.tr("Create E. (","battleui") + Han.tr(element,"combat") + "）";')

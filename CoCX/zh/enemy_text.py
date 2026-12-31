@@ -118,6 +118,43 @@ def _monster(text):
     })
 
 
+def _reactions(text):
+    # The construct branch prints the zero-delta reaction and the 0..9
+    # reaction together. Only translate the second message for a positive hit.
+    first = 'protected function outputDefaultTeaseReaction('
+    end = 'protected function applyTease('
+    text = _lines(text, first, end, {
+        r'\n\nYour actions causes visible cracks over [themonster] rigid body. It would seem lust is a form of energy highly incompatible with this magical construct':
+            r'lustDelta == 0 ? "" : "\n\n[themonster]坚硬的躯壳上裂开了几道缝。看来欲望这种能量与维系构装体的魔力格格不入。"',
+        r'\n\nYour action causes the already visible crack in [themonster] structure to expend as lust clash with whatever magic is making the golem':
+            r'"\n\n欲望与驱动魔像的魔力相冲，从内部撕扯着[themonster]的躯体，原有的裂缝又扩大了。"',
+        r'\n\nYour action causes visible chunks of [themonster] to fall apart as lust ravage its magical structure just a little more and the construct':
+            r'"\n\n欲望冲击着[themonster]体内的魔法结构，大块碎片接连剥落。再来一下，恐怕就要散架了！"',
+        'At time the construct': '"构装体的动作时断时续，仿佛随时都会卡死。"',
+        r'\n[Themonster] look intrigued by what ': r'"\n[Themonster]似乎有了点兴趣。"',
+        r'\n[Themonster] looks intrigued by what ': r'"\n[Themonster]似乎有了点兴趣。"',
+        r'\n[Themonster] openly stroke ': r'"\n[Themonster]一边看你表演，一边毫不避讳地抚摸起各自的身体。"',
+        r'\n[Themonster] openly strokes ': r'"\n[Themonster]一边看你表演，一边毫不避讳地抚摸起自己的身体。"',
+        r'\n[Themonster] flush hotly with desire, ': r'"\n[Themonster]满脸潮红，眼中尽是渴望。"',
+        r'\n[Themonster] flushes hotly with desire, ': r'"\n[Themonster]满脸潮红，眼中尽是渴望。"',
+        r'\n[Themonster] lick ': r'"\n[Themonster]满怀期待地舔着嘴唇，双手不由自主地在身上游走。"',
+        r'\n[Themonster] licks ': r'"\n[Themonster]满怀期待地舔着嘴唇，双手不由自主地在身上游走。"',
+    })
+    # Don't splice a second possessive between the target and its armor.
+    text = re.sub(
+        r'outputText\(Han\.tr\("<b>Tail (?:whip|slam) is currently reducing your foe"\)\);\s*'
+        r'if\(plural\) outputText\([^\n]+\s*else outputText\([^\n]+\s*'
+        r'outputText\(Han\.tr\(" armor (by |to 0\.)[^\n]+',
+        lambda m: (r'outputText("<b>尾鞭使[themonster]的物防降低了 " + statusEffectv1(StatusEffects.CoonWhip) + " 点。</b>\n\n");'
+                   if m[1] == 'by ' else r'outputText("<b>甩尾重击使[themonster]的物防降为 0。</b>\n\n");'),
+        text)
+    return text.replace(
+        r'outputText(Han.tr("<b>[Themonster] is now temporarily resistant to being stunned!</b>\n\n"));',
+        r'outputText("<b>[Themonster]暂时获得「坚毅」，可以抵抗眩晕。</b>\n\n");').replace(
+        r'outputText(Han.tr("<b>[Themonster] is no longer resistant to being stunned!</b>\n\n"));',
+        r'outputText("<b>[Themonster]的临时「坚毅」已消失。</b>\n\n");')
+
+
 def _pack(text):
     return _lines(text, 'public function packAttack()', 'public function lustAttack()', {
         'You duck, weave, and dodge.  Despite their best efforts, the throng of demons only hit the air and each other.':
@@ -141,6 +178,6 @@ def _pack(text):
 
 def apply(c, patch, addhan):
     monster = c / 'classes/Monster.as'
-    addhan(monster, _monster(monster.read_text('utf-8-sig')))
+    addhan(monster, _reactions(_monster(monster.read_text('utf-8-sig'))))
     combat = c / 'classes/Scenes/Combat/Combat.as'
     addhan(combat, _pack(combat.read_text('utf-8-sig')))

@@ -106,10 +106,10 @@
  "@v3:classes/classes/Monster.as:5085.1": "，可打开钱袋一看，少了",
  "@v3:classes/classes/Monster.as:5087.1": "，可打开钱袋一看，连仅有的一颗宝石也没了。",
  "Blood Cost:": "生命值（血魂技）：",
- "Bones Cost:": "恶魔骨：",
+ "Bones Cost:": "恶魔骨骼：",
  "@v3:classes/classes/Scenes/Combat/SpellsGrey/ManaShieldSpell.as:18.1": "每抵消 1 点伤害消耗 1 点法力。",
  "Create E. (": "凝聚（",
- "(SF)": "（魂力）",
+ "(SF)": "（注魂）",
  "You need to wait": "还要等待",
  "@v3:classes/classes/Scenes/Combat/CombatAbility.as:608.3": "回合才能再次使用。",
  "air": "风",
@@ -146,5 +146,6 @@
  "comet fragments": "彗星碎片",
  "thrice": "三次",
  "sixfold": "六次",
- "ninefold": "九次"
+ "ninefold": "九次",
+ "Absorbed": "护盾吸收"
 }
