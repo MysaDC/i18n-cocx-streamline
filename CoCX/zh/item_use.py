@@ -211,8 +211,21 @@ def _use_messages(s):
     return interpolate(s, None)
 
 
-def _mutations(s):
-    s = _use_messages(s)
+def _recovery_names(s, lib):
+    # Several doses share their first sentence. Use the inventory's long
+    # name for each callback, including the bottle versus single-pill forms.
+    entries = re.findall(
+        r'\bmk\("\w+",\s*"[^"]+",\s*("[^"]+"),[^\n]*?, m\.(\w*(?:gradesoulforcerecoverypill2?|arcaneregenconcotion))\);',
+        lib)
+    for title, method in entries:
+        start = s.index('function ' + method + '(')
+        pos = s.index('outputText(', start) + len('outputText(')
+        s = s[:pos] + 'Han.tr(' + title + ',"item") + "：" + ' + s[pos:]
+    return s
+
+
+def _mutations(s, lib):
+    s = _recovery_names(_use_messages(s), lib)
     s = s.replace('+(player.armor.name == "nothing" ? player.upperGarmentName : player.armor.name)+',
                   '+Han.tr(player.armor.name == "nothing" ? player.upperGarmentName : player.armor.name,"item")+')
     # Keep the raw selector strings in the sex and race checks.
@@ -364,6 +377,8 @@ import classes.Races;'''),
 
         protected function describeConsumable(desc:String):String {
             desc += Han.useHint(id) + manualState() + recoveryHint();
+            if (id in SceneLib.crafting.statPillCrafting.ValidIngredients2)
+                desc += SceneLib.crafting.statRecipeHint(this);
             if (id == "FoxJewl" || id == "MystJwl" || id == "RubyCry" || id == "DesertB")
                 desc += "\n" + SceneLib.kitsuneScene.tailItemHint(id);
             if (id == "BChCake" || id == "StraSCa") {
@@ -387,6 +402,18 @@ import classes.Races;'''),
             return debug || hasRecipeBook() || isReagentKnown(item.id, ar.type, ar.key());
         }
 
+        // Do not reveal recipes until the furnace would display them.
+        public function statRecipeHint(item:Consumable):String {
+            if (!hasRecipeBook()) return "也可与稀释灵髓和残渣一起炼制属性丹。";
+            for each (var recipe:Array in statPillCrafting.PillRecipes) {
+                if (recipe[1] != item) continue;
+                var stat:String = Han.tr(AlchemyLib.Residues[recipe[2]].name, "item");
+                return "\\n<b>配方：</b>" + Han.tr(recipe[0].shortName, "item") + " + " +
+                    Han.tr(item.shortName, "item") + " + " + stat + "残渣 → " + stat + "属性丹（各 1 份）。";
+            }
+            return "";
+        }
+
         public function ingredientHint(item:Consumable):String {
             var found:Array = [];
             if (alembicLevel > 0) {
@@ -408,7 +435,7 @@ def apply(c, patch, addhan):
     _consumable_details(items, patch)
     _body_feedback(c, addhan)
     m = items / 'Mutations.as'
-    addhan(m, _mutations(m.read_text('utf-8-sig')))
+    addhan(m, _mutations(m.read_text('utf-8-sig'), (items / 'ConsumableLib.as').read_text('utf-8-sig')))
     lessons = {}
     for path in (items / 'Consumables').glob('*.as'):
         if path.stem == "EmberTF":
