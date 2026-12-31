@@ -24,14 +24,34 @@ def _switch_labels(s):
     return re.sub(r'(Han\.tr\("[^"]+","settings"\))(?=, toggle(?:Flag)?, kFLAGS\.(\w+))', label, s)
 
 
-def _gameplay(s):
-    # A difficulty selector originally explains only the current setting.
-    # Give each other button its own existing description, in the same order.
-    for tier, count in [(1, 6), (2, 7)]:
+def _gameplay(s, *, extras):
+    # The original reloads the three global difficulty flags after a slot.
+    # Extras preserves the slot's values on that path.
+    rules = ("读取栏位时，主难度、次要属性和强敌生命以该存档为准。" if extras else
+             "读取栏位时，主难度、次要属性和强敌生命会套用全局设置。")
+    s = s.replace('player.displayFinalGameDifficulty();',
+                  'player.displayFinalGameDifficulty();\n\t\t\toutputText("\\n' + rules + '\\n\\n");')
+    # Holidays bypasses date checks in perpetual mode. Nieve still checks
+    # the month directly; a shortened year does not remove every day test.
+    date_check = r'outputText(Han.tr("\nDay of the month event requirements'
+    s = s.replace(date_check,
+                  r'if (flags[kFLAGS.ITS_EVERY_DAY]) outputText("\n已开启永久节日，复活节和感恩节等活动不受日期限制。");'
+                  + '\n\t\t\telse ' + date_check)
+    for days in (60, 120, 180, 240):
+        action = f', timescaleCycle2, {days})'
+        s = s.replace(action + ';', action + f'.hint("每月 {days // 12} 个游戏日。情人节活动覆盖整个 2 月，感恩节活动覆盖整个 11 月。");')
+    s = s.replace(', timescaleCycle2, 365);',
+                  ', timescaleCycle2, 365).hint("按游戏内经过的天数推算日期，区分大小月和闰年。");')
+    s = s.replace(', timescaleCycle2, 0);',
+                  ', timescaleCycle2, 0).hint("用设备的当前日期判断节日。状态栏只显示已过天数和游戏时间，不再列出日期。");')
+
+    # The first two selectors describe the current setting, the third lists
+    # every option. Give each button its own existing description.
+    for tier, count in [(1, 6), (2, 7), (3, 5)]:
         start = s.index(f'public function difficultySelectionMenu{tier}(')
         end = s.index(f'public function chooseDifficulty{tier}(', start)
         page = s[start:end]
-        effects = re.findall(r'if \(flags\[[^\n]+?\) outputText\((Han\.tr\("[^\n]+?,"settings"\))\);', page)
+        effects = re.findall(r'outputText\((Han\.tr\("[^\n]+?,"settings"\))\);', page)[1:]
         for index in range(count):
             if tier == 1:
                 # Han.tr skips punctuation and numbers. Both button states
@@ -47,7 +67,10 @@ def _gameplay(s):
                 "关闭后，综合难度提高一级。每次战斗结算时，累计经验最多保留升到下一级所需经验的 3 倍，原有经验超出的部分也会扣除。");''')
     s = s.replace('addButton(7, Han.tr("Hunger (On)","settings"), enableHungerModifierForReal);',
                   '''addButton(7, flags[kFLAGS.HUNGER_ENABLED] == 1 ? "仅保留饥饿" :
-                Han.tr("Hunger (On)","settings"), enableHungerModifierForReal);''')
+                Han.tr("Hunger (On)","settings"), enableHungerModifierForReal)
+                .hint("需要定期进食，不启用写实限制。饥饿和写实合计只使综合难度提高 1 级。");''')
+    s = s.replace(', enableRealisticModifierForReal);',
+                  ', enableRealisticModifierForReal).hint("同时开启饥饿和写实限制。从饥饿切换到写实不会再提高综合难度。");')
     s = s.replace('addButton(6, Han.tr("Hunger (Off)","settings"), disableHungerModifierForReal);',
                   '''addButton(6, Han.tr("Hunger (Off)","settings"), disableHungerModifierForReal)
                 .hint("同时关闭饥饿和写实模式。");''')
@@ -56,9 +79,13 @@ def _gameplay(s):
                 .hint("切换调试、恶搞、降低择偶标准、只增不减和永久节日模式，也可以分别选择力量、速度、智慧和智力的攻击加成算法。");''')
     s = s.replace('addButton(4, Han.tr("Controls","settings"), displayControls);',
                   '''addButton(4, Han.tr("Controls","settings"), displayControls)
-                .hint("为同一操作设置两个快捷键，按其中任意一个即可。主菜单的「游戏指南」会列出当前键位。");''')
+                .hint("每项操作可设两个快捷键，任选其一即可。主菜单的「游戏指南」列出当前键位。");''')
     s = s.replace('Han.tr("Toggle Debug","settings"), toggleDebug)',
                   'Han.tr("Toggle Debug","settings") + (debug ? "·开" : "·关"), toggleDebug)')
+    s = s.replace('addButtonDisabled(10, Han.tr("Easier Mode","settings"), "Diffulty setting is too high to allow toggle easy mode.");',
+                  '''addButtonDisabled(10, Han.tr("Easier Mode","settings") + (flags[kFLAGS.EASY_MODE_ENABLE_FLAG] ? "·开" : "·关"),
+                    "当前综合难度：" + flags[kFLAGS.GAME_DIFFICULTY] + "。" +
+                    Han.tr("Diffulty setting is too high to allow toggle easy mode.","settings"));''')
     s = s.replace('Han.tr("Worms","settings"), toggleWormsMenu)',
                   '''Han.tr("Worms","settings") + (player.hasStatusEffect(StatusEffects.WormsOff) ?
                 "·关" : player.hasStatusEffect(StatusEffects.WormsHalf) ? "·减半" : "·开"), toggleWormsMenu)''')
@@ -67,8 +94,10 @@ def _gameplay(s):
                 Mindbreaker.QUEST_STAGE_MBOFF ? "·关" : "·开"), toggleMindbreaker,''')
     s = s.replace('sp.option(1, "ON", "[font-blue]<b>ON, Manual Increase',
                   'sp.option(1, "手动指定", "[font-blue]<b>ON, Manual Increase')
-    s = s.replace('Han.tr("Automatic Leveling","settings"), toggleSetting,',
-                  'Han.tr("Automatic Leveling","settings") + (settings.autoLevel ? "·开" : "·关"), toggleSetting,')
+    s = s.replace('sp.option(1, "OLD", "[font-dred]<b>OLD</b>[/font]',
+                  'sp.option(1, "外观页", "[font-dred]<b>OLD</b>[/font]')
+    s = s.replace('Han.tr("Auto level","settings"), toggleSetting,',
+                  'Han.tr("Auto level","settings") + (settings.autoLevel ? "·开" : "·关"), toggleSetting,')
     return _switch_labels(s)
 
 
@@ -125,7 +154,7 @@ def apply(c, patch, addhan, *, extras=True):
     s = re.sub(r'\.hint\(("[^"\\\n]+")\)', r'.hint(Han.tr(\1,"settings"))', s)
     s = s.replace('flags[kFLAGS.EXP_BANKING] > 0 ? "Exp Banking (On)" : "Exp Banking (Off)"',
                   'flags[kFLAGS.EXP_BANKING] > 0 ? "开启经验储存" : "关闭经验储存"')
-    addhan(p, _gameplay(s))
+    addhan(p, _gameplay(s, extras=extras))
 
     p = c / 'classes/SceneHunter.as'
     s = p.read_text(encoding='utf-8-sig')
@@ -196,6 +225,6 @@ def apply(c, patch, addhan, *, extras=True):
     addhan(p, s)
     p = c / 'classes/InputManager.as'
     s = re.sub(r'(?m)^(\s*)_mainText\.htmlText = .*Hit the key that you want to bind.*?;$',
-               r'\1_mainText.htmlText = "<b>正在设置「" + BindingPane.actionTitle(funcName) + "」的" + (isPrimary ? "主键" : "备用键") + "，请按下想绑定的键。</b>";',
+               r'\1_mainText.htmlText = "<b>正在设置「" + BindingPane.actionTitle(funcName) + "」的" + (isPrimary ? "主键" : "备用键") + "。请按一个键。</b>\\n只记录第一个按键。Esc 也会被绑定，不能用来取消。";',
                p.read_text(encoding='utf-8-sig'))
     addhan(p, s)
