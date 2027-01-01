@@ -55,10 +55,19 @@ def _tamed(patch):
         note = (' + "　不能手动指挥"' if slot > 18 else
                 f' + (player.statusEffectv3({effect}) > 0 ? "　可对空" : "")'
                 f' + ({value} > 0 ? "　可施法" : "")')
+        if slot <= 12:
+            count = f'player.statusEffectv4({effect})'
+            note += f' + ({count} > 0 ? "　共 " + ({count} + 1) + " 只" : "")'
+        if slot in (17, 18):
+            note += ' + "　攻击不计自身力量和智力"'
+        # The flying-target branch passes a raw hint to addButtonIfTrue;
+        # the ordinary attack already wraps this same key in Han.tr.
+        attack = f'"Command tamed monster No.{slot} to attack."'
+        roster.append((f', {attack});', f', Han.tr({attack},"combat"));'))
         roster.append((
             f'if (player.hasStatusEffect({effect})) outputText({hp}+(100-{value})+"%");',
             f'if (page == {page} && player.hasStatusEffect({effect})) '
-            f'outputText("\\n" + {hp} + {name} + "　生命值 " + (100 - {value}) + "%"{note});'))
+            f'outputText("\\n" + {hp} + {name} + "　生命值 " + Math.max(0, 100 - {value}) + "%"{note});'))
         # Player names only slots 1–4 in the interception message.
         if slot > 4:
             guarding.append(f'if (flags[kFLAGS.TAMED_MONSTER_PROTECTING] == {slot}) outputText({name});')
@@ -77,11 +86,17 @@ def _tamed(patch):
     patch('classes/Scenes/Combat/CombatTamedMonstersActions.as', *roster,
           ('public function tamedMonstersActionMenu(no:Number, page:Number):void {',
            r"""public function tamedMonstersActionMenu(no:Number, page:Number):void {
-            outputText("\n\n给 " + no + " 号驯兽下达指令。近战和魔法箭都会结束你的行动。");"""),
+            outputText("\n\n给 " + no + " 号驯兽下达指令。近战和魔法箭都会结束你的行动。");
+            if (no <= 5 && player.hasPerk(PerkLib.TheyFightTheyProtect))
+                outputText("\n此栏的施法与换防都要求生命值未满。恢复满后，这两条指令会停用。");
+            if (no == 17 || no == 18)
+                outputText("\n本栏可下令，但计算近战和魔法箭伤害时，力量和智力均按 0 计算。");"""),
           ('public function tamedMonstersMenu(page:int = 1):void {',
            r"""public function tamedMonstersMenu(page:int = 1):void {
             outputText("\n\n" + (!SceneLib.campMakeWinions.playerAlreadyHaveAnyTamedMonster() ? "你还没有驯兽。" : page == 1 ? "选择驯兽（1～9 号）" : page == 2 ? "选择驯兽（10～18 号）"
-                : "本页没有指令。请点「返回」回到战斗菜单。"));"""),
+                : "本页没有指令。请点「返回」回到战斗菜单。"));
+            if ((page == 1 || page == 2) && SceneLib.campMakeWinions.playerAlreadyHaveAnyTamedMonster())
+                outputText("\n只可指挥主力。飞行目标需由能对空的驯兽发动近战。");"""),
           ('addButton(11, "Prev", tamedMonstersMenu, page + 1);',
            'addButton(11, "10～18号", tamedMonstersMenu, page + 1);'),
           ('addButton(11, "Prev", tamedMonstersMenu, page - 1);',
