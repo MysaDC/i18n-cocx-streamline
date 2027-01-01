@@ -1491,5 +1491,14 @@
  "Wound Poison": "致伤毒药（增伤百分比）",
  "Shielding": "护符·护盾术已生效",
  "Feeder": "喂食者（第 2 项为距上次哺乳的小时数）",
- "Slime Craving": "黏液渴求（渴求值／力量损失记录／速度损失记录）"
+ "Slime Craving": "黏液渴求（渴求值／力量损失记录／速度损失记录）",
+ "Edryn": "Edryn（亲密次数，影响报价）",
+ "Exgartuan": "Exgartuan（寄宿部位／下身休眠时数／胸部休眠时数）",
+ "Marble": "Marble（好感度／成瘾度／是否成瘾／腐化判定值）",
+ "Oswald": "Oswald·到访过当铺",
+ "Tamani": "Tamani·旧存档兼容记录",
+ "Victoria": "Victoria·到访过裁缝店",
+ "Yara": "Yara·已了解她的来历",
+ "vala": "Vala·战斗对白进度",
+ "Vapula": "Vapula·恶魔群标记"
 }

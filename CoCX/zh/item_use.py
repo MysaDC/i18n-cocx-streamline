@@ -442,6 +442,11 @@ def apply(c, patch, addhan):
     items = c / 'classes/Items'
     _consumable_details(items, patch)
     _body_feedback(c, addhan)
+    # The pronoun is selected after its neighbours have been translated.
+    # The item getter and the use message choose different grammatical cases.
+    patch('classes/Items/Consumables/EmberTF.as',
+          ('SceneLib.emberScene.emberMF("him", "her")) + "; "',
+           'SceneLib.emberScene.emberMF("他", "她")) + "；"'))
     m = items / 'Mutations.as'
     addhan(m, _mutations(m.read_text('utf-8-sig'), (items / 'ConsumableLib.as').read_text('utf-8-sig')))
     lessons = {}

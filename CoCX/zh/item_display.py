@@ -350,8 +350,8 @@ def _spawn_pages(text):
 
 def _generator(c, patch, addhan, extras):
     patch('classes/Scenes/TestMenu.as',
-          ('Han.tr(it.longName,"item")).toLowerCase();',
-           'Han.itemLabel(it) + " " + Han.itemLabel(it,true)).toLowerCase();'),
+          ('Han.tr(it.shortName,"item") + " " + Han.tr(it.longName,"item")).toLowerCase();',
+           'Han.tr(Han.itemLabel(it,true),"item") + " " + Han.itemLabel(it)).toLowerCase();'),
           ('Han.tr(item.longName,"item") + Han.tr(")</b>', 'Han.itemLabel(item) + " ×1" + Han.tr(")</b>'),
           (' + monster.short + Han.tr("! Enjoy ^^")', ' + Han.enemy(monster, monster.short) + Han.tr("! Enjoy ^^")'),
           ('"Convert one mask fragment (useable) into its consumable form. One at a time."',

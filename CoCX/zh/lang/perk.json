@@ -2340,7 +2340,7 @@
  "@v3:classes/classes/PerkLib.as:4650.1": "你的卵可以正常受精，孵化出雌雄两性的蛇怪！",
  "@v3:classes/classes/PerkLib.as:4654.1": "你获得双角兽的邪恶赐福，腐化值高于80时，黑魔法威力提高20%，欲望抗性提高10%。",
  "@v3:classes/classes/PerkLib.as:4656.1": "徒手攻击的力量修正提高100%。",
- "@v3:classes/classes/PerkLib.as:5635.1": "进入二阶及以上的狂暴或欲狂不再损失生命值。（超额怒气+10%）",
+ "@v3:classes/classes/PerkLib.as:5635.1": "预设效果：进入二阶及以上的狂暴或欲狂时不再损失生命，超额怒气上限 +10%。本版未启用这项特质。",
  "@v3:classes/classes/PerkLib.as:6022.1": "元素契约阶位",
  "@v3:classes/classes/PerkLib.as:6024.1": "增加 1 个元素召唤名额。奥术法阵等级足够时，本阶契约可将普通元素升至",
  "@v3:classes/classes/PerkLib.as:6025.1": "你选择了「元素契约 ",
@@ -5371,5 +5371,6 @@
  "MasterList": "主列表",
  "IgnoreList": "忽略列表",
  "EndList": "末尾列表",
- "@v3:classes/classes/PerkLib.as:5123.1": "飞升选项·待定"
+ "@v3:classes/classes/PerkLib.as:5123.1": "飞升选项·待定",
+ "HJ1": "狂暴与欲狂强化（HJ1）"
 }

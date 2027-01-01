@@ -619,7 +619,7 @@ def _pearl_mastery(s):
                 limit + " 块。" + (stones > limit ? "超出的 " + (stones-limit) + " 块将失去。" : "");
             text += "\n营地储物箱、仓库、装备架和乾坤袋里的物品不会保留。";
             if (player.hasKeyItem("Sky Poison Pearl") >= 0 || player.hasKeyItem("Dimensional Pocket") >= 0)
-                text += "\n天毒珠与次元口袋的共用储物空间会保留。转生后等级较低时，部分格子需要重新解锁才能取用。";
+                text += "\n天毒珠与次元口袋的共用储物空间会保留。等级较低时，部分格子需要重新解锁才能取用。";
             return text;
         }
 

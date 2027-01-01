@@ -100,6 +100,13 @@ def _tamed_slots(s):
 
 def winion_text(s):
     s = _tamed_slots(tamed_names(s))
+    # Old saves can still switch the poison setting. The dispatch cost
+    # checks it even though the upgrade is no longer sold in this menu.
+    s = s.replace('var poison:String = "Inactive (not yet upgraded)";', 'var poison:String = "";')
+    s = s.replace('poison = "Active";', 'poison = "已开启，派遣时额外消耗法力，本版不附加毒伤";')
+    s = s.replace('poison = "Inactive";', 'poison = "已关闭";')
+    s = s.replace(r'//outputText("\n-Poisoned Weaponry ("+poison+")");',
+                  r'if (poison) outputText("\n·淬毒武装（" + poison + "）");')
     roster, separator, rest = s.partition('public function tamingAttempt():void')
     roster = roster.replace('" ("', '"（"').replace('", "', '"，"')
     roster = roster.replace(r'")\n"', r'"）\n"').replace('+ ")");', '+ "）");')
