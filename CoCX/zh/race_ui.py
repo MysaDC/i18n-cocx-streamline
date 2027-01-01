@@ -10,6 +10,11 @@ def _phrases(c, patch, addhan):
     # Kitsune and Werefox share an English label but not the minimum or score.
     patch('classes/Races/WerefoxRace.as',
           ('"multiple fox tails, +1 per tail"', '"至少 1 条狐尾，每条 +2 分"'))
+    # The Naga check itself has no score ceiling. The other snake forms
+    # exclude Naga scores above 10, not every character of Naga tier 1.
+    for race in ('Apophis', 'Couatl', 'Gorgon', 'Hydra', 'Marilith', 'Vouivre'):
+        patch('classes/Races/' + race + 'Race.as',
+              ('"not another snake-like race"', '"娜迦评分不超过 10 分，且不具备其他蛇族的标志性特征"'))
     # These two races build their color lists before attaching a condition.
     # Resolve the elements individually; the joined list is not a string key.
     for family, other in [('Alicorn', 'Nightmare'), ('Unicorn', 'Bicorn')]:
@@ -59,6 +64,16 @@ def _phrases(c, patch, addhan):
 
 def _tiers(patch):
     patch('classes/RaceTier.as',
+          # Ushi-Oni's naming function supplies sex and element, but omits
+          # the tier. Keep nameFor unchanged for game logic and saved names.
+          ('public function nameFor(body:BodyData):String {',
+           '''public function scoreTitle(body:BodyData):String {
+        var title:String = Han.tr(nameFor(body), "raceui");
+        if (name == "elder ushi-oni") return "高等" + title;
+        if (name == "ancient ushi-oni") return "远古" + title;
+        return title;
+    }
+    public function nameFor(body:BodyData):String {'''),
           ('if (withExtraBonuses) Utils.pushAll(s, extraBonuses);',
            'if (withExtraBonuses) for each (var bonus:String in extraBonuses) s.push(Han.tr(bonus,"raceui"));'),
           ('s.join(separator)', 's.join(separator == ", " ? "、" : separator)'))
@@ -66,19 +81,41 @@ def _tiers(patch):
           ('if (s) s += ", "+dynamicBuffDescription;', 'if (s) s += (separator == ", " ? "、" : separator) + Han.tr(dynamicBuffDescription,"raceui");'),
           ('else s = dynamicBuffDescription;', 'else s = Han.tr(dynamicBuffDescription,"raceui");'))
     patch('classes/Races/HumanRace.as',
+          ('outputText(ics == 1 ? Han.tr("Mutation") : Han.tr("Mutations"), -ics);',
+           '''outputText("内在突变扣分：内在奇美拉评分 × " + Math.round(icsp * 100) +
+                    "%（四舍五入），再减去内在人类评分", -ics);'''),
           ('s.push("+" + boost + " bonus EXP gains");', 's.push("战斗经验 +" + boost);'),
           ('s.push("Additional EXP gains");', 's.push("额外战斗经验");'),
           ('return s.join(", ");', 'return s.join(separator == ", " ? "、" : separator);'))
+    # Character.maxHunger already includes these two races. Like dragon and
+    # orca, the value is a flat addition, not part of the scaled stat buffs.
+    for race, title, amount in (('Troll', 'troll', 50), ('GlacialTroll', 'glacial troll', 75)):
+        tier = f'buildTier(10, "{title}")'
+        patch('classes/Races/' + race + 'Race.as',
+              (tier, tier + f'\n                .withExtraBonuses("饥饿上限 +{amount}")'))
 
 
 def _details(patch):
     patch('classes/Race.as',
-          ('Han.tr("Mutation: ")+pt.name(pc)', '"突变："+Han.tr(pt.name(pc),"perk")'),
+          # This callback is for the breakdown. Both bonuses use the running
+          # score, before Hybrid Theory and the other final adjustments.
+          ('if (outputText != null) outputText(Han.tr("Bloodline"), bonus);',
+           '''if (outputText != null) {
+                var sourceLabel:String = "后裔或血脉";
+                if (bonus > 0) sourceLabel = Han.tr(perk.name(), "perk");
+                else if (score < mutationThreshold) sourceLabel += "：计入前须达到 " + mutationThreshold + " 分";
+                else sourceLabel += "：没有对应特质";
+                outputText(sourceLabel, bonus);
+            }'''),
+          ('Han.tr("Mutation: ")+pt.name(pc)',
+           '''"内在突变：" + Han.tr(pt.name(pc),"perk") +
+                    (stage > 0 && score < mutationThreshold ? "，计入前须达到 " + mutationThreshold + " 分" : "")'''),
           ('Han.tr("Chimerical Body: Semi-")+', '"奇美拉之躯·准"+'),
           ('Han.tr(" (Ex) Stage")', '"（Ex）"'),
           ('s1text = Han.tr("Superior")', 's1text = "高阶"'),
           ('s2text = Han.tr("Superior")', 's2text = "高阶"'),
-          (r'"\t<b>After score "+rr.minScore+":</b>\n"', r'"\n<b>达到 "+rr.minScore+" 分后计入：</b>\n"'),
+          (r'"\t<b>After score "+rr.minScore+":</b>\n"',
+           r'rr.minScore ? "\n<b>达到 "+rr.minScore+" 分后计入：</b>\n" : "\n<b>不设最低分：</b>\n"'),
           # The eligibility threshold uses the running subtotal before this
           # row. A deferred check earns neither its reward nor its penalty.
           ('var pass:Boolean = rr.check(body, score);',
@@ -98,14 +135,35 @@ def _details(patch):
           ('s += " (" + rr.failScore + " penalty)";',
            's += (pass || deferred ? "（未满足时 " : "（未满足，") + rr.failScore + " 分）";'),
           (r'"\t<b>Other:</b>\n"', r'"\n<b>其他评分修正：</b>\n"'),
+          # These branches return 0, not an additive score. In particular,
+          # Paragon passes -1 even when the running score is already zero.
+          ('if (change > 0) s += "[font-green]"',
+           r'''if (reason == Han.tr("Racial Paragon") || reason == Han.tr("Gargoyle") ||
+                    reason == Han.tr("Elemental") || reason == Han.tr("Lich")) {
+                s += "[font-red]" + reason + "：本种族评分归零[/font]\n";
+                return;
+            }
+            if (change > 0) s += "[font-green]"'''),
           ('reason+" ("+(change>0?"+"+change:change)+")"', 'Han.tr(reason,"raceui")+"（"+(change>0?"+"+change:change)+" 分）"'),
-          (r'"\t<b>Tiers:</b>\n"', r'"\n<b>种族阶位与加成：</b>\n"'),
-          # Several tiers share their display name (notably Ushi-Oni).
+          # Player sets the corruption floor from the Arigean score alone,
+          # including when the corresponding tail requirement is unmet.
+          (r's += "\t<b>Tiers:</b>\n";',
+           r'''if (this == Races.ARIGEAN)
+                s += "\n腐化值下限按评分提高，不要求达到相应阶位。评分达到 9、16、18、20、23 分时，累计提高 5、10、25、45、65 点。\n";
+            s += "\n<b>种族阶位与加成（仅当前阶位生效）：</b>\n";'''),
+          # Mirror getTier's previous-tier gate in the colour and condition
+          # text. Retrieving the actual tier and its benefits stays unchanged.
+          ('var actualTier:RaceTier = getTier(body, score);',
+           '''var actualTier:RaceTier = getTier(body, score);
+        var previousMet:Boolean = false;'''),
           ('var present:Boolean = tier.check(body, score);',
            '''if (tiers.length > 1) s += "第 " + tier.tierNumber + " 阶　";
-            var present:Boolean = tier.check(body, score);'''),
-          ('"[font-lblue]"+tier.nameFor(body)', '"[font-lblue]"+Han.tr(tier.nameFor(body),"raceui")+"（当前）"'),
-          ('"[font-green]"+tier.nameFor(body)', '"[font-green]"+Han.tr(tier.nameFor(body),"raceui")'),
+            var priorText:String = previousMet ? "[font-green]（已满足）达到上一阶[/font]" :
+                    "[font-red]（未满足）达到上一阶[/font]";
+            var present:Boolean = tier.check(body, score) && (!tier.requiresPreviousTier || previousMet);
+            previousMet = present;'''),
+          ('"[font-lblue]"+tier.nameFor(body)', '"[font-lblue]"+tier.scoreTitle(body)+"（当前）"'),
+          ('"[font-green]"+tier.nameFor(body)', '"[font-green]"+tier.scoreTitle(body)'),
           ('"[font-default]"+tier.name;', '"[font-default]"+Han.tr(tier.name == "tierName" ? name : tier.name,"raceui");'),
           ('" ("+tier.minScore+")[/font] </b>"',
            '''"　需 " + tier.minScore + " 分" +
@@ -115,9 +173,9 @@ def _details(patch):
            'rtr.check(body) ? "[font-green]（已满足）" : "[font-red]（未满足）"'),
           ('rtr.name + "[/font]"', 'Han.tr(rtr.name,"raceui") + "[/font]"'),
           ('})).join(", ");', '})).join("；");'),
-          ('s += " and previous tier";', 's += "；达到上一阶";'),
+          ('s += " and previous tier";', 's += "；" + priorText;'),
           ('s+=".";', 's+="。";'),
-          ('s += ". Requires previous tier."', r's += "\n　　条件：达到上一阶。"'))
+          ('s += ". Requires previous tier."', r's += "\n　　条件：" + priorText + "。"'))
 
 
 def _sheet(c, patch, addhan):
@@ -146,7 +204,7 @@ def _sheet(c, patch, addhan):
     # Lookup names before capitalization: e.g. full tier names are usually
     # lowercase in the race declaration but capitalized on the sheet.
     s = s.replace('Han.tr(Utils.capitalizeFirstLetter(rtier?rtier.nameFor(body):race.name))',
-                  'Han.tr(rtier ? rtier.nameFor(body) : race.name,"raceui")')
+                  '(rtier ? rtier.scoreTitle(body) : Han.tr(race.name,"raceui"))')
     s = s.replace('.show(race.name, curry(race_clicked_display, race,sortBy))',
                   '.show(Han.tr(race.name,"raceui"), curry(race_clicked_display, race,sortBy))')
     s = s.replace('printLink("score", "sort,1");', 'printLink("评分", "sort,1");')
@@ -156,9 +214,22 @@ def _sheet(c, patch, addhan):
     s = re.sub(r'(player\.effectiveTallness\)\)\);\s*outputText\(")\)', r'\1）', s)
     s = re.sub(r'outputText\(" \("\);(?=\s*outputText\(s\);)', 'outputText("（");', s)
     s = re.sub(r'(outputText\(s\);\s*outputText\(")\)', r'\1）', s)
+    # Player uses Tracheal System, including its fourth stage. Only the
+    # grid's calculation is current; the text list still reads a retired one.
+    grid = s.index('score = player.perkv1(IMutationsLib.TrachealSystemIM);')
+    old = s.index('score = player.perkv1(IMutationsLib.MantislikeAgilityIM);',
+                  s.index('private function RacialScores_old('))
+    s = s[:old] + s[grid:s.index('if (bonus > 0)', grid)] + s[s.index('if (bonus > 0)', old):]
+    s = s.replace('"Mantislike Agility","blue", "+"+bonus+"% Speed"', '"气管系统","blue", "速度倍率 +" + bonus + "%"')
+    for suffix in ('% Speed', '% Speed.'):
+        s = s.replace(r'Han.tr("\n[font-lblue]Mantislike Agility[/font]: +")+bonus+Han.tr("' + suffix + '")',
+                      r'"\n[font-lblue]气管系统[/font]：速度倍率 +" + bonus + "%。"')
+    s = s.replace('"Naga lower body","blue", "+15% Strength, +15% Toughness."',
+                  '"蛇形下身","blue", "力量和速度倍率各 +15%。"')
+    s = s.replace(r'Han.tr("\n[font-lblue]Naga lower body[/font]: +15% Strength, +15% Toughness.")',
+                  r'"\n[font-lblue]蛇形下身[/font]：力量和速度倍率各 +15%。"')
     # The grid passes pre-composed hints to local_button, so translate the
     # parts containing numbers before they get joined.
-    s = s.replace('"+"+bonus+"% Speed"', '"速度 +" + bonus + "%"')
     s = s.replace(r'"(Ascension)\n+"+', '"飞升：核心属性 +" + ')
     s = re.sub(r'"[+]"(\+(?:player\.level|\(2\*player\.level\))\+)"% to core stats\."',
                r'"核心属性 +"\1"%"', s)
@@ -272,6 +343,12 @@ def _preview(c, patch):
 
 
 def _score_labels(c, patch, extras):
+    if not extras:
+        # Pure v3 declares this slot but never populates it. Still show
+        # the full colour list and the nominal points from the requirement.
+        anchor = 'if (slot == SLOT_SKIN_BASE_TYPE) label = "底层皮肤";'
+        patch('classes/BodyData.as',
+              (anchor, anchor + '\n            if (slot == SLOT_SKIN_COLOR2) label = "皮肤副色（原版未读取，无法得分）";'))
     # The editor calls this field "Horn count", but deer count points
     # and rhinos store a size step. Respect existing branch-specific names.
     labels = {'DEMON': '恶魔角', 'ANTLERS': '鹿角分叉数', 'RHINO': '犀牛角大小', 'STONE_RHINO': '石犀角大小'}
