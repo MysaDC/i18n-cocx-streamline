@@ -514,6 +514,11 @@ s=s.replace('NUMBER_WORDS_NORMAL[newClone+2]', 'String(newClone+2)')
 # Curse-tag powers and phylactery runes share a [status, name] table.
 # Resolve the name before wrapping it in bold; the buttons use the raw key.
 s=s.replace(' + statusNames[i][1] + ', ' + Han.tr(statusNames[i][1],"p0") + ')
+for key,label in [('Bunny','兔耳发饰'),('Cat','猫耳发饰'),('Fox','狐耳发饰'),
+                  ('Long hair','加长头发'),('Short hair','剪短头发')]:
+ s=s.replace('"'+key+'", CampRemodel2,', '"'+label+'", CampRemodel2,')
+s=s.replace('"-2-", CampRemodel,', '"下一页", CampRemodel,')
+s=s.replace('"-1-", CampRemodel,', '"上一页", CampRemodel,')
 s=re.sub(r'num2Text\((flags\[kFLAGS\.[A-Z_]+\])\)',r'String(\1)',s)
 addhan(p,s)
 p=c/'classes/Scenes/DebugMenu.as'
