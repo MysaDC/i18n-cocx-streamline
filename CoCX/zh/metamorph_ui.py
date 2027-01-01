@@ -60,6 +60,28 @@ def _narration(s, lookup='Han.tr'):
     return ''.join(out) + s[pos:]
 
 
+def _skin_text(text):
+    # desc is composed before growCoat/setBaseOnly, but tags are parsed
+    # afterwards. Capture the old covering only where the prose describes
+    # what is disappearing. The rest of the tags should see the new form.
+    text = text.replace('Han.tr(" to ") + Han.color(color,false)', '"变成" + Han.color(color,false)')
+    for material in ('fur', 'scale'):
+        tag = f'[{material} color]'
+        end = f'from {tag} to ")'
+        text = text.replace(end, end + f'.replace("{tag}", Han.color(player.{material}Color,false))')
+    # String.replace changes the first occurrence only: the second color
+    # in the same sentence is the shade of the scales that remain.
+    text = re.sub(r'Han\.tr\("(?:Sections of your|Your) \[scales color\][^"\n]+"\)',
+                  lambda m: m[0] + '.replace("[scales color]", Han.color(player.scaleColor,false))', text)
+    text = re.sub(r'Han\.tr\("You suddenly start sweating [^"\n]*\[skin\.type\][^"\n]*"\)',
+                  lambda m: m[0] + '.replace("[skin.type]", "毛发")', text)
+    text = re.sub(r'Han\.tr\("Your \[skin\] burns,[^"\n]+"\)',
+                  lambda m: m[0] + '.split("[skin]").join(Han.phrase(player.skin.describe))', text)
+    text = re.sub(r'Han\.tr\("Thick bark,[^"\n]+"\)',
+                  lambda m: m[0] + '.replace("[skin color]", "[skin base.color]")', text)
+    return text
+
+
 def _changes(c, addhan):
     # The limb count is already present in the [legs] tag of a taur.
     folder = c / 'classes/Transformations/Transformations'
@@ -84,6 +106,8 @@ def _changes(c, addhan):
                                 '(player.tailCount == 2 ? "两条尾巴" : "所有尾巴")')
         if path.stem == 'RaceTransformations':
             text = text.replace('+ name + "</b>', '+ Han.tr(name,"raceui") + "</b>')
+        if path.stem == 'SkinTransformations':
+            text = _skin_text(text)
         if path.stem == 'RearBodyTransformations':
             text = text.replace('import classes.BodyParts.*;', 'import classes.BodyData;\nimport classes.BodyParts.*;')
             text = text.replace('rear.name + " " + (rear.plural ? Han.tr("are") : Han.tr("is"))',

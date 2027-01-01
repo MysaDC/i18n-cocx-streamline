@@ -100,6 +100,10 @@ def _details(patch):
           (r'"\t<b>Other:</b>\n"', r'"\n<b>其他评分修正：</b>\n"'),
           ('reason+" ("+(change>0?"+"+change:change)+")"', 'Han.tr(reason,"raceui")+"（"+(change>0?"+"+change:change)+" 分）"'),
           (r'"\t<b>Tiers:</b>\n"', r'"\n<b>种族阶位与加成：</b>\n"'),
+          # Several tiers share their display name (notably Ushi-Oni).
+          ('var present:Boolean = tier.check(body, score);',
+           '''if (tiers.length > 1) s += "第 " + tier.tierNumber + " 阶　";
+            var present:Boolean = tier.check(body, score);'''),
           ('"[font-lblue]"+tier.nameFor(body)', '"[font-lblue]"+Han.tr(tier.nameFor(body),"raceui")+"（当前）"'),
           ('"[font-green]"+tier.nameFor(body)', '"[font-green]"+Han.tr(tier.nameFor(body),"raceui")'),
           ('"[font-default]"+tier.name;', '"[font-default]"+Han.tr(tier.name == "tierName" ? name : tier.name,"raceui");'),
