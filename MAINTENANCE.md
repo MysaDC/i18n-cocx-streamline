@@ -7,7 +7,7 @@
 - `discovery_text.py` 按当前存档列出成就与图鉴进度。成就计数和缺项取自 `SaveUpdater` 与 `Combat` 的判定条件。「探窟学徒」与 xXx 11–15 的显示按实际颁发的成就 ID 查记录，`checkAll(true)` 仍按原版 ID 统计。
 - `geography.py` 从上游「寻敌Ⅰ」读取解锁等级，将 `CaveHunt.asinc` 接入诡秘洞窟。只有普通战后菜单能进入摧心招揽的敌人才参与抽取。拜物教众先设置原有子类型再创建敌人，招揽与进化仍由战后回调结算。
 - `settings_ui.py` 处理设置选项及其保存，`ControlText.asinc` 让按键设置和游戏指南按玩家的实际绑定显示键名。`navigation.py` 的存档帮助区分播放器单档、游戏内栏位备份和网页启动器 JSON；旧档升级、覆盖警告和补选外观的文本在 `lang/saveupdate.json`。`player_ui.py` 和 `battle_ui.py` 处理玩家及战斗面板的动态文本。
-- `lang/alerts.json` 收录游戏内错误说明。`Han.alertText` 按完整消息或最长的完整词前缀匹配，`alertKey` 处理紧接参数、对象名在前的异常。存读档报错用 `ss.` 加 `stateObjectName()` 的原值标出受影响的模块。原始信息和可用的调用栈仍保留，播放器自身的报错由播放器处理。
+- `lang/alerts.json` 收录游戏内错误说明。`Han.alertText` 按完整消息或最长的完整词前缀匹配，`alertKey` 处理紧接参数、对象名在前的异常。直接写入装备属性的报错按字段拆出装备栏、序号和属性。存读档报错用 `ss.` 加 `stateObjectName()` 的原值标出受影响的模块。原始信息和可用的调用栈仍保留，播放器自身的报错由播放器处理。
 - `Han.requirement` 按原版条件对象显示特质、突变和种族阶位要求。可替代体质判定的属性按当前角色取值。特质效果和习得说明在 `lang/perk.json`，原版 `withBuffs` 自动列出的数值不必在正文中重复。
 - `player_ui.py` 的 `_super_perks` 处理超级特质的分页、兑换和职业要求。生存、玄秘、魔法训练的阶位显示取自各自的 `PerkClass.value1`，预览和已学特质共用 `Han.trainingBonus`；英文特质名仍供游戏识别。
 - `player_ui.py` 的 `_recovery_panel` 分开显示回合、短时和整小时的基础自然恢复量，后两者在 `EventParser` 中走不同的结算分支。`_jojo_descriptions` 区分调息、净化掌和悟道的腐化条件。
@@ -27,7 +27,7 @@
 - 建角改动由 `CoCX/zh/creation.py` 接入，`OpeningChoices.asinc`、`OpeningSize.asinc`、`OpeningRules.asinc` 分管多选、尺寸与规则。天赋和出身描述沿用上游原文及 `p0.json` 译文。
 - `HeritageText.asinc` 显示飞升与转生的选项说明。可转换的 15 项出身、53 项后裔及 8 项前世职业对应关系由 `creation.py` 直接从原版结算分支提取。
 - 飞升稀有特质的说明在 `metamorph_ui.py`。预览传入目标阶位，购买结果读取已习得的 `PerkClass`。永久化形上限按重回飞升菜单时的 `genMemPatch` 计算，v3 在这里未计入扩展倍率。
-- `measures.py` 为译文中的长度、重量和美制液量生成公制版本，`Han.as` 按当前设置选用。动态长度在输出时换算；内部计算、条件和存档仍按原单位处理。
+- `measures.py` 为译文中的长度、重量和美制液量生成公制版本，`Han.as` 按当前设置选用。把数字和单位放在同一个译文片段里，避免同一句中英尺已经换算、英寸却仍照原样输出。动态长度在输出时换算；内部计算、条件和存档仍按原单位处理。纯版建角仍用英寸输入，附加版允许按公制输入，设置页文案由 `settings_ui.py` 区分。
 - `item_display.py` 处理背包、提示框、附魔及调试页的道具生成器，`item_use.py`、`item_gear.py`、`item_shop.py` 分别处理消耗品与材料、装备和商店。物品词条在 `CoCX/zh/lang/item*.json`，物品 ID、存档字段不翻译。
 - 旧版生成器的按钮名未必对应实际物品。`item_display.py` 的 `_spawn_pages` 沿 `inventory.takeItem` 的连续回调列出物品及顺序，直接入库的营地材料用库存增量。`item_shop.py` 处理整批卖出、Lumi 的金属片入库与退款，以及河心岛修炼秘籍共用的支脉名额。
 - 五种典籍共用 `StudyText.asinc`。`lang/study.json` 以原版学习提示中的招式名为键，收录 77 条效果说明。属性门槛、习得标记、注魂前置和研读减轻诅咒的数值直接取自原版选项和结算代码。法师塔与 Dominika 的授课结果按习得标记查同一份招式名，避免把「武器充能」误写成「冲锋」。
@@ -59,6 +59,7 @@
 - `CoCX/zh/SceneConditions.asinc` 处理原版解析器无法识别的特定文案条件，`CoCX/zh/winions.py` 负责仆从名称、分组、资源消耗与升阶提示。
 - 剧情按源码文件隔离：例如 `classes/classes/Scenes/Areas/Lake.as` 对应 `CoCX/zh/scenes/Areas/Lake.json`。Tel'Adre 四家商铺的 XML 叙事在 `CoCX/zh/scenes/XML/teladreshops.json`。
 - 原文区分大小写，去掉首尾空白并把连续空白归为一个空格。中文保留变量、条件、标签、段落和实际数值。显示时按文件查词，程序标识、物品键与分支判断仍用原文。
+- `Han.usesChineseTags` 让正文和悬停说明中的独立标签（如 `[weapon]`）也使用中文。`scenes.py` 在文本拼接前处理带下标、取模或条件表达式的身体描述。`metamorph_ui.py` 在更换皮毛或鳞片之前取旧色，在输出时读新色。
 
 ## 附加版的阅读配色
 
@@ -70,7 +71,9 @@
 
 ## 更新 README 中的进度
 
-`scan` 和 `build` 都在输出目录生成统计。系统词典条目数取 `lang/*.json` 各表的条数之和；场景按 `scene-coverage.csv` 的阶段分组，汇总「场景专译命中」和「命中英文词数」，只统计有命中的文件。03 是探索与任务，04 是角色与日常，05 是更新日志。
+`scan` 和 `build` 都在输出目录生成统计。系统词典条目数取 `lang/*.json` 各表非空译文数之和；场景按 `scene-coverage.csv` 的阶段分组，汇总「场景专译命中」和「命中英文词数」，只统计有命中的文件。03 是探索与任务，04 是角色与日常，05 是更新日志。
+
+词典中以 `@v3:` 开头、值为 JSON `null` 的位置表示保留原文。`scenes.read_table` 仍解析坐标并检查重复，再过滤空位。这样不会产生空白正文、空按钮或无效提示，也不会增加 `minimum.json` 的保底数量。`summary.json` 的「预留空位」按位置键统计，不另加到候选总数里。空字符串不是空位。
 
 全项目词典命中率按 `summary.json` 中当前原文的命中数除以命中与待审之和，分子、分母分别扣除 05 组的命中数和候选数。
 
