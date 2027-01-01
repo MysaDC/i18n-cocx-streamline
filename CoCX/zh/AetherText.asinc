@@ -35,17 +35,19 @@
 
     public static function formName():String {
         if (!AetherTwinsShape) return "尚未进化";
-        var name:String = Han.tr(AetherTwinsShape,"item");
-        // Switching to a heavy weapon writes "and Shield", while the
-        // evolution and weapon-type checks expect "and Large Shield".
-        if (name == AetherTwinsShape && / and Shield$/.test(name))
-            return Han.tr(name.replace(/ and Shield$/, " and Large Shield"),"item") + "（按拳套判定）";
-        return name;
+        // Morphing drops "Large" on the shield. Player also registers the
+        // shorter katana name, but AetherD.type still requires "Large".
+        if (/ and Shield$/.test(AetherTwinsShape)) {
+            var heavy:String = AetherTwinsShape.replace(/ and Shield$/, " and Large Shield");
+            var label:String = Han.tr(heavy,"item");
+            if (label != heavy) return label + "（主手类型按拳套判定）";
+        }
+        return Han.tr(AetherTwinsShape,"item");
     }
 
     private function formHint(attack:int, block:int, largeShield:Boolean, dual:Boolean):String {
         var text:String = "变形耗时 10 分钟。以太·右攻击 " + attack + "，以太·左格挡 " + block + "。";
         if (dual) text += "\n双持形态的左手武器仍占用盾牌栏。";
-        if (largeShield) text += "\n原版用「变形」切到此形态时，武器类型按拳套判定。";
+        if (largeShield) text += "\n用「变形」切到此形态后，原版的主手武器类型按拳套判定。";
         return text;
     }

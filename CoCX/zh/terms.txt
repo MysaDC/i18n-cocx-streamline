@@ -48,3 +48,5 @@ Yara 穿孔工作室：Lethite 仿魂晶，Fertite 孕石，Furrite 兽缘石，
 战斗：Entangle 作为绿魔法译「纠缠」，Alraune Entangle 魔花纠缠，Battle Net Entangle 战网投掷。Constrict 作特质名译「缠绕」，作指令按实际部位区分。
 怒气技：Warrior’s Rage 战士之怒，Warrior Shout 战士怒吼，Berserk 狂暴，Lustserk 欲狂，Oni Rampage 鬼族暴走，Crinos Shape 战狼形态，Atavism 返祖，Asura Form 阿修罗形态，Asura’s Howl 修罗咆哮，Fingers of Destruction 毁灭之指，各档为毁灭六指／八指／十指／十二指。
 灵能：Psionic Curing 灵能治疗，Psionic Mending 灵能修复，Psionic Regeneration 灵能再生，Vitakinesis 生命操控，Mind Thrust 心灵穿刺，Mind Blast 心灵爆破，Mirror Image 镜像（产生的分身称幻象）。
+同名辨析：Rafflesia 是暮光林地的人名，保留原名。Primarch 原体，Primarch's descendant 原体后裔。火鼠（fire mouse）与火鼠妖（hinezumi）是不同阶位。龙骨（Draconic Bones）是旧版突变，读档后改用亚龙骨骼（Drake Bones）。
+战斗与消耗品：Nosferatu 吸血鬼，Life Siphon 生命虹吸，Soul Drain 灵魂汲取。Lust Draft 催情饮剂，Phouka 普卡妖。营地「仆从」的永久钢魔像和改良钢魔像分别对应 Steel Golem 和 Improved Steel Golem。

@@ -643,6 +643,21 @@ def apply(c, patch, addhan, *, extras=True):
            '"CutHerDown",cutHerDown).hint("独自迎战 Holli。胜利后需要 7 小时砍倒大树。");'))
 
     patch('classes/Scenes/NPCs/EmberScene.as',
+          # A bottle is needed to unlock this option without natural milk,
+          # but the only destroyItems call is in the <75 affection branch.
+          (r'''"\n\nThis will cost you 1 Lactaid each time you want to suckle milk.") + "");''',
+           r'''"\n\nThis will cost you 1 Lactaid each time you want to suckle milk.")
+                + "\n基础恢复：生命上限的 33%，疲劳 −50。"
+                + (flags[kFLAGS.HUNGER_ENABLED] > 0 ? "普通进食时，饱腹度 +" + (flags[kFLAGS.EMBER_AFFECTION] <= 25 ? 25 : 50) + "。" : "")
+                + (flags[kFLAGS.EMBER_AFFECTION] >= 75 && player.tou > 40
+                    ? "\n体质高于 40，会受到「虚弱」诅咒：体质 −" + (player.hasPerk(PerkLib.ZenjisInfluence2) ? "0.6" : "1") + "。"
+                    : ""));'''),
+          ('decideToSparEmbra).hint("Do a quick battle with Ember!")',
+           r'''decideToSparEmbra).hint("Do a quick battle with Ember!"
+                + "\n好感度：" + flags[kFLAGS.EMBER_AFFECTION] + " / 100。"
+                + (flags[kFLAGS.EMBER_AFFECTION] <= 25 ? "胜 +10，负 −10。"
+                    : flags[kFLAGS.EMBER_AFFECTION] < 75 ? "胜 +8，负 −5。" : "胜 +5，负 −5。")
+                + "\n落败后按生命上限的 33% 恢复生命。")'''),
           ('bloodForTheBloodGod).hint("Ask Ember if [ember ey]\'s willing to give you some of [ember eir] blood to gain powers.");',
            r'''bloodForTheBloodGod).hint("Ask Ember if [ember ey]'s willing to give you some of [ember eir] blood to gain powers."
             + (flags[kFLAGS.DRANK_EMBER_BLOOD_TODAY] == 1 && !debug ? "\n今天已经喝过了。"
@@ -680,11 +695,31 @@ def apply(c, patch, addhan, *, extras=True):
 
     private function eggMenu():void {'''))
 
-    # Only the text next to the barrel is localized; the weapon flag is
-    # an inventory ID and is also used when taking the item back.
+    # The weapon flag stores an inventory ID. The gift resets on a new
+    # game day, not after 16 hours as suggested by the old source comment.
     patch('classes/Scenes/NPCs/KidAScene.as',
           ('weaponT:String = "Give Weapon"', 'weaponT:String = "交给武器"'),
           ('weaponT = "Take Weapon"', 'weaponT = "取回武器"'),
+          ('addButton(0, "Item", item);',
+           'addButton(0, "Item", item).hint("每天可取 1 件。礼物随武器熟练度而变，当前熟练度：" + kidAXP() + " / 100。");'),
+          ('addButton(1, weaponT, weaponB);',
+           '''addButton(1, weaponT, weaponB).hint(flags[kFLAGS.ANEMONE_WEAPON_ID] == 0
+                ? "从背包交给她 1 件武器、黑皮书、白皮书或翼旋镖。"
+                : flags[kFLAGS.ANEMONE_WATCH] > 0 ? "取回后她会停止守夜。重新交给她武器后，须再次安排守夜。"
+                : "取回她正在保管的物品。");'''),
+          ('"Tutor", tutorAnemoneKid);',
+           r'''"Tutor", tutorAnemoneKid).hint(player.lust >= player.maxOverLust()
+                ? "欲望太高，无法专心教学。仍会耗时 1 小时。"
+                : "熟练度：" + kidAXP() + " / 100。武器不合手时可能倒退。"
+                    + (flags[kFLAGS.ANEMONE_WEAPON_ID] == consumables.W_STICK.id ? "翼旋镖会在练习中用掉。" : "")
+                    + "\n通常耗时 1 小时，基础疲劳 +25。对练中昏倒则要休息 8 小时。");'''),
+          ('"Watch", anemoneWatchToggle);',
+           '''flags[kFLAGS.ANEMONE_WATCH] > 0 ? "停止守夜" : "Watch", anemoneWatchToggle)
+                .hint(flags[kFLAGS.ANEMONE_WATCH] > 0 ? "让 Kid A 今后不再守夜。"
+                    : flags[kFLAGS.ANEMONE_WEAPON_ID] == 0 ? "要先交给她一件武器。" : "请 Kid A 每晚留意来犯之敌。");'''),
+          ('"Next", giveAnemoneWeapon,', '"下一页", giveAnemoneWeapon,'),
+          ('"Prev", giveAnemoneWeapon,', '"上一页", giveAnemoneWeapon,'),
+          ('outputText(", " + player.mf("studly", "gorgeous")', 'outputText("、" + player.mf("studly", "gorgeous")'),
           ('ItemType.lookupItem(flags[kFLAGS.ANEMONE_WEAPON_ID]).longName',
            'Han.tr(ItemType.lookupItem(flags[kFLAGS.ANEMONE_WEAPON_ID]).longName,"item")'),
           ('outputText(itype.longName + ".");', 'outputText(Han.tr(itype.longName,"item") + "。");'))

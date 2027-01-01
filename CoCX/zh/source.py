@@ -125,8 +125,7 @@ for f in ['NewStatsView','StatBar','StatsView','ToolTipView','MainView','Monster
  addhan(p,s)
 patch('classes/EngineCore.as',('output = Parser.recursiveParser(output);',r'''output = Han.tr(Han.ending(output,CoC.instance.currentText));
         var oldLanguage:Boolean = Han.chineseText;
-        Han.chineseText = output && (/[\u3400-\u9fff]/.test(output) ||
-            /^\s*\[(?:themonster|cock(?:s|head)?|onecock|eachcock|vagina|pussy|cunt|asshole|butt|ass|balls|nipples?|breasts?|chest|hair|skin|legs|feet)(?:\s+[\w.]+)?\](?:<\/[bi]>|[\s,.!?:])*$/i.test(output));
+        Han.chineseText = Han.usesChineseTags(output);
         try { output = Parser.recursiveParser(output); }
         finally { Han.chineseText = oldLanguage; }
         if (Han.onSheet) output=Han.profileText(output);'''))
@@ -512,6 +511,14 @@ for slot,name,label in [(0,'Make','造魔像'),(1,'Summon','召唤元素'),(5,'T
  s=re.sub(r'(addButton(?:Disabled)?\('+str(slot)+r', )"'+name+r'"(?=, (?:SceneLib\.campMakeWinions\.|druidMenu|"You (?:need|should)))',r'\1"'+label+'"',s)
 s=s.replace('Num2Text(timeUsed)', 'String(timeUsed)').replace('NUMBER_WORDS_CAPITAL[timeToSleep]', 'String(timeToSleep)')
 s=s.replace('NUMBER_WORDS_NORMAL[newClone+2]', 'String(newClone+2)')
+# Curse-tag powers and phylactery runes share a [status, name] table.
+# Resolve the name before wrapping it in bold; the buttons use the raw key.
+s=s.replace(' + statusNames[i][1] + ', ' + Han.tr(statusNames[i][1],"p0") + ')
+for key,label in [('Bunny','兔耳发饰'),('Cat','猫耳发饰'),('Fox','狐耳发饰'),
+                  ('Long hair','加长头发'),('Short hair','剪短头发')]:
+ s=s.replace('"'+key+'", CampRemodel2,', '"'+label+'", CampRemodel2,')
+s=s.replace('"-2-", CampRemodel,', '"下一页", CampRemodel,')
+s=s.replace('"-1-", CampRemodel,', '"上一页", CampRemodel,')
 s=re.sub(r'num2Text\((flags\[kFLAGS\.[A-Z_]+\])\)',r'String(\1)',s)
 addhan(p,s)
 p=c/'classes/Scenes/DebugMenu.as'
@@ -649,6 +656,15 @@ for name in ('Monster', 'Player', 'PlayerEvents', 'EventParser', 'CharCreation',
  s=p.read_text()
  localized=interpolate(s,None)
  if localized!=s:addhan(p,localized)
+# Bad-ending captions are chosen from an array, then wrapped in bold.
+# Resolve the fragments before the player's name is inserted. Keep the
+# original selection (four ordinary lines, ten in silly mode) intact.
+p=c/'classes/EventParser.as'
+s=p.read_text(encoding='utf-8-sig')
+start=s.index('var textChoices:Array = [',s.index('public static function gameOver('))
+end=s.index('];',start)
+choices=lexer.sub(lambda m:'Han.tr('+m[0]+')' if m[0][0]=='"' else m[0],s[start:end])
+addhan(p,s[:start]+choices+s[end:])
 # Materials are stored as English stats. Reuse the gemcutter's material
 # names for the appearance sheet, the parser tag and the second statue.
 patch('classes/Parser/ParserTags.as',

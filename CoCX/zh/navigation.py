@@ -16,7 +16,7 @@ def _tooltips(patch):
             var append:Boolean = value.indexOf("++") == 0;
             var text:String = Han.block(append ? value.substr(2) : value);
             var previous:Boolean = Han.chineseText;
-            Han.chineseText = /[\u3400-\u9fff]/.test(text);
+            Han.chineseText = Han.usesChineseTags(text);
             try { text = Parser.recursiveParser(text); }
             finally { Han.chineseText = previous; }
             return (append ? "++" : "") + text;

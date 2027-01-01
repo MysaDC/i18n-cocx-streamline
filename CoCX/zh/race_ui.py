@@ -17,7 +17,7 @@ def _phrases(c, patch, addhan):
               *((f'"{source}"+{branch}{part}Colors.join("/")',
                  f'"{label}"+BodyData.scoreColors({branch}{part}Colors)')
                 for branch in (family, other)
-                for part, source, label in [('Hair', 'hair color: ', '发色：'), ('Fur', '; coat color: ', '；毛色：')]))
+                for part, source, label in [('Hair', 'hair color: ', '头发主色：'), ('Fur', '; coat color: ', '；毛皮主色：')]))
     folder = 'classes/internals/race/'
     patch(folder + 'RacialRequirement.as',
           ('return _nameFn();', 'return Han.tr(_nameFn(),"raceui");'),
@@ -100,6 +100,10 @@ def _details(patch):
           (r'"\t<b>Other:</b>\n"', r'"\n<b>其他评分修正：</b>\n"'),
           ('reason+" ("+(change>0?"+"+change:change)+")"', 'Han.tr(reason,"raceui")+"（"+(change>0?"+"+change:change)+" 分）"'),
           (r'"\t<b>Tiers:</b>\n"', r'"\n<b>种族阶位与加成：</b>\n"'),
+          # Several tiers share their display name (notably Ushi-Oni).
+          ('var present:Boolean = tier.check(body, score);',
+           '''if (tiers.length > 1) s += "第 " + tier.tierNumber + " 阶　";
+            var present:Boolean = tier.check(body, score);'''),
           ('"[font-lblue]"+tier.nameFor(body)', '"[font-lblue]"+Han.tr(tier.nameFor(body),"raceui")+"（当前）"'),
           ('"[font-green]"+tier.nameFor(body)', '"[font-green]"+Han.tr(tier.nameFor(body),"raceui")'),
           ('"[font-default]"+tier.name;', '"[font-default]"+Han.tr(tier.name == "tierName" ? name : tier.name,"raceui");'),

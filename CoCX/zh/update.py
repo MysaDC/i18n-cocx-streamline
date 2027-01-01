@@ -116,6 +116,12 @@ def checks(t):
   else:attrs.append((len(frames),key))
  return frames,sorted(attrs)
 def scene_checks(t):
+ # Two v3 AS3 strings contain story-XML markup. The scene parser accepts
+ # bracket conditions; the isolated closing tag in Celess has no opener.
+ if t=='surprises you.</if>':
+  t='surprises you.'
+ if t.startswith('You shrug and just help her carry the heavy thing back to camp <if test="player.str lt 40">'):
+  t=t.replace('<if test="player.str lt 40">','[if (strength < 40)').replace('</if>',']')
  # A tag may be split around a runtime number. A leading ++ appends a hint.
  # In v3 this exact phrase contains a typo, not a parser tag.
  t=t.replace('your [ock with ease.', 'your cock with ease.')
@@ -522,10 +528,10 @@ def scene_checks(t):
  if t.startswith('Her warm fingers travel over your body,') and 'I like dogs but not ZAT much' in t:
   t=t.replace('ZAT much, "<i>[name]', 'ZAT much, [name]')
  return checks(t), t.startswith('++'), t.count('[')-t.count(']'), re.findall(r'\[[A-Za-z/][\w.:-]*\s*$',t.rstrip())
-def merge(folder):
+def merge(folder, *, reserved=None):
  d={};clashes=[];bad=[];scopes={}
  for p in sorted(folder.glob('*.json'),key=lambda p:(p.name.startswith('zz'),p.name.startswith('p0'),p.name.startswith('root'),p.name)):
-  for t,v in read_table(p).items():
+  for t,v in read_table(p,reserved=reserved).items():
    if not t or not isinstance(v,str) or not v.strip():raise ValueError(f'{p.name} 空词条或译文 {t[:40]}')
    if t==v:continue
    if checks(t)!=checks(v) or (p.stem.startswith('item') and sorted(re.findall(r'\{[^{}]+\}',t)) != sorted(re.findall(r'\{[^{}]+\}',v))):
@@ -547,7 +553,7 @@ def merge(folder):
     if p.name.startswith(pre):scopes[pre,t]=v
  for (g,k),v in scopes.items():
   if d[k]!=v and '@'+g+':'+k not in d:d['@'+g+':'+k]=v
- for scope,table in scene_tables(folder.parent):
+ for scope,table in scene_tables(folder.parent,reserved=reserved):
   for t,v in table.items():
    if not t or ' '.join(t.split())!=t or not isinstance(v,str) or not v.strip():
     raise ValueError(f'{scope} 原文未规范化或译文为空：{t[:70]}')
@@ -610,7 +616,7 @@ def system_coverage(folder, rows):
    totals = [a + b for a, b in zip(totals, counts)]
   report.writerow(['合计', *totals])
 
-def write(folder,old,src,d):
+def write(folder,old,src,d,*,reserved=0):
  folder.mkdir(parents=True,exist_ok=True)
  new=snapshot(src)
  count=collections.Counter()
@@ -660,11 +666,12 @@ def write(folder,old,src,d):
   if token not in active.get(name,()):retired[name].append(token)
  (folder/'scene-retired.json').write_text(json.dumps(retired,separators=(',',':')),encoding='utf8')
  report=dict(count);report['已移除或改写']=len(removed)
+ report['预留空位']=reserved
  report['场景专译']={'文件数':len(slots),'条数':sum(r[3] for r in coverage),'英文词数':sum(r[4] for r in coverage)}
  (folder/'summary.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf8')
  print(report)
 def minimum(folder):
- counts={f.name:len(json.loads(f.read_text('utf-8-sig'))) for f in sorted(folder.glob('*.json'))}
+ counts={f.name:len(read_table(f)) for f in sorted(folder.glob('*.json'))}
  counts.update({'scenes/'+scope+'.json':len(table) for scope,table in scene_tables(folder.parent)})
  return counts
 
@@ -712,7 +719,8 @@ def main():
  dest=args.out.resolve()
  if dest.is_relative_to(here) or dest.is_relative_to(browser):ap.error('输出目录不能放在 zh 或 engine 下。')
  guard(here/'lang')
- d,cl,bad=merge(here/'lang')
+ reserved=collections.Counter()
+ d,cl,bad=merge(here/'lang',reserved=reserved)
  if bad:raise ValueError('标记不符 '+repr(bad[:3]))
  if args.action=='check':return
  if dest.exists():raise SystemExit('输出目录已存在。请指定新目录。')
@@ -721,7 +729,7 @@ def main():
   src=args.src.resolve()
   if dest==src or dest.is_relative_to(src):ap.error('输出目录不能位于上游源码目录内。')
   current=scan(src)
-  write(dest,json.loads(args.base.read_text(encoding='utf8')),current,d)
+  write(dest,json.loads(args.base.read_text(encoding='utf8')),current,d,reserved=reserved.total())
   if args.action=='scan':return
  else:
   require_template(d)

@@ -683,6 +683,31 @@ def _item_tooltips(c, addhan):
 def _sidebar(c, addhan):
     # Stat IDs are also used by mouse listeners; only change the text fields.
     views = c / "coc/view"
+    # The modern panel uses the same compact format for the narrow attribute
+    # row and resource caps as the original two-column view. Truncate rather
+    # than rounding up across a threshold, and keep the sign below 10,000.
+    p = views / "StatBar.as"
+    s = p.read_text("utf-8-sig")
+    start = s.index('public static function shortHandNumber(')
+    end = s.index('public function get rawValue()', start)
+    s = s[:start] + '''private static const NUMBER_UNITS:Array = ["", "万", "亿", "万亿", "京"];
+    public static function shortHandNumber(num:Number):String {
+        if (isNaN(num)) return "—";
+        if (Math.abs(num) >= Number.MAX_VALUE) return num < 0 ? "−∞" : "∞";
+        num = Math.round(num);
+        var amount:Number = Math.abs(num);
+        if (amount < 10000) return String(num);
+        if (amount >= 1e20) return num.toExponential(2);
+        var digits:String = String(amount);
+        var group:int = int((digits.length - 1) / 4);
+        var point:int = digits.length - group * 4;
+        var fraction:String = digits.substring(point, Math.max(point, 3)).replace(/0+$/, "");
+        return (num < 0 ? "-" : "") + digits.substr(0, point) +
+            (fraction ? "." + fraction : "") + NUMBER_UNITS[group];
+    }
+    ''' + s[end:]
+    addhan(p, s)
+
     p = views / "ResourceStatsView.as"
     s = re.sub(r"(text:)('(?:Str|Tou|Spe|Int|Wis|Lib|Sen|Cor)')",
                r'\1Han.tr(\2,"playerui")', p.read_text("utf-8-sig"))
@@ -700,7 +725,11 @@ def _sidebar(c, addhan):
     s = s.replace('ampm = hours < 12 ? "am" : "pm";', 'ampm = hours < 12 ? "上午" : "下午";')
     s = s.replace('+ hrs + ":" + minutesDisplay + ampm;', '+ ampm + hrs + ":" + minutesDisplay;')
     s = s.replace('", NG: "+ CoC.instance.flags', '"，周目："+ CoC.instance.flags')
-    s = s.replace('var s:String = "Core: "+', 'var s:String = "基础："+')
+    # The character getters can override the stored stat during Atavism or
+    # undeath. Show the same effective value as the bar, without abbreviating.
+    s = s.replace('var s:String = "Core: "+',
+                  r'''var current:Number = statname == "int" ? player.inte : statname == "tou" ? player.tou : primStat.value;
+                    var s:String = "当前：" + Utils.formatNumber(Math.round(current)) + "\n基础：" + ''')
     s = s.replace('s += "Training: "+', 's += "训练："+')
     s = s.replace('primStat.core.max+". ";', r'primStat.core.max+"\n";')
     s = s.replace('primStat.train.max+". ";', 'primStat.train.max;')
