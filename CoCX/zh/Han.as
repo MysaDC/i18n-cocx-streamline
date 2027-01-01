@@ -109,6 +109,17 @@ public final class Han {
    if (!details && raw.indexOf(monsterPrefix)==0)
        return "敌人数据不完整：" + monsterIssues(raw.substr(monsterPrefix.length));
    var first:String = raw.split("\n")[0].replace(/^\s+|\s+$/g, "");
+   // EvalCompiler puts the expression on line one and its diagnosis
+   // on line two. The part after ": " is the unparsed input, not a key.
+   if (first.indexOf("In expr:") == 0) {
+     var cause:String = raw.substring(raw.indexOf("\n") + 1).split(": ")[0];
+     var expected:Array = /^Operator or (.+?)\s*expected$/.exec(cause);
+     var issue:* = lookup("~@alerts:" + (expected ? "Operator or" : cause));
+     if (issue is String) {
+       var explanation:String = expected ? String(issue) + "「" + literal(expected[1]) + "」。" : String(issue);
+       return explanation + "\n原文：" + literal(raw);
+     }
+   }
    var state:Array = /^Error (saving|loading) (ss\.[^:\s]+):/.exec(first);
    if (state) {
      var title:* = lookup("~@alerts:" + state[2]);

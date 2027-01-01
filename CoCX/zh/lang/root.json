@@ -4582,7 +4582,7 @@
  "KellyVirgin": "Kelly 初夜",
  "Virgin Fuck!": "夺去贞操！",
  "MarbleMeet": "初遇 Marble",
- "@v3:classes/classes/SceneHunter.as:802.1": "第一次见面。要和和气气的……还是算了？",
+ "@v3:classes/classes/SceneHunter.as:802.1": "与 Marble 的初次见面。要不要给她留个好印象？",
  "MarblSexFarm": "农场之夜",
  "@v3:classes/classes/SceneHunter.as:805.1": "Marble 邀你上她的床。",
  "@v3:classes/classes/SceneHunter.as:813.1": "再次遇见纸杯蛋糕姑娘！",
@@ -8220,5 +8220,6 @@
  "@v3:classes/classes/display/doThatTestingThang.as:224.1": "撇号示例：It's a herm!（这是个双性人！）",
  "@v3:classes/classes/display/doThatTestingThang.as:227.1": "双引号示例：\"derp a herp\"（示例占位词）",
  "@v3:classes/classes/SceneHunter.as:903.1": "小海葵·初次",
- "@v3:classes/classes/SceneHunter.as:904.1": null
+ "@v3:classes/classes/SceneHunter.as:904.1": null,
+ "@v3:classes/classes/display/BindDisplay.as:36.1": "尚未指定操作"
 }

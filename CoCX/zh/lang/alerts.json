@@ -200,5 +200,14 @@
  "ss.Loppe": "Loppe 的角色记录",
  "ss.TrollVillage": "巨魔村",
  "ss.WoodElves": "精灵林地",
- "ss.Settings": "游戏设置"
+ "ss.Settings": "游戏设置",
+ "@v3:classes/coc/script/EvalCompiler.as:241.1": "表达式缺少运算符或",
+ "@v3:classes/coc/script/EvalCompiler.as:242.1": "表达式缺少运算符。",
+ "@v3:classes/coc/script/EvalCompiler.as:265.1": "列表中应有逗号「,」或右方括号「]」。",
+ "@v3:classes/coc/script/EvalCompiler.as:289.1": "这里应有一段文本。",
+ "@v3:classes/coc/script/EvalCompiler.as:296.1": "无法识别表达式中的这一部分。",
+ "@v3:classes/coc/script/EvalCompiler.as:313.1": "函数参数后应有右括号「)」或逗号「,」。",
+ "@v3:classes/coc/script/EvalCompiler.as:317.1": "表达式缺少标识符。",
+ "@v3:classes/coc/script/EvalCompiler.as:322.1": "表达式缺少右方括号「]」。",
+ "@v3:classes/coc/script/EvalCompiler.as:326.1": "条件表达式缺少冒号「:」。"
 }
