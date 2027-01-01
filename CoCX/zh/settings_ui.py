@@ -25,6 +25,11 @@ def _switch_labels(s):
 
 
 def _gameplay(s, *, extras):
+    # Pure keeps the original input field. Only extras accepts centimetres
+    # at creation time; both editions convert measurements during play.
+    if not extras:
+        s = s.replace(r'"<b>Metric</b>\n Height and cock size will be measured in metres and centimetres."',
+                      '"<b>公制</b>　身高以米显示，其他长度也换算为公制。建角时仍按英寸输入身高（48～96）。"')
     # The original reloads the three global difficulty flags after a slot.
     # Extras preserves the slot's values on that path.
     rules = ("读取栏位时，主难度、次要属性和强敌生命以该存档为准。" if extras else

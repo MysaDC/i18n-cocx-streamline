@@ -1405,6 +1405,10 @@ def apply(c, patch, addhan, *, extras=True):
         elif name == 'CombatUI':
             text = _combat_ui(text)
         elif name == 'Combat':
+            # The single improved golem shares its caption with the ordinary
+            # one in this layout. Use the same key as the other combat menu.
+            text = text.replace('addButton(10, "Send S.Gol/1", combat.pspecials.sendPermanentImprovedSteelGolem',
+                                'addButton(10, "Send I.S.Gol/1", combat.pspecials.sendPermanentImprovedSteelGolem')
             # One caller pluralizes "attack" before the shared dodge line
             # is printed. Resolve the full sentence, not its English suffix.
             text = text.replace('outputText(replacetext);', 'outputText(Han.tr(replacetext,"combat"));')

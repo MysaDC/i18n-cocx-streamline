@@ -511,6 +511,9 @@ for slot,name,label in [(0,'Make','造魔像'),(1,'Summon','召唤元素'),(5,'T
  s=re.sub(r'(addButton(?:Disabled)?\('+str(slot)+r', )"'+name+r'"(?=, (?:SceneLib\.campMakeWinions\.|druidMenu|"You (?:need|should)))',r'\1"'+label+'"',s)
 s=s.replace('Num2Text(timeUsed)', 'String(timeUsed)').replace('NUMBER_WORDS_CAPITAL[timeToSleep]', 'String(timeToSleep)')
 s=s.replace('NUMBER_WORDS_NORMAL[newClone+2]', 'String(newClone+2)')
+# Curse-tag powers and phylactery runes share a [status, name] table.
+# Resolve the name before wrapping it in bold; the buttons use the raw key.
+s=s.replace(' + statusNames[i][1] + ', ' + Han.tr(statusNames[i][1],"p0") + ')
 s=re.sub(r'num2Text\((flags\[kFLAGS\.[A-Z_]+\])\)',r'String(\1)',s)
 addhan(p,s)
 p=c/'classes/Scenes/DebugMenu.as'
