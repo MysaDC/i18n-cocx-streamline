@@ -643,6 +643,21 @@ def apply(c, patch, addhan, *, extras=True):
            '"CutHerDown",cutHerDown).hint("独自迎战 Holli。胜利后需要 7 小时砍倒大树。");'))
 
     patch('classes/Scenes/NPCs/EmberScene.as',
+          # A bottle is needed to unlock this option without natural milk,
+          # but the only destroyItems call is in the <75 affection branch.
+          (r'''"\n\nThis will cost you 1 Lactaid each time you want to suckle milk.") + "");''',
+           r'''"\n\nThis will cost you 1 Lactaid each time you want to suckle milk.")
+                + "\n基础恢复：生命上限的 33%，疲劳 −50。"
+                + (flags[kFLAGS.HUNGER_ENABLED] > 0 ? "普通进食时，饱腹度 +" + (flags[kFLAGS.EMBER_AFFECTION] <= 25 ? 25 : 50) + "。" : "")
+                + (flags[kFLAGS.EMBER_AFFECTION] >= 75 && player.tou > 40
+                    ? "\n体质高于 40，会受到「虚弱」诅咒：体质 −" + (player.hasPerk(PerkLib.ZenjisInfluence2) ? "0.6" : "1") + "。"
+                    : ""));'''),
+          ('decideToSparEmbra).hint("Do a quick battle with Ember!")',
+           r'''decideToSparEmbra).hint("Do a quick battle with Ember!"
+                + "\n好感度：" + flags[kFLAGS.EMBER_AFFECTION] + " / 100。"
+                + (flags[kFLAGS.EMBER_AFFECTION] <= 25 ? "胜 +10，负 −10。"
+                    : flags[kFLAGS.EMBER_AFFECTION] < 75 ? "胜 +8，负 −5。" : "胜 +5，负 −5。")
+                + "\n落败后按生命上限的 33% 恢复生命。")'''),
           ('bloodForTheBloodGod).hint("Ask Ember if [ember ey]\'s willing to give you some of [ember eir] blood to gain powers.");',
            r'''bloodForTheBloodGod).hint("Ask Ember if [ember ey]'s willing to give you some of [ember eir] blood to gain powers."
             + (flags[kFLAGS.DRANK_EMBER_BLOOD_TODAY] == 1 && !debug ? "\n今天已经喝过了。"
