@@ -125,8 +125,7 @@ for f in ['NewStatsView','StatBar','StatsView','ToolTipView','MainView','Monster
  addhan(p,s)
 patch('classes/EngineCore.as',('output = Parser.recursiveParser(output);',r'''output = Han.tr(Han.ending(output,CoC.instance.currentText));
         var oldLanguage:Boolean = Han.chineseText;
-        Han.chineseText = output && (/[\u3400-\u9fff]/.test(output) ||
-            /^\s*\[(?:themonster|cock(?:s|head)?|onecock|eachcock|vagina|pussy|cunt|asshole|butt|ass|balls|nipples?|breasts?|chest|hair|skin|legs|feet)(?:\s+[\w.]+)?\](?:<\/[bi]>|[\s,.!?:])*$/i.test(output));
+        Han.chineseText = Han.usesChineseTags(output);
         try { output = Parser.recursiveParser(output); }
         finally { Han.chineseText = oldLanguage; }
         if (Han.onSheet) output=Han.profileText(output);'''))

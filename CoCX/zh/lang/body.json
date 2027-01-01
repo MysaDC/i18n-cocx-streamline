@@ -59,5 +59,7 @@
  "limb.fuzzy bunny-like": "像兔子一样毛茸茸的",
  "limb.large bunny-like": "又宽又大的兔",
  "limb.rabbit-like": "兔子般的",
- "limb.goat-like": "山羊般的"
+ "limb.goat-like": "山羊般的",
+ "@v3:classes/classes/Creature.as:4177.1": "你的一根",
+ "@v3:classes/classes/Creature.as:4181.1": "你的一根"
 }
