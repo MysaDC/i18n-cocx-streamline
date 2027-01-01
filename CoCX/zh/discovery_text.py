@@ -24,6 +24,11 @@ def _checklists(source):
             if not match:
                 continue
             parts = list(zip(('头饰', '项链', '戒指'), match.groups()))
+        elif key == 'FASHION_DOMINATRIX':
+            clothing, weapon = condition.split(' && ')
+            parts = [('指定的服装', clothing), ('主手的鞭子', weapon)]
+        elif key == 'FASHION_GOING_COMMANDO':
+            parts = list(zip(('装备护甲', '卸下内裤', '卸下内衣'), condition.split(' && ')))
         elif key == 'FASHION_WANNABE_WIZARD':
             parts = [('巫师袍', 'player.armor == armors.W_ROBES'), ('巫师法杖', 'player.weapon == weapons.W_STAFF')]
         else:
@@ -54,7 +59,8 @@ def _progress(source, codex, maze, combat):
     for key, value, need in re.findall(
             r'^\s*\["[^"]+", kACHIEVEMENTS\.(\w+), (' + counter + r') >= (\d+)\],', source, re.M):
         if value == 'dungeonsCleared':
-            value = 'clearedDungeons()'
+            lines.append(f'        case kACHIEVEMENTS.{key}: return dungeonProgress({need});')
+            continue
         elif value == 'totalKillCount':
             value = 'countedKills()'
         elif value == 'NPCsBadEnds':
@@ -70,14 +76,18 @@ def _progress(source, codex, maze, combat):
     damage = combat.split('function checkAchievementDamage(', 1)[1].split('/*', 1)[0]
     for target, key in re.findall(r'TOTAL_DAMAGE\] >= (\d+)\) EngineCore.awardAchievement\("[^"]+", kACHIEVEMENTS\.(\w+)', damage):
         lines.append(f'        case kACHIEVEMENTS.{key}: return progressText(Math.floor(flags[kFLAGS.ACHIEVEMENT_PROGRESS_TOTAL_DAMAGE]), {target});')
-    for key in re.findall(r'kACHIEVEMENTS\.(REALISTIC_\w+), player\.maxHunger\(\) > \d+\]', source):
-        lines.append(f'        case kACHIEVEMENTS.{key}: return "　（本档上限：" + player.maxHunger() + "）";')
     for key, hours in re.findall(r'kACHIEVEMENTS\.(REALISTIC_\w+), flags\[kFLAGS\.ACHIEVEMENT_PROGRESS_FASTING\] >= (\d+)', source):
         lines.append(f'        case kACHIEVEMENTS.{key}: return flags[kFLAGS.HUNGER_ENABLED] > 0'
-                     f' ? "　（本档 " + flags[kFLAGS.ACHIEVEMENT_PROGRESS_FASTING] + " / {hours} 小时）" : "　需开启饥饿模式。";')
+                     f' ? "　（本档 " + flags[kFLAGS.ACHIEVEMENT_PROGRESS_FASTING] + " / {hours} 小时）" : "";')
     lines.extend(['        case kACHIEVEMENTS.GENERAL_UP_TO_11: return "　（当前身高：" + Measurements.footInchOrMetres(player.tallness) + "）";',
-                  '        case kACHIEVEMENTS.GENERAL_SCHIZO: return progressText(flags[kFLAGS.ACHIEVEMENT_PROGRESS_SCHIZOPHRENIA], 4);',
-                  '        case kACHIEVEMENTS.GENERAL_CLEAN_SLATE: return progressText(flags[kFLAGS.ACHIEVEMENT_PROGRESS_CLEAN_SLATE], 2);'])
+                  '        case kACHIEVEMENTS.GENERAL_SCHIZO: return corruptionProgress(flags[kFLAGS.ACHIEVEMENT_PROGRESS_SCHIZOPHRENIA], 4, 80, 20);',
+                  '        case kACHIEVEMENTS.GENERAL_CLEAN_SLATE: return corruptionProgress(flags[kFLAGS.ACHIEVEMENT_PROGRESS_CLEAN_SLATE], 2, 100, 0);',
+                  '        case kACHIEVEMENTS.GENERAL_BEYOND_GODS_AND_MORTALS:',
+                  '            return flags[kFLAGS.PRIMARY_DIFFICULTY] >= 4 ? "　主难度已达标。" : "　当前主难度不足。";',
+                  '        case kACHIEVEMENTS.GENERAL_DAWN_CHASING_AWAY_THE_NIGHT:',
+                  '            if (player.spe100 < 80) missing.push("速度达到上限的 80%");',
+                  '            if (!player.hasItem(consumables.P_PEARL)) missing.push("携带纯净珍珠");',
+                  '            return missing.length ? "　出发前还需：" + missing.join("、") + "。" : "";'])
     for need, key in re.findall(r'if \(unlocked >= (\d+)\) awardAchievement\("[^"]+", kACHIEVEMENTS\.(GENERAL_SCHOLAR\w*)\)', codex):
         lines.append(f'        case kACHIEVEMENTS.{key}: return progressText(camp.codex.checkUnlocked(), {need});')
     for need, key in re.findall(r'case (\d+):\s*awardAchievement\("[^"]+", kACHIEVEMENTS\.(DUNGEON_\w+)\)', maze):
@@ -89,11 +99,28 @@ def _progress(source, codex, maze, combat):
                   '    }', '    return "";', '}', '',
                   'private function progressText(value:Number, target:int):String {',
                   '    return "　（本档 " + value + " / " + target + "）";',
-                  '}', '', 'private function clearedDungeons():int {', '    var n:int = 0;'])
+                  '}', '', 'private function corruptionProgress(step:int, total:int, high:int, low:int):String {',
+                  '    var text:String = progressText(step, total);',
+                  '    if (step >= total) return text;',
+                  '    return text + "　下次检查时，腐化值须" + (step % 2 == 0 ? "至少为 " + high : "不超过 " + low) + "。";',
+                  '}', '', 'private function dungeonProgress(target:int):String {', '    var missing:Array = [];'])
     checks = source.split('var dungeonsList:Array = [', 1)[1].split('];', 1)[0]
-    for fn in re.findall(r'SceneLib\.dungeons\.(check\w+Clear)\(\)', checks):
-        lines.append(f'    if (SceneLib.dungeons.{fn}()) ++n;')
-    lines.extend(['    return n;', '}', '', 'private function countedKills():int {', '    var n:int = 0;'])
+    dungeons = {
+        'Factory': '恶魔工厂', 'DeepCave': '深邃洞窟', 'DemonLaboratory': '恶魔实验室',
+        'LethiceStronghold': '魔后要塞', 'SandCave': '沙漠洞窟', 'PhoenixTower': '凤凰塔',
+        'BeeHive': '蜂巢', 'TwilightGrove': '暮光林地', 'HiddenCaveHiddenStage': '隐秘洞窟隐藏关',
+        'DenOfDesire': '欲望之巢', 'EbonLabyrinth': '漆黑迷宫',
+        **{f'RiverDungeon{floor}Floor': f'河流地下城第 {i} 层'
+           for i, floor in enumerate(('1st', '2nd', '3rd', '4th', '5th'), 1)},
+    }
+    names = re.findall(r'SceneLib\.dungeons\.check(\w+)Clear\(\)', checks)
+    for name in names:
+        lines.append(f'    if (!SceneLib.dungeons.check{name}Clear()) missing.push("{dungeons[name]}");')
+    # Only the final tier requires all 16. Avoid implying the other tiers
+    # require a particular dungeon or repeating a full directory at the start.
+    lines.extend([f'    if (target == {len(names)} && missing.length <= 5) return missingText(missing, target);',
+                  f'    return progressText({len(names)} - missing.length, target);',
+                  '}', '', 'private function countedKills():int {', '    var n:int = 0;'])
     for key in re.findall(r'totalKillCount \+= flags\[kFLAGS\.(\w+_KILLED)\];', source):
         lines.append(f'    if (flags[kFLAGS.{key}] > 0) n += flags[kFLAGS.{key}];')
     lines.extend(['    return n;', '}', '', 'private function countedEndings():int {', '    var n:int = 0;'])
@@ -142,6 +169,71 @@ def _progress(source, codex, maze, combat):
     return '\n\t\t'.join(lines)
 
 
+def common(c, patch):
+    # The list repeats Delver's ID for the apprentice and xXx 10 for 11–15.
+    # Project by title, not by constant spelling: Expert and Master have
+    # reversed constants in BOTH tables. Do not change checkAll(true), used
+    # by SaveUpdater for unlocks, or the ID written by awardAchievement.
+    root = c / 'classes'
+    awards = (root / 'SaveUpdater.as').read_text('utf-8-sig')
+    menu = (root / 'Scenes/Achievements.as').read_text('utf-8-sig')
+    awarded = dict(re.findall(r'^\s*\["([^"]+)", kACHIEVEMENTS\.(\w+),', awards, re.M))
+    display_ids = []
+    for title, key in re.findall(r'^\s*addAchievement\("([^"]+)", kACHIEVEMENTS\.(\w+),', menu, re.M):
+        actual = awarded.get(title)
+        if actual and key != actual:
+            entry = f'addAchievement("{title}", '
+            display_ids.append((entry + f'kACHIEVEMENTS.{key},',
+                                entry + f'silent ? kACHIEVEMENTS.{key} : kACHIEVEMENTS.{actual},'))
+    patch('classes/Scenes/Achievements.as', *display_ids,
+          ('Han.tr(title,"achievement") + ":</b> "', 'Han.tr(title,"achievement") + "：</b>"'))
+
+    _migration_notices(patch)
+
+
+def _migration_notices(patch):
+    # Report changes from the actual refunded balances, not from a second
+    # implementation of the level, equipment or quest checks.
+    patch('classes/SaveUpdater.as',
+          ('if (flags[kFLAGS.MOD_SAVE_VERSION] == 21) {',
+           'if (flags[kFLAGS.MOD_SAVE_VERSION] == 21) {\n'
+           '            var startStats:Number = player.statPoints, startPerks:Number = player.perkPoints;'),
+          ('else player.perkPoints += player.level + 1;',
+           'else player.perkPoints += player.level + 1;\n'
+           r'            outputText("\n本次补发：属性点 +" + (player.statPoints - startStats) + "，特质点 +" + (player.perkPoints - startPerks) + "。");'),
+          ('player.gems += 200 * player.keyItemvX("Backpack", 1);',
+           'var beforeBagRemoval:Number = player.gems;\n'
+           '                player.gems += 200 * player.keyItemvX("Backpack", 1);\n'
+           r'                outputText("\n移除旧背包，退还 " + (player.gems - beforeBagRemoval) + " 颗宝石。");'),
+          ('if (flags[kFLAGS.MOD_SAVE_VERSION] == 32) {',
+           'if (flags[kFLAGS.MOD_SAVE_VERSION] == 32) {\n'
+           '            var previousHardcore:Number = flags[kFLAGS.HARDCORE_MODE];\n'
+           '            var previousAscension:Number = player.ascensionPerkPoints;'),
+          ('player.removeStatusEffect(StatusEffects.UnlockedHumanNoTail);',
+           'player.removeStatusEffect(StatusEffects.UnlockedHumanNoTail);\n'
+           r'            if (previousHardcore == 1 && !flags[kFLAGS.HARDCORE_MODE]) outputText("\n此存档已解除硬核模式Ⅰ。");'
+           '\n'
+           r'            outputText("\n本次退还飞升特质点：" + (player.ascensionPerkPoints - previousAscension) + "。");'),
+          ('if (flags[kFLAGS.MOD_SAVE_VERSION] == 34) {',
+           'if (flags[kFLAGS.MOD_SAVE_VERSION] == 34) {\n'
+           '            var beforeBagDiscount:Number = player.gems;'),
+          ('player.gems += (150 * player.keyItemvX("Backpack", 1));',
+           'player.gems += (150 * player.keyItemvX("Backpack", 1));\n'
+           r'            if (player.gems > beforeBagDiscount) outputText("\n背包差价已退还：" + (player.gems - beforeBagDiscount) + " 颗宝石。");'),
+          ('if (flags[kFLAGS.MOD_SAVE_VERSION] < 36.045) {',
+           'if (flags[kFLAGS.MOD_SAVE_VERSION] < 36.045) {\n'
+           '            var priorSuperPerks:Number = player.superPerkPoints;'),
+          ('flags[kFLAGS.MOD_SAVE_VERSION] = 36.045;',
+           r'outputText("\n本次补发超级特质点：" + (player.superPerkPoints - priorSuperPerks) + "。");'
+           '\n            flags[kFLAGS.MOD_SAVE_VERSION] = 36.045;'),
+          ('if (flags[kFLAGS.MOD_SAVE_VERSION] < 36.047) {',
+           'if (flags[kFLAGS.MOD_SAVE_VERSION] < 36.047) {\n'
+           '            var priorStats:Number = player.statPoints, priorPerks:Number = player.perkPoints;'),
+          ('flags[kFLAGS.MOD_SAVE_VERSION] = 36.047;',
+           r'outputText("\n本次补发：属性点 +" + (player.statPoints - priorStats) + "，特质点 +" + (player.perkPoints - priorPerks) + "。");'
+           '\n            flags[kFLAGS.MOD_SAVE_VERSION] = 36.047;'))
+
+
 def apply(c, patch, addhan):
     root = c / 'classes'
     scene = root / 'Scenes'
@@ -151,22 +243,17 @@ def apply(c, patch, addhan):
                          (scene / 'Dungeons/EbonLabyrinth.as').read_text('utf-8-sig'),
                          (scene / 'Combat/Combat.as').read_text('utf-8-sig'))
     anchor = 'public function achievementsScreen():void {'
-    # The list repeats Delver's ID for the apprentice and xXx 10 for 11–15.
-    # Use SaveUpdater's award IDs on screen only. Its silent totals feed
-    # other achievements and must continue to use the original records.
-    display_ids = []
-    for title, key in re.findall(r'\["(xXx 1[1-5]: [^"]+)", kACHIEVEMENTS\.(EPIC_XXX\w+),', awards):
-        old = 'kACHIEVEMENTS.EPIC_XXX10_THE_PHANTOM_DEMON_MENACE'
-        display_ids.append((f'addAchievement("{title}", {old},',
-                            f'addAchievement("{title}", silent ? {old} : kACHIEVEMENTS.{key},'))
     patch('classes/Scenes/Achievements.as',
           ('import classes.GlobalFlags.kACHIEVEMENTS;',
            'import classes.GlobalFlags.kACHIEVEMENTS;\nimport classes.GlobalFlags.kFLAGS;'),
           (anchor, progress + '\n\t\t' + anchor),
-          *display_ids,
-          ('addAchievement("Delver Apprentice", kACHIEVEMENTS.DUNGEON_DELVER,',
-           'addAchievement("Delver Apprentice", silent ? kACHIEVEMENTS.DUNGEON_DELVER : kACHIEVEMENTS.DUNGEON_DELVER_APPRENTICE,'),
-          ('Han.tr(title,"achievement") + ":</b> "', 'Han.tr(title,"achievement") + "：</b>"'),
+          # Show current satiety once for the whole group. Maximum-capacity
+          # goals do not require hunger mode, but the eating streaks do.
+          ('titleAchievementSection("Survival/Realistic Mode");',
+           'titleAchievementSection("Survival/Realistic Mode");\n'
+           '            if (!silent) outputText("本档饱腹度：" + Math.round(player.hunger * 100) / 100 + " / " + player.maxHunger() +\n'
+           '                (flags[kFLAGS.HUNGER_ENABLED] > 0 ? "。进食类成就按进食前后的数值判定。\\n" :\n'
+           '                "。进食和禁食成就需开启饥饿或写实模式；只看饱腹度上限的成就不受影响。\\n"));'),
           ('Han.tr(descLocked,"achievement"));', 'Han.tr(descLocked,"achievement") + achievementProgress(achievement));'),
           ('提示：部分成就互斥，可能需要多周目才能全部解锁。', '解锁记录由各存档共享。未解锁项目旁的进度来自当前存档。部分成就互斥，需分周目完成。'),
           ('addButton(5, "" + achievementsShadowEarned + " 项隐藏", EngineCore.doNothing);',
