@@ -185,8 +185,16 @@ def _use_messages(s):
         # Limit these substitutions to text after outputText, not the same
         # member used in a dye ID, status check, or stored character value.
         text = m[0]
-        text = re.sub(r'(outputText\(\s*|\+\s*)((?:game\.)?player\.(?:skinDesc|hairColor|furColor|skinColor[12]?|coatColor|skin\.color2|eyes\.colour|weaponName)|itype\.longName|inkcolor|abyssalinkcolor|skinToBeChosen|verb|color)(?=\s*[+)])',
+        # BodyMaterial.color can be "first and second", with an optional
+        # rubber/latex prefix. A whole-string item lookup misses those.
+        text = re.sub(r'(outputText\(\s*|\+\s*)((?:game\.)?player\.(?:hairColor|furColor|skinColor[12]?|coatColor|skin\.color2|eyes\.colour)|skinToBeChosen|color)(?=\s*[+)])',
+                      r'\1Han.color(\2,false)', text)
+        text = re.sub(r'(outputText\(\s*|\+\s*)((?:game\.)?player\.(?:skinDesc|weaponName)|itype\.longName|inkcolor|abyssalinkcolor|verb)(?=\s*[+)])',
                       r'\1Han.tr(\2,"item")', text)
+        text = text.replace(' + " " + Han.tr(player.skinDesc,"item")', ' + "的" + Han.tr(player.skinDesc,"item")')
+        text = re.sub(r'Han\.tr\(("[.!?] *(?:\\n)+"),"item"\)', r'\1', text)
+        text = re.sub(r'(\+\s*")([.!?]) *(?=(?:\\n)*"\))',
+                      lambda m: m[1] + {'.': '。', '!': '！', '?': '？'}[m[2]], text)
         text = re.sub(r'(outputText\(\s*|\+\s*)((?:game\.)?player\.armorName)(?=\s*[+)])',
                       r'\1Han.armor(\2)', text)
         text = re.sub(r'(outputText\(\s*|\+\s*)(game\.player\.(?:\w+Descript|legs|skinFurScales))\(\)',
@@ -463,6 +471,8 @@ def apply(c, patch, addhan):
             # The inherited flavor text defaults to the long name, which
             # would otherwise be printed between the story and the use note.
             s = s.replace('return desc + super.description;', 'return describeConsumable(desc);')
+            if path.stem == 'LubeSpray':
+                s = s.replace('Han.tr("even more","item")', '"更多的"')
         elif path.stem == 'ElementalPearl':
             s = _pearl(s)
         elif path.stem == 'Lethite':
@@ -477,14 +487,10 @@ def apply(c, patch, addhan):
             s = s.replace('Utils.num2Text(gems)', 'String(gems)')
         elif path.stem == 'HairDye':
             s = s.replace('"), secondary ("', '"）、副色（"').replace('"), or both?"', '"），还是两种都染？"')
-            s = s.replace('Han.tr(" x ","item")', '" × "')
-            s = s.replace('Han.color(player.bodyMaterialColor(type)) + " " + name + ". "',
+            s = s.replace('Han.color(player.bodyMaterialColor(type)) + " " + name + "。"',
                           'Han.color(player.bodyMaterialColor(type)).replace(/的$/, "") + "的" + name + "。"')
-            s = s.replace('Han.tr("\\nYou have no ","item") + name + ". "',
-                          'Han.tr("\\nYou have no ","item") + name + "。"')
-            s = s.replace('Han.tr(" to dye your ","item") + name + "."',
-                          'Han.tr(" to dye your ","item") + name + "。"')
-            s = s.replace('Han.color(bm.color)+Han.tr(bm.name)+"!"',
+            s = re.sub(r'outputText\(Han\.tr\("You\'ll need "[^\n;]+;', 'outputText(hint);', s)
+            s = s.replace('Han.color(bm.color)+Han.tr(bm.name)+"！"',
                           'Han.color(bm.color).replace(/的$/, "")+"的"+Han.tr(bm.name)+"！"')
         elif path.stem == 'SageMedicine':
             s = s.replace('outputText(item.longName +', 'outputText(Han.tr(item.longName,"item") +')
@@ -492,6 +498,10 @@ def apply(c, patch, addhan):
             # Place the body part after the complete, indexed [cock n] tag.
             s = re.sub(r' \+ part \+ Han\.tr\(" of your \[cock ","item"\) \+ \(dick \+ 1\) \+ Han\.tr\(("\][^"]+"),"item"\)',
                        r' + "你的[cock " + (dick + 1) + "]的" + Han.tr(part,"item") + Han.tr(\1,"item").substr(1)', s)
+        if path.stem in ('HairDye', 'EyeDye', 'SkinOil'):
+            # Match the names on the palette, including distinct swatches
+            # whose English names used to share a single item translation.
+            s = re.sub(r'Han\.tr\((_color|bm\.color[12]),"item"\)', r'Han.color(\1,false)', s)
         if s != source:
             addhan(path, s)
 

@@ -63,6 +63,7 @@ def _stock(s):
     s = s.replace('selectedPigment?Han.tr(selectedPigment,"item"):',
                   '''selectedPigment ? Han.tr(selectedPigment,"item") + " × 1（库存还剩 " +
                 reagentCount(AlchemyLib.RT_PIGMENT, selectedPigment) + " 份）" : ''')
+    s = s.replace('Han.tr(selectedPigment,"item")', 'Han.color(selectedPigment,false)')
     return s.replace('if (keys(pigmentStock).length == 0) {',
                      'if (!selectedPigment && keys(pigmentStock).length == 0) {')
 
@@ -244,6 +245,12 @@ def _mutagen_pills(s):
 
 
 def apply(c, patch, addhan):
+    # Show the same pigment on the reagent list, mixing screen and vial.
+    # key() still supplies the original string to stock and dye recipes.
+    patch('classes/Items/Alchemy/AlchemyReagent.as',
+          ('public function displayName():String {',
+           '''public function displayName():String {
+        if (type == AlchemyLib.RT_PIGMENT) return "色素·" + Han.color(stringValue,false);'''))
     folder = c / 'classes/Scenes/Crafting'
     for file, translate in [('AlchemyExtraction', _extraction), ('StatPillCrafting', _stat_pills),
                             ('MutagenPillCrafting', _mutagen_pills)]:

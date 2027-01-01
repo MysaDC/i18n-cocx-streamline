@@ -77,7 +77,15 @@ def _tips(line):
                 chunks.extend((line[cursor:match.start()], value))
                 cursor = match.end()
     chunks.append(line[cursor:])
-    return _specialize(''.join(chunks))
+    return _sentence_end(_specialize(''.join(chunks)))
+
+
+def _sentence_end(line):
+    # Han.ending sees punctuation sent as a separate call, not punctuation
+    # concatenated after a weapon name or the final branch of a condition.
+    line = re.sub(r'Han\.tr\(("[.!?] *(?:\\n)+"),"combat"\)', r'\1', line)
+    return re.sub(r'(\+\s*")([.!?]) *(?=(?:\\n)*"\))',
+                  lambda m: m[1] + {'.': '。', '!': '！', '?': '？'}[m[2]], line)
 
 
 def _venom(text):
@@ -1128,8 +1136,12 @@ def _message(line):
     if 'ammoWord' in output:
         output = output.replace('Han.tr("The ","combat") + ammoWord', '"" + ammoWord')
         output = output.replace('"The " + ammoWord', '"" + ammoWord')
+    output = output.replace('"(+" + transfered', '"（+" + transfered')
+    output = output.replace('[/font])</b></b>', '[/font]）</b></b>')
+    output = output.replace('"<b>([font-"', '"<b>（[font-"')
+    output = output.replace('" <b>([font-heal]+"', '" <b>（[font-heal]+"')
     output = re.sub(r'(\?\s*|:\s*)"s"(?=\s*[:)])', r'\1""', output)
-    return prefix + 'outputText(' + _SHOWN_VALUE.sub(_insert, output)
+    return prefix + 'outputText(' + _sentence_end(_SHOWN_VALUE.sub(_insert, output))
 
 
 def _status_messages(text):
@@ -1152,17 +1164,38 @@ def _inflections(name, text):
     elif name in ('BloodDewdropsSkill', 'BloodFieldSpell', 'CombatFollowersActions'):
         text = re.sub(r'\s*\+\s*\(monster\.plural\s*\?\s*Han\.tr\("i?es ?","combat"\)\s*:\s*Han\.tr\("y","combat"\)\)', '', text)
     elif name == 'Combat':
+        # The referent of “their” changes between damaged constructs and
+        # the player's skeletons. The giant swings fists, not blades.
+        text = text.replace('Han.tr(" function ravaging ","combat")+(monster.plural ? Han.tr("their","combat") : Han.tr("its","combat"))',
+                            'Han.tr(" function ravaging ","combat")+(monster.plural ? "它们的" : "它的")')
+        text = text.replace('Han.tr(" charge into battle swinging ","combat")+(player.perkv2(PerkLib.JobHaruspex) > 1 ? Han.tr("their","combat"):Han.tr("his","combat"))',
+                            'Han.tr(" charge into battle swinging ","combat")')
+        text = text.replace('Han.tr(" fist","combat")+(player.perkv2(PerkLib.JobHaruspex) > 1 ? "":"")+Han.tr(" around. ","combat")',
+                            'Han.tr(" fist","combat")+"四下猛砸。"')
         for join in ('(monster.plural ? Han.tr("s were","combat") : Han.tr(" was","combat"))',
                      '(monster.plural?Han.tr("s are","combat"):Han.tr(" is","combat"))',
                      '(monster.hasVagina()?Han.tr("er","combat"):Han.tr("is","combat"))'):
             text = text.replace('+' + join + '+', '+')
     elif name == 'PhysicalSpecials':
+        # "fire" is a verb here, not the damage element. The web miss
+        # prints its predicate only in the singular branch in v3.
+        text = text.replace('?Han.tr("throw","combat"):Han.tr("fire","combat")',
+                            '?Han.tr("throw","combat"):"射出"')
+        text = text.replace('if(monster.plural) outputText(Han.tr("they","combat"));',
+                            r'if(monster.plural) outputText("对手全都闪开了！\n\n");')
+        text = text.replace('Han.tr("both your horns","combat"):Han.tr("your horn","combat")',
+                            'Han.tr("both your horns","combat"):"头上的角"')
+        text = re.sub(r'(Han\.tr\("The adhesive strands cover [^"]+","combat"\) \+ monster\.mf\([^\n;]+?\) \+ )"\. "',
+                      r'\1"的行动。"', text)
         text = text.replace('outputText(Han.tr("a ","combat"));', 'outputText("一道");')
         text = text.replace('if (monster.hasPerk(PerkLib.EnemyGroupType) || monster.hasPerk(PerkLib.EnemyLargeGroupType)) outputText("");', '')
     elif name == 'CombatTeases':
         text = text.replace('else outputText(Han.tr("a","combat"));', 'else outputText("一条");')
         text = text.replace(' + ((player.tailCount > 1) ? "" : "" )', '')
         text = text.replace(' + ((player.tailCount > 1) ? "" : Han.tr("es","combat"))', '')
+    if name == 'MagicSpecials':
+        text = text.replace('Han.tr("their","combat") : Han.tr("[monster his]","combat")',
+                            '"敌人的" : Han.tr("[monster his]","combat")')
     return text
 
 
@@ -1219,6 +1252,22 @@ def _effect_body(text, body):
         text = text.replace('import classes.StatusEffects;', 'import classes.StatusEffects;\nimport classes.Monster;')
     anchor = 'override protected function doSpellEffect('
     return text.replace(anchor, method + '\n\n\t' + anchor)
+
+
+def _thrust_messages(text):
+    # The names describe the base count. Flurry of Blows triples it for
+    # fists and gauntlets. Copy the two count statements for the tooltip;
+    # the battle report can read the actual counter before the hit loop.
+    start = text.index('var thrustCount:Number =')
+    count = text[start:text.index('if (monster.hasStatusEffect(StatusEffects.FrozenSolid))', start)].strip()
+    text = text.replace(
+        'return "~" + numberFormat(Math.round(multiThrustDSingle(target, false) * ((thrustSelection + 1) * 3))) + " damage ";',
+        count + '''
+        return thrustCount + " 段合计约 " + numberFormat(Math.round(multiThrustDSingle(target, false) * thrustCount))
+            + " physical damage" + (thrustCount > (thrustSelection + 1) * 3 ? "（疾风连击）" : "");''')
+    text = text.replace(' + thrustArray[thrustSelection][4] +', ' + thrustCount + ')
+    return text.replace('frozen adversary!","combat"));',
+                        'frozen adversary!","combat") + "连续命中 " + thrustCount + " 次，造成");')
 
 
 def _charge_hint(name, text):
@@ -1594,7 +1643,10 @@ def apply(c, patch, addhan, *, extras=True):
         elif name == 'BladeHailSkill':
             text = text.replace(' + hailArray[hailSelection][1] +', ' + Han.tr(hailArray[hailSelection][1],"combat") +')
         elif name == 'MultiThrustSkill':
-            text = text.replace(' + thrustArray[thrustSelection][4] +', ' + Han.tr(thrustArray[thrustSelection][4],"battleui") +')
+            text = _thrust_messages(text)
+        elif name == 'SoulDrainSkill':
+            # Outside combat there is no enemy drain to supply the HP unit.
+            text = text.replace('monsterDrain = "";', 'monsterDrain = " health";')
         elif name == 'MagicSpecials':
             text = text.replace('outputText(chosen', 'outputText(Han.tr(chosen,"combat")')
         if 'additionalSFLine' in text:
