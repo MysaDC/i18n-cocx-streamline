@@ -117,6 +117,12 @@ def checks(t):
   else:attrs.append((len(frames),key))
  return frames,sorted(attrs)
 def scene_checks(t):
+ # Sand Trap already checks the condition in AS3. Drop only the extra
+ # closing bracket, not the one finishing the previous numbered tag.
+ if t.startswith('It grins up at you shyly and, with its final hand, cups your [balls]. ]'):
+  t=t.replace('[balls]. ]', '[balls]. ', 1)
+ if t.startswith('], picking up a warm smooth rhythm as it gently cups your [balls] with its free hand.]'):
+  t=t.replace('free hand.]', 'free hand.', 1)
  # The parser splits alternatives only at a bar. Kiha's second branch
  # continues on the other side of an interpolated description.
  if (t.startswith('[if (isTaur = true) "throwing your hooves onto the rock,') or
@@ -412,9 +418,11 @@ def scene_checks(t):
   t=t[:-4]
  if t.startswith('"We need someplace quiet and private.') and "doctor's...</i>" in t:
   t='<i>'+t
- # Isabella passes y = x + 1, an ordinal, not a capacity.
+ # Isabella and Sheila pass x + 1, an ordinal, not a capacity.
  if t=='pulls your small [cockFit' or t.endswith('around your prick, obviously enjoying the [cockFit'):
   t=t.replace('[cockFit','[cock')
+ if t.endswith('oozing back against your [cockheadFit'):
+  t=t.removesuffix('Fit')
  if t=='"<i>Bad <SMACK>' or t.startswith('! <CRACK> Learn <SLAP> your <SWAT> lesson!'):
   t=re.sub(r'<(?:SMACK|SLAP|CRACK|SWAT)>','',t)
  if t.startswith('<i>"EXACTLY!"</i> she screams. Behind you, the bill-hook'):

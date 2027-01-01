@@ -552,6 +552,14 @@ def description_parts(s, owner):
             gap = ' ' if before and before[-1].isalnum() else ''
             return gap + 'Han.detail(' + literal + ')'
         block = lexer.sub(part,block)
+        if fn[2] in ('multiCockDescriptLight', 'multiCockDescript'):
+            # The same numbers take 颗 in ballsDescription, but 根 here.
+            # Keep the English words in unlocalized passages.
+            for word, count in (('two', '两根'), ('three', '三根')):
+                block = block.replace(f'Han.detail("{word} ")',
+                                      f'((Han.chineseText || Han.onSheet) ? "{count}" : "{word} ")')
+            block = block.replace('num2Text(currCock-1)',
+                                  '((Han.chineseText || Han.onSheet) ? String(currCock-1) : num2Text(currCock-1))')
         if fn[2] in ('vaginaDescript','assholeDescript','hipDescription'):
             block = block.replace('return description;',f'return Han.anatomy(description,"{fn[2]}");')
         return block
@@ -1350,13 +1358,25 @@ def apply_scenes(home, classes, save, *, extras=True):
                           '\t\tif (player.hasVagina()) outputText("和");\n'
                           '\t\toutputText(multiCockDescriptLight());\n\t}')
         if scope == 'Areas/HighMountains/PhoenixScene':
+            # findCockNotIn returns -1 on failure. The local y1 has
+            # already been shifted to the parser's one-based numbering.
+            s = s.replace('y1 < 0 ?', 'y1 < 1 ?')
             # The group paragraph already includes this first sentence.
             s = s.replace('outputText("You collapse to the rocky ground, far too "',
                           'if (!many) outputText("You collapse to the rocky ground, far too "', 1)
         if scope == 'Areas/Mountain/Salon':
             s = s.replace('num2Text(growth) + " more "+Measurements.inchesOrCentimetres(growth)',
                           '" more " + Han.units(Measurements.inchesOrCentimetres(growth))')
+        if scope == 'Areas/Desert/SandTrapScene':
+            # Both versions of this scene address x1[3] on the four-or-more
+            # branch. The array contains ordinals for the parser only.
+            s = s.replace('for (var i:int = 0; i < 3; ++i)\n            x1[i] = player.findCock(',
+                          'for (var i:int = 0; i < 4; ++i)\n            x1[i] = player.findCock(')
         if scope == 'Areas/Forest/TamaniScene':
+            # This sentence resumes the primary description after the
+            # optional second one. With a single organ y1 would be zero.
+            s = s.replace('Swelling wider inside the wet hole, your [cock "+y1+',
+                          'Swelling wider inside the wet hole, your [cock "+x1+')
             # The second counter is Reducto; the first counts dye bottles.
             s = s.replace('''keyItemvX("Tamani's Satchel", 1) == 1 ? "is a container"''',
                           '''keyItemvX("Tamani's Satchel", 2) == 1 ? "is a container"''')
@@ -1376,6 +1396,15 @@ def apply_scenes(home, classes, save, *, extras=True):
         if scope == 'Dungeons/D3/LethiceScenes' and 'You’re already hard as a rock, your' in table:
             # The next line already contains the number-aware [cocks] tag.
             s = re.sub(r'if \(player\.cocks\.length == 1\) outputText\(" \[cock\]"\);\s*else outputText\(" cocks"\);(?=\s*outputText\(" \[cocks\] pushing)', '', s)
+        if scope == 'Places/Farm/FarmCorruption':
+            # Whitney's auto-selected index is already one-based. Manual
+            # selection is zero-based. Only correct the numbered tags:
+            # x itself still controls the original outcome and rewards.
+            start = s.index('var cockAuto:int = player.cockThatFits(whitneyVagCapacity() * 1.33) + 1;')
+            pos = s.index('var x1:int = x + 1;', start)
+            end = s.index('\n', pos)
+            s = s[:pos] + ('var x1:int = sceneHunter.dickSelect ? x + 1 : '
+                           '(x > 0 ? x : player.smallestCockIndex() + 1);') + s[end:]
         s, unused = localize(s, scope, table, buff_scopes)
         if unused:
             missing_sites.append(f'{scope} 有未接入显示层的译文：{sorted(unused)[:8]}')
