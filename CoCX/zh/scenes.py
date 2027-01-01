@@ -4,7 +4,7 @@ import re
 from xml.etree import ElementTree
 
 from index import lexer, read
-from bind import resolve
+from bind import PREFIX, resolve
 from domain import domain_text
 from release_notes import notes_navigation
 from winions import winion_text
@@ -22,25 +22,31 @@ def scope_of(path):
     return None
 
 
-def read_table(path, filename=None):
+def read_table(path, filename=None, *, reserved=None):
     def unique(pairs):
         result = {}
-        for key, value in pairs:
-            key = resolve(key, filename)
+        for raw, value in pairs:
+            key = resolve(raw, filename)
             if key in result:
                 raise ValueError(f'{path} 原文重复：{key[:80]}')
+            if value is None:
+                if not raw.startswith(PREFIX):
+                    raise ValueError(f'{path} 仅 {PREFIX} 位置键可用 null 预留空位：{raw[:80]}')
+                if reserved is not None:
+                    reserved[path] += 1
             result[key] = value
-        return result
+        # Keep reserved keys through duplicate detection, never through lookup.
+        return {key: value for key, value in result.items() if value is not None}
 
     return json.loads(path.read_text('utf-8-sig'), object_pairs_hook=unique)
 
 
-def scene_tables(home):
+def scene_tables(home, *, reserved=None):
     folder = home / 'scenes'
     for f in sorted(folder.rglob('*.json')):
         scope = f.relative_to(folder).with_suffix('').as_posix()
         filename = SHOPS if scope == SHOP_SCOPE else SCENES + scope + ".as"
-        yield scope, read_table(f, filename)
+        yield scope, read_table(f, filename, reserved=reserved)
 
 
 def story_text(s):
@@ -727,7 +733,7 @@ def apply_scenes(home, classes, save, *, extras=True):
     buff_scopes = {}
     missing_sites = []
     for scope, table in scene_tables(home):
-        if scope == SHOP_SCOPE:
+        if scope == SHOP_SCOPE or not table:
             continue
         p = classes / 'classes/Scenes' / (scope + '.as')
         if not p.is_file():
@@ -1337,6 +1343,9 @@ def apply_scenes(home, classes, save, *, extras=True):
             s = re.sub(r'(, satchelTakeItem, (consumables\.\w+), \d\));', r'\1.itemHints(\2);', s)
         if scope == 'Areas/VolcanicCrag/SalamanderOreMerchants':
             s = s.replace('+item.shortName+', '+Han.tr(item.shortName,"item")+')
+        if scope == 'Areas/VolcanicCrag/BehemothScene':
+            s = s.replace('(flags[kFLAGS.BEHEMOTH_CHILDREN] == 1 ? "" : "s") + "."',
+                          '(flags[kFLAGS.BEHEMOTH_CHILDREN] == 1 ? "。" : "们。")')
         if scope == 'Areas/VolcanicCrag/LavaHotspring':
             s = s.replace('(tempstr == "" ? "" : "&")', '(tempstr == "" ? "" : "和")')
         if scope == 'Areas/GlacialRift/WendigoScene':

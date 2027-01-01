@@ -340,6 +340,16 @@ public final class Han {
  }
  public static var chineseText:Boolean=false;
  public static var onSheet:Boolean=false;
+ // A sentence may be split across calls, leaving only a tag such as
+ // [weapon] or "<b>[Themonster]" in this piece. Resolve those in Chinese
+ // without switching the nouns in an untranslated English paragraph.
+ public static function usesChineseTags(text:String):Boolean {
+   if (!text) return false;
+   if (/[\u3400-\u9fff]/.test(text)) return true;
+   if (text.indexOf("[") < 0) return false;
+   var words:String = text.replace(/<\/?[biu]>|\[\/?[a-z][\w.:-]*(?:\s+[\w.-]+)?\]/gi, "");
+   return !/[A-Za-z]/.test(words);
+ }
  public static function describe(s:String):String {
    return (chineseText||onSheet)?tr(s):s;
  }

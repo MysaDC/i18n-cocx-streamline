@@ -324,6 +324,15 @@ def _aether(c, addhan):
     s = s[:split] + r'''outputText("\n当前形态：" + formName() + "　攻击 " + weapons.AETHERD.attack +
         "　格挡 " + shields.AETHERS.block + "　　第 " + page + " / 3 页\n");
     ''' + s[split:]
+    # Next wraps back to page 1 in each of these three menus. Elsewhere
+    # the same button continues the story and should still read “继续”.
+    s = re.sub(r'"Next", (?=aethertwinsFollowers(?:MorphMain|FeedMaterials|FeedEquipments), page )',
+               '"下一页", ', s)
+    for tab, title, count in (('Materials', '材料', 2), ('Equipments', '装备', 3)):
+        start = s.index('public function aethertwinsFollowersFeed' + tab + '(')
+        pos = s.index('aethertwinsFollowersFeedSharedPart();', start)
+        s = s[:pos] + f'outputText("<b>喂食·{title}　　第 " + page + " / {count} 页</b>\\n");\n\t' + s[pos:]
+    s = re.sub(r'(AetherTwinsFoodMenu\w+Cap\+)"\)"', r'\1"）"', s)
     s = re.sub(r'(addButton\(\d+, [^\n;]+?, aethertwinsFollowersFeed(?:Material|Equipment), (\w+\.\w+), \d+\));',
                r'\1.hint(feedHint(\2), Han.tr(\2.shortName,"item"));', s)
     s = re.sub(r'(addButton(?:Disabled)?\(\d+, )((?:weapons|shields|useables)\.\w+\.shortName),',

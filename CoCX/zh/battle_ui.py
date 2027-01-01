@@ -1516,6 +1516,15 @@ def apply(c, patch, addhan, *, extras=True):
         return "施法成功时最多恢复 " + numberFormat(restore) +
             (bonus ? " 点法力（死灵术：法力上限的 37.5%）" : " 点法力（法力上限的 25%）") +
             "；反噬几率 " + calcBackfirePercent() + "%。";''')
+        elif name == 'NosferatuSpell':
+            # Damage and healing are rolled independently. Retain the damage
+            # token for adjustPreviewForTarget; resistance never scales healing.
+            # Respect the existing estimate flag on all three healing bonuses.
+            text = re.sub(r'amountToHeal \+= (scalingBonus(?:Wisdom|Toughness))\(\);',
+                          r'amountToHeal += \1(randomize);', text)
+            text = _effect_body(text, '''return "~" + calcDamage(target, false, false) +
+            " darkness damage，预计恢复 " + numberFormat(Math.round(calcHeal(target, false))) +
+            " 点生命值；反噬几率 " + calcBackfirePercent() + "%。";''')
         elif name == 'LifeSiphonSpell':
             # This spell deducts HP directly on cast and again on each
             # advance. Its leech bypasses the usual magic resistance roll.

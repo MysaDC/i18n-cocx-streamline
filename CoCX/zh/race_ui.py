@@ -17,7 +17,7 @@ def _phrases(c, patch, addhan):
               *((f'"{source}"+{branch}{part}Colors.join("/")',
                  f'"{label}"+BodyData.scoreColors({branch}{part}Colors)')
                 for branch in (family, other)
-                for part, source, label in [('Hair', 'hair color: ', '发色：'), ('Fur', '; coat color: ', '；毛色：')]))
+                for part, source, label in [('Hair', 'hair color: ', '头发主色：'), ('Fur', '; coat color: ', '；毛皮主色：')]))
     folder = 'classes/internals/race/'
     patch(folder + 'RacialRequirement.as',
           ('return _nameFn();', 'return Han.tr(_nameFn(),"raceui");'),
