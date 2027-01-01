@@ -17,7 +17,7 @@
         var materials:Array = [];
         for each (var row:Array in needs) {
             var item:ItemType = row[0];
-            var label:String = Han.tr(item.shortName,"item");
+            var label:String = Han.tr(Han.itemLabel(item, true), "item");
             if (row.length == 2) {
                 if (!row[1]) gear.push(label);
             } else if (row[1] != row[2]) {

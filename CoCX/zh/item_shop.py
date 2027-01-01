@@ -98,7 +98,7 @@ _DETAILS = r'''
     }
 
     public static function offerText(goods:ItemType, price:Number, stones:Boolean = false):String {
-        return "<b>" + Han.tr(goods.longName,"item") + "</b>\n" + offerBody(goods, price, stones);
+        return "<b>" + Han.itemLabel(goods) + "</b>\n" + offerBody(goods, price, stones);
     }
 
     public static function offerBody(goods:ItemType, price:Number, stones:Boolean = false):String {
@@ -391,11 +391,46 @@ def _subpath_materials(soul):
     ''' + menus + soul[end:]
 
 
+def _shelf_offers(text, rates):
+    # Only match the shelves that pass the displayed item straight to
+    # MultiBuy or Shop.confirmBuy. Do not touch key items or price overrides.
+    # The fixed "deadly spear" and generated "spear" share a short name.
+    def offer(m):
+        item, action = m['item'], m['action']
+        rate = rates[action]
+        value = item + '.value'
+        if m['quote'] and item == 'consumables.AGILI_E' and action == 'sellItem':
+            # Ayane.sellItem converts the agility elixir's 15-gem quote
+            # to a rate; MultiBuy then multiplies and truncates it.
+            price = f'int({value} * ({value} / {m["quote"]}))'
+        elif m['quote']:
+            return m[0]
+        elif rate == 'stones':
+            price = f'int({value} / 10), true'
+        else:
+            price = value if rate == 1 else f'{value} * {rate}'
+        return (m['start'] + f'Han.itemLabel({item}, true)' + m['args'] +
+                f'.hint(MultiBuy.offerBody({item}, {price}), Han.itemLabel({item}));')
+
+    return re.sub(r'(?m)(?P<start>^[ \t]*(?:if \([^\n;]*\) )?addButton\(\d+,\s*)(?P<item>\w+\.\w+)\.shortName'
+                  r'(?P<args>,\s*(?P<action>' + '|'.join(rates) + r'),\s*(?P=item)'
+                  r'(?:,\s*(?P<quote>\d+)|,\s*[a-zA-Z]\w*(?:,\s*"[^"]+")?)?\));',
+                  offer, text)
+
+
 def _counters(c, addhan):
     def edit(name, change):
         path = c / ('classes/Scenes/' + name + '.as')
         old = path.read_text(encoding='utf-8-sig')
         addhan(path, _import_shop(change(old)))
+
+    for shop in ('WeaponShop', 'YvonneArmorShop', 'VictoriaTailorShop', 'JewelryShop'):
+        edit('Places/TelAdre/' + shop, lambda t: _shelf_offers(t, {'confirmBuy': 1}))
+    edit('Areas/Beach/PinchousWaterwearAndTools', lambda t: _shelf_offers(t, {'confirmBuy': 1}))
+    edit('Places/HeXinDao/EraendirAndOrsbulg', lambda t: _shelf_offers(t, {'itemBuy': 1}))
+    edit('NPCs/AyaneFollower', lambda t: _shelf_offers(t, {'sellItem': 1}))
+    edit('Areas/VolcanicCrag/SalamanderOreMerchants',
+         lambda t: _shelf_offers(t, {'sellItem': 10, 'sellItem2': 20}))
 
     # Keep the original sales dialogue. Put the item report in the same
     # screen as the quote, before the yes/no prompt, not in a new scene.
@@ -485,6 +520,7 @@ def _counters(c, addhan):
 
     def river(text):
         text = _cultivation_shop(_golem_shop(text), subpaths)
+        text = _shelf_offers(text, {'weaponBuy': 'stones', 'weaponRangeBuy': 'stones'})
         # Moga's list mixes race names with effects such as drying or
         # cooling. Only the former fit "take on the features of ...".
         text = text.replace('line = introText + desc + endText;',
@@ -630,7 +666,7 @@ def _counters(c, addhan):
                             r'''createCallBackFunction2(benoitSellTransact, slot, sellMod))
                     .hint("卖出单价：" + MultiBuy.moneyText(int(player.itemSlots[slot].itype.value / sellMod))
                         + "　整组：" + MultiBuy.moneyText(int(player.itemSlots[slot].itype.value / sellMod) * player.itemSlots[slot].quantity)
-                        + "\n" + player.itemSlots[slot].itype.description, Han.tr(player.itemSlots[slot].itype.longName,"item"));''')
+                        + "\n" + player.itemSlots[slot].itype.description, Han.itemLabel(player.itemSlots[slot].itype));''')
     edit('Places/Bazaar/Benoit', benoit)
     edit('Places/Bazaar/BlackCock', lambda t: t.replace(
         'addButton(button, item.shortName, orderFoodToGo, item, price);',
@@ -653,7 +689,7 @@ def _counters(c, addhan):
                           lambda b: b[1] + hint, text)
         return text
     edit('Places/TelAdre/BakeryScene', instant)
-    edit('Places/RuinedTownRebuilt', instant)
+    edit('Places/RuinedTownRebuilt', lambda t: _shelf_offers(instant(t), {'MouseBuyWeapon': 1, 'MouseBuyArmor': 1}))
 
 
 def _hive(c, addhan):
