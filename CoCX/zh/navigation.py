@@ -615,7 +615,7 @@ def _pearl_mastery(s):
             var rank:int = player.perkv1(PerkLib.AscensionSkyPoisonPearlMasteryStageX);
             var limit:int = 100 * (1 + Math.min(5, level)) * (1 + rank);
             var stones:Number = flags[kFLAGS.SPIRIT_STONES];
-            var text:String = "\n\n<b>转生后：NG+" + level + "</b>\n可带走 " + Math.min(stones,limit) + " 块灵石，上限 " +
+            var text:String = "\n\n<b>重新开始后：NG+" + level + "</b>\n可带走 " + Math.min(stones,limit) + " 块灵石，上限 " +
                 limit + " 块。" + (stones > limit ? "超出的 " + (stones-limit) + " 块将失去。" : "");
             text += "\n营地储物箱、仓库、装备架和乾坤袋里的物品不会保留。";
             if (player.hasKeyItem("Sky Poison Pearl") >= 0 || player.hasKeyItem("Dimensional Pocket") >= 0)
@@ -681,7 +681,7 @@ def _ascension_points(c, addhan):
         pos = s.index('addButton(1, "Yes", ' + callback + ').hint("Ascend WITH')
         end = s.index('\n', s.index('else addButtonDisabled(3, "No", "50 ascension points required.");',pos))
         s = s[:pos] + r'''outputText("\n现有 " + player.ascensionPerkPoints + " 点飞升特质点。\n" +
-                "提高难度：转生后进入 NG+" + (flags[kFLAGS.NEW_GAME_PLUS_LEVEL]+1) + "，不扣点。\n" +
+                "提高难度：重新开始后进入 NG+" + (flags[kFLAGS.NEW_GAME_PLUS_LEVEL]+1) + "，不扣点。\n" +
                 "保持难度：立即消耗 50 点，" +
                 (player.ascensionPerkPoints >= 50 ? "剩余 " + (player.ascensionPerkPoints-50) + " 点。" :
                     "还差 " + (50-player.ascensionPerkPoints) + " 点。"));

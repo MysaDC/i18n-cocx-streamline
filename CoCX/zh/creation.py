@@ -72,6 +72,104 @@ def heritage_text(source):
     return replace_region(source, 'private function chooseToPlayHalf(', 'private function choosePerks(', view)
 
 
+def opening_text(source):
+    # The two gender menus call the same setters, but one lists "Herm" twice.
+    source = source.replace('"Herm", isAHerm)', '"双性·无睾丸", isAHerm)')
+    source = source.replace('"Herm", isAHerm, false)', '"双性·有睾丸", isAHerm, false)')
+    source = source.replace('"Futa", isAHerm, false)', '"双性·有睾丸", isAHerm, false)')
+    eyes = r'outputText("Eye color: [eyecolor]\n");'
+    source = source.replace(eyes, eyes + '\n\t\t\t' + r'outputText("初始腐化值：" + player.cor + "\n");')
+    source = source.replace('"None", noBloodlineAtAll', '"不选后裔", noBloodlineAtAll')
+    source = source.replace('"None", noHistoryAtAll', '"不选出身", noHistoryAtAll')
+    # Cancelling a confirmation on pages 2–5 otherwise leaves the previous
+    # ancestor's question above the selection buttons.
+    intro = source.index('clearOutput();', source.index('public function chooseBloodline1():void'))
+    header = source[intro:source.index('menu();', intro)]
+    source = re.sub(r'(public function chooseBloodline[2-5]\(\):void \{\s*)menu\(\);',
+                    lambda m: m[1] + header + 'menu();', source)
+    for slot, direction in ((4, '下一页'), (9, '上一页')):
+        source = re.sub(fr'addButton\({slot}, "-(\d)-", chooseBloodline\1\);',
+                        fr'addButton({slot}, "{direction}·\1", chooseBloodline\1);', source)
+    # On the soulless route there is no option to play the Ingnam prologue.
+    source = source.replace('outputText("Would you like to play through the "',
+                            'if (player.hasPerk(PerkLib.Soulless)) outputText("你将穿越时空，跳过英格纳姆的序章。");\n'
+                            '\t\t\telse outputText("Would you like to play through the "')
+    return source
+
+
+def ascension_text(source):
+    # This menu copied the permanent-spells introduction verbatim.
+    source = re.sub(r'outputText\("For the price of ten points, you can make certain spells [^"]+"\);',
+                    'outputText("可以花费飞升特质点，提升无魂者专属的黑暗飞升特质。");', source, count=1)
+    start = source.index('private function timeTravelPrompt(')
+    end = source.index('private function reincarnate001(', start)
+    source = source[:start] + source[start:end].replace('.hint("Reincarnate")', '.hint("Time Travel")') + source[end:]
+    source = source.replace('"Fortune", ascensionPerkSelection,', '"幸运", ascensionPerkSelection,')
+
+    # Match the rank limit in the detail view. Only The Dark Soul uses the
+    # two-level step. The callback's hard cap and disableIf stay unchanged.
+    def rank_hint(match):
+        prefix, limit = match.groups()
+        ceiling = 'maxRankValue1()' if limit == 'MAX_THE_DARK_SOUL' else 'maxRankValue()'
+        return prefix + f'Math.min({ceiling}, {limit}))'
+
+    source = re.sub(r'(, (MAX_\w+), null, PerkLib\.\w+\.longDesc [^\n]+? \+ " / " \+ )(?:MAX_\w+|maxRank)\)',
+                    rank_hint, source)
+    source = source.replace(r'"\n\nCurrent level: " + player.perkv1(',
+                            r'"\n\n当前等级 / 本次上限：" + player.perkv1(')
+
+    # Some rare-perk buttons only disabled an empty slot. For all one-off
+    # purchases, report ownership before a shortfall, even after spending down.
+    def shortfall(match):
+        prefix, price, perk, label = match.groups()
+        return (prefix + f'addButtonDisabled(btn, "{label}", player.hasPerk({perk}) ? "已获得此特质。" : '
+                f'"需要 {price} 点飞升特质点，还差 " + ({price} - player.ascensionPerkPoints) + " 点。");')
+
+    source = re.sub(r'(if \(player\.ascensionPerkPoints >= (\d+) && !player\.hasPerk\((PerkLib\.\w+)\)\) '
+                    r'addButton\(btn, "((?!SPPearlMst)[^"]+)", [^\n]+\n\s*else if \(player\.ascensionPerkPoints < \2[^\n]*?\) )'
+                    r'(?:button\(btn\)\.disable\(|addButtonDisabled\(btn, "\4", )"You do not have enough ascension perk points!"\);',
+                    shortfall, source)
+    # The fixed upgrades check the existing NG+ level. The tiered ones use
+    # the level after this choice, which may be unchanged.
+    for rank, labels in ((1, ("C Chimera's T", 'HeroLineage', 'U.Potent2nd', 'T.G.M.Ex')),
+                         (2, ('HeroLegacy', 'U.Potent3rd')), (3, ('BloodHeritage', 'U.Potent4th'))):
+        for name in labels:
+            source = source.replace(f'"{name}", "You need ascend more times to buy this perk."',
+                                    f'"{name}", "需要 NG+{rank} 或以上。此处按飞升前的周目计算。"')
+    source = source.replace('"You need to ascend a few more times."',
+                            '"本次飞升后的周目须达到 NG+" + NGPL[tier - 1] + "，当前选择为 NG+" + whichNewGameAreYouOn() + "。"')
+    source = source.replace('"You need to ascend once more."',
+                            '"本次飞升后的周目须达到 NG+" + tier + "，当前选择为 NG+" + whichNewGameAreYouOn() + "。"')
+    # This check tests the balance and NG+ before checking the ceiling.
+    # A player at tier 12 should not be prompted to save up for tier 13.
+    memory = '"You do not have enough point to acquire Genetic Memory."'
+    maximum = 'tier > 12 ? "超凡基因记忆已达最高阶。" : '
+    source = source.replace(memory, '"超凡基因记忆一阶需要 " + pCost + " 点飞升特质点。"', 1)
+    source = source.replace(memory, maximum + '"升到第 " + tier + " 阶需要 " + (pCost * tier) + '
+                            '" 点飞升特质点，还差 " + (pCost * tier - player.ascensionPerkPoints) + " 点。"')
+    source = source.replace('"You have not ascended enough times yet."',
+                            maximum + '"本次飞升后的周目须达到 NG+" + tier + "，当前选择为 NG+" + whichNewGameAreYouOn() + "。"')
+    return permanence_text(source)
+
+
+def permanence_text(source):
+    # Permanence callbacks silently return on a shortfall. Keep the buttons
+    # and their original callbacks; quote each callback's actual deduction.
+    costs = dict(re.findall(r'private function (permanentize\w+)\([^)]*\):void \{[^}]*?'
+                            r'player\.ascensionPerkPoints -= (\d+);', source))
+    source = re.sub(r'addButton\(\d+, "[^"]+", (permanentize(?:Spell|Perk\w+))[^;]*?\)(?=;)',
+                    lambda m: m[0] + '.hint(permanentHint(' + costs[m[1]] + '))', source)
+    anchor = 'private function permanentizeSpell('
+    source = source.replace(anchor, '''private function permanentHint(cost:int):String {
+			if (player.ascensionPerkPoints < cost)
+				return "永久保留需要 " + cost + " 点飞升特质点，还差 " + (cost - player.ascensionPerkPoints) + " 点。";
+			return "点击即永久保留，消耗 " + cost + " 点飞升特质点，剩余 " + (player.ascensionPerkPoints - cost) + " 点。";
+		}
+
+		''' + anchor)
+    return source
+
+
 def apply_creation(classes, patch, *, extras=True):
     # Khovel prints a second copy of Etis's nine-tail biography in v3.
     # Use the selected preset's own summary and starting traits here.
@@ -91,18 +189,28 @@ def apply_creation(classes, patch, *, extras=True):
         s = s.replace(header, header + f'\n\t\t\toutputText("{summary}");')
     path.write_text(s, encoding='utf-8')
     path = classes / 'classes/CharCreation.as'
-    path.write_text(heritage_text(path.read_text('utf-8-sig')), encoding='utf-8')
+    s = heritage_text(path.read_text('utf-8-sig'))
+    path.write_text(ascension_text(opening_text(s)), encoding='utf-8')
     if extras:
         _custom_opening(classes, patch)
     else:
-        _original_opening(patch)
+        _original_opening(path, patch)
     _height_text(classes, patch)
 
 
-def _original_opening(patch):
+def _original_opening(path, patch):
+    # An occupation, not an action such as "Healing" or "Fighting". Use the
+    # same perk names on enabled buttons and those locked by a past life.
+    s = path.read_text('utf-8')
+    for label, perk in re.findall(r'"([^"\n]+)", confirmHistory[12], (PerkLib\.History\w+)\);', s):
+        name = f'Han.tr({perk}.name(), "perk").replace(/^出身·/, "")'
+        s = s.replace(f'"{label}", confirmHistory', name + ', confirmHistory')
+        s = s.replace(f'"{label}", "You already have this History', name + ', "You already have this History')
+    path.write_text(s, encoding='utf-8')
     # These fields always take inches, even with metric descriptions enabled.
     # Keep the input prompt out of the dictionary's automatic unit conversion.
     patch('classes/CharCreation.as',
+          ('"Wise", confirmEndowmentWise', '"智慧", confirmEndowmentWise'),
           ('"Set your height in inches."', '"请输入身高，单位为英寸。"'),
           (r'"\nYou can choose any height between 4 feet (48 inches) and 8 feet (96 inches)."',
            r'"\n请输入 48 至 96 之间的整数（4 至 8 英尺）。"'),
