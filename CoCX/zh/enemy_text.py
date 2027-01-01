@@ -259,11 +259,13 @@ def _attack_endings(patch):
     for scope, move in (
             ('Dungeons/DenOfDesire/HeroslayerOmnibus', 'Han.enemy(this,weaponVerb)'),
             ('Areas/Swamp/SpiderMorphMob', '"爪击"')):
+        graze = f'Han.scene("You are struck a glancing blow by ","{scope}") + Han.enemy(this,short)'
         heavy = f'Han.scene(" powerful ","{scope}") + {move}'
+        stagger = f'Han.scene(" staggers you with the force of ","{scope}") + {move}'
         patch(f'classes/Scenes/{scope}.as',
-              ('Han.enemy(this,short) + "! "', 'Han.enemy(this,short) + "擦伤了！"'),
-              (heavy + ' + "! "', heavy + ' + "打得你皮开肉绽！"'),
-              (move + ' + "! "', move + ' + "打得你踉跄后退！"'))
+              (graze + ' + "！"', graze + ' + "擦伤了！"'),
+              (heavy + ' + "！"', heavy + ' + "打得你皮开肉绽！"'),
+              (stagger + ' + "！"', stagger + ' + "打得你踉跄后退！"'))
 
 
 def _dungeon_hits(c, addhan, patch):

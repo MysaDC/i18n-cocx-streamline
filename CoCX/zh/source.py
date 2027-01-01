@@ -778,8 +778,7 @@ patch('classes/Scenes/Codex.as',
       ('entry[1]', 'Han.scene(entry[1],"Codex")'),
       (r'face=\"Georgia\"',r'face=\"CoCXHan\"'))
 patch('classes/Scenes/Explore/Gargoyle.as',
-      ('+ flags[kFLAGS.GAR_NAME] + "; "', '+ flags[kFLAGS.GAR_NAME] + "。"'),
-      ('+ flags[kFLAGS.GAR_NAME] + ", " + flags[kFLAGS.GAR_NAME]', '+ flags[kFLAGS.GAR_NAME] + "，" + flags[kFLAGS.GAR_NAME]'))
+      ('+ flags[kFLAGS.GAR_NAME] + "；"', '+ flags[kFLAGS.GAR_NAME] + "。"'))
 patch('classes/Scenes/Places/TempleOfTheDivine.as',
       ('Han.scene("Pearl","Places/TempleOfTheDivine"), takingPurePearlFromAltar',
        '"取回珍珠", takingPurePearlFromAltar'),
@@ -1011,7 +1010,6 @@ patch('classes/Scenes/Crafting/AlchemyExtraction.as',
       ('return alembicObject().name;', 'return Han.scene(alembicObject().name,"Crafting");'),
       ('"<li>" + numberOfThings(qty, ac.name())',r'"\n　• "+qty+" × "+ac.displayName()'),
       ('outputText("</li>");\n\t\t\t}', '}'),
-      ('+ alembicName() + ". "', '+ alembicName() + "。"'),
       ('ar.name()', 'ar.displayName()'),
       ('(alembicItemCount > 1 ? "s" : "") + ', ''),
       ('alembicItem ? alembicItem.longName :', 'alembicItem ? Han.tr(alembicItem.longName,"item") :'),
