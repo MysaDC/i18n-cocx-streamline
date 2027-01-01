@@ -659,6 +659,17 @@ def apply(c, patch, addhan, *, extras=True):
     end = text.index('addButton(3, "LustyFuck",', start)
     text = text[:start] + '''var lustyReject:String = "需要尺寸值至少为 40、低于 200 的阴茎。还需满足一项：性欲至少 80、最低欲望至少 50，或持有催情饮剂。";
             ''' + text[end:]
+    # The original x1 repeats the first match for all four rewards. Only
+    # the narrative needs the second, third and fourth eligible indices.
+    # findCockWithType returns -1 for missing ranks; parser tags start at 1.
+    scene = text.index('private function fuckKihaWithATentacle():void')
+    first = text.index('if (x1[4] <= 0) sceneHunter.print(', scene)
+    last = text.index('//{conclusion}', first)
+    narrative = text[first:last].replace('x1[', 'shownTentacles[')
+    text = text[:first] + '''var shownTentacles:Array = [0, x1[1]];
+        for (var rank:int = 2; rank <= 4; ++rank)
+            shownTentacles[rank] = player.findCockWithType(CockTypesEnum.TENTACLE, rank, 18, -1, "length") + 1;
+        ''' + narrative + text[last:]
     addhan(p, text)
     patch('classes/Scenes/NPCs/KihaFollower.as',
           # The gift stores 1 for panties and 2 for the loincloth.
