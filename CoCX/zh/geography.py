@@ -336,6 +336,14 @@ def _scene_descriptions(patch):
           ('+ player.multiCockDescriptLight() + "."', '+ Han.phrase(player.multiCockDescriptLight) + "插入他的后穴。"'))
     patch('classes/Scenes/Areas/HighMountains/MinotaurMobScene.as',
           ('+ Appearance.breastCup(6),', '+ Han.tr(Appearance.breastCup(6)) + "。",'))
+    # The displayed length must come from the same choice as the descriptors.
+    patch('classes/Scenes/Areas/Mountain/MinotaurScene.as',
+          ('player.cockVsClitCockLenghtNumber(player, 0)', 'player.cockVsClitCockLenghtNumber(player, x)'))
+    patch('classes/Scenes/Monsters/PriscillaScene.as',
+          ('if (player.cockVsClitCockLenghtNumber(player, 0) > 14) outputText(',
+           'if (player.cockVsClitCockLenghtNumber(player, x) > 14) outputText('),
+          ('Math.round(player.cockVsClitCockLenghtNumber(player, 0)) + Han.scene(" of your meat',
+           'Math.round(player.cockVsClitCockLenghtNumber(player, x)) + Han.scene(" of your meat'))
     # Rubi's descriptions are both parser tags and stand-alone responses.
     patch('classes/Scenes/Places/TelAdre/Rubi.as',
           ('return Appearance.cockDescription(rubiGetCockType(),',
@@ -344,6 +352,36 @@ def _scene_descriptions(patch):
            'ret += Han.tr(Appearance.breastCup(flags[kFLAGS.RUBI_BREAST_SIZE]));'),
           ('ret += BreastStore.breastDescript(flags[kFLAGS.RUBI_BREAST_SIZE]);',
            'ret += Han.phrase(BreastStore.breastDescript, flags[kFLAGS.RUBI_BREAST_SIZE]);'))
+
+
+def _service_hints(patch):
+    patch('classes/Scenes/Places/TelAdre.as',
+          (', meetingLunaFirstTimeHelp);',
+           ', meetingLunaFirstTimeHelp).hint("支付 100 颗宝石，雇她到营地当女仆。");'),
+          (', meetingLunaRepatedNo);',
+           ', meetingLunaRepatedNo).hint(player.gems >= 200 ? "暂不雇用。离开时会给 Luna 5 颗宝石。" : "暂不雇用，直接离开。");'))
+    patch('classes/Scenes/Places/Ingnam/ThiefScene.as',
+          (', giveGems);',
+           ', giveGems).hint((player.gems > 0 ? "交出 " + Math.min(player.gems, 5) + " 颗宝石" : "告诉盗贼你身无分文") + "，免打一场。15 分钟后回到营地。");'))
+    patch('classes/Scenes/Places/TelAdre/Rubi.as',
+          (',dateIntro,iceCreamDate);',
+           ',dateIntro,iceCreamDate).hint("请 Rubi 吃冰淇淋，花费 2 颗宝石。宝石不足也会计入约会次数。");'),
+          (',dateIntro,fancyDate);',
+           ',dateIntro,fancyDate).hint("请 Rubi 去餐厅吃晚饭，花费 10 颗宝石。宝石不足也会计入约会次数。");'))
+
+    # Quote the price and effect together before the choice. The same
+    # description is also printed once the corresponding perk is granted.
+    clinic = 'classes/Scenes/Places/TelAdre/UmasShop.as'
+    offers = [
+        (', needleworkSession, NEEDLEWORK_UNDO);',
+         ', needleworkSession, NEEDLEWORK_UNDO).hint("花费 " + sessionCost + " 颗宝石，移除当前的针灸特质。每次还原后，下一次还原费用增加 25 颗，最高 1000 颗。");'),
+        ('outputText("<b>" + Han.scene(NEEDLEWORK_', 'outputText("<b>获得特质：" + Han.scene(NEEDLEWORK_'),
+    ]
+    for kind in ('SPEED', 'LUST', 'DEFENSE', 'MAGIC', 'ATTACK'):
+        button = ', needleworkSession, NEEDLEWORK_' + kind + ')'
+        effect = 'Han.scene(NEEDLEWORK_' + kind + '_PERK_DESC,"Places/TelAdre/UmasShop")'
+        offers.append((button + ';', button + '.hint("花费 " + sessionCost + " 颗宝石。获得特质：" + ' + effect + ');'))
+    patch(clinic, *offers)
 
 
 def _field_items(c, patch):
@@ -893,6 +931,20 @@ def _quest_journal(c, patch, addhan):
             f'else if (flags[kFLAGS.{active}] {threshold}) outputText(Han.scene("In Progress","Questlog"));',
             f'else if (flags[kFLAGS.{active}] > 0) outputText(Han.scene("In Progress","Questlog") + {hint}());')
 
+    # The same "Not Started" key follows each dungeon. Add directions only
+    # in the corresponding journal row; discovering a site is still random.
+    for goal, direction in {
+        'sandCaveObjectives': '"。在「沙漠外围」的探索次数达到 11 次后，继续探索该区域就有机会找到入口。"',
+        'hiveObjectives': '"。在「森林深处」或「幽林」击败普通触手兽，有 25% 的机会发现蜂巢。"',
+        'groveObjectives': '"。探索「幽林」时有机会发现暮光林地。"',
+        'hiddenCaveObjectives': '((flags[kFLAGS.HARDCORE_MODE] > 0 && player.level < 6) ? '
+                                '"。先升到 6 级，再从探索菜单选择「探索」。" : '
+                                '"。在探索菜单选择「探索」，有机会发现隐秘洞窟。")',
+        'denObjectives': '"。探索「枯萎山脊」时有机会发现欲望之巢。"',
+    }.items():
+        row = f'+ {goal}());\n\t\t\telse outputText(Han.scene("Not Started","Questlog")'
+        source = source.replace(row + ');', row + ' + ' + direction + ');')
+
     # Preserve the reward callback, button gating and each floor's own hint.
     rewards = {}
     for name, perks, stats, bonus in re.findall(
@@ -1028,6 +1080,7 @@ def apply(c, patch, addhan, *, extras=True):
            'if (player.hasKeyItem("Key Of Darkness") < 0 && flags[kFLAGS.RIVER_DUNGEON_FLOORS_PROGRESS] <= 7) outputText('))
     _labyrinth(patch)
     _scene_descriptions(patch)
+    _service_hints(patch)
     _field_items(c, patch)
     patch('classes/Scenes/Areas/Forest/WorldTree.as',
           (', AcceptTransform);', ', AcceptTransform).hint("聆听世界树的歌声，身体将向世界树形态转变。可重复选择，实际变化取决于当前形态。");'),
