@@ -83,7 +83,7 @@ def _tips(line):
 def _sentence_end(line):
     # Han.ending sees punctuation sent as a separate call, not punctuation
     # concatenated after a weapon name or the final branch of a condition.
-    line = re.sub(r'Han\.tr\(("[.!?] *(?:\\n)+"),"combat"\)', r'\1', line)
+    line = re.sub(r'(\+\s*)Han\.tr\(("[.!?] *(?:\\n)+"),"combat"\)', r'\1\2', line)
     return re.sub(r'(\+\s*")([.!?]) *(?=(?:\\n)*"\))',
                   lambda m: m[1] + {'.': '。', '!': '！', '?': '？'}[m[2]], line)
 

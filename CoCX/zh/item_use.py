@@ -192,7 +192,7 @@ def _use_messages(s):
         text = re.sub(r'(outputText\(\s*|\+\s*)((?:game\.)?player\.(?:skinDesc|weaponName)|itype\.longName|inkcolor|abyssalinkcolor|verb)(?=\s*[+)])',
                       r'\1Han.tr(\2,"item")', text)
         text = text.replace(' + " " + Han.tr(player.skinDesc,"item")', ' + "的" + Han.tr(player.skinDesc,"item")')
-        text = re.sub(r'Han\.tr\(("[.!?] *(?:\\n)+"),"item"\)', r'\1', text)
+        text = re.sub(r'(\+\s*)Han\.tr\(("[.!?] *(?:\\n)+"),"item"\)', r'\1\2', text)
         text = re.sub(r'(\+\s*")([.!?]) *(?=(?:\\n)*"\))',
                       lambda m: m[1] + {'.': '。', '!': '！', '?': '？'}[m[2]], text)
         text = re.sub(r'(outputText\(\s*|\+\s*)((?:game\.)?player\.armorName)(?=\s*[+)])',
