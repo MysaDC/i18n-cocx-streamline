@@ -14,7 +14,7 @@
  "El.7C.Pearl": "七色宝珠",
  "an iridescent seven-colored pearl": "虹彩七色宝珠",
  "@v3:classes/classes/Items/Consumables/BagOfCosmosA1.as:22.1": "块灵石。",
- "@v3:classes/classes/Items/ConsumableLib.as:219.4": "敌方魂修用过的乾坤袋。别看袋子小，里面另有乾坤。打开看看，能找到什么？",
+ "@v3:classes/classes/Items/ConsumableLib.as:219.4": "敌方魂修留下的乾坤袋。只能打开一次，取出里面的战利品，不能绑定或用来储物。",
  "@v3:classes/classes/Items/ConsumableLib.as:213.4": "魂修随身携带的小袋，表面布满繁复的符文。袋口虽小，里面却大有乾坤。",
  "@v3:classes/classes/Items/Alchemy/AlembicCatalyst.as:63.1": "消耗一颗魔法水晶，获得关键物品「蒸馏催化剂套装」。在「制作 → 提取」中点「催化剂」，选择偏重基质或残渣。两者都能产出时，每次抽取有 60% 的概率得到偏重的那类。重复使用仍会消耗水晶，效果不叠加。",
  "@v3:classes/classes/Items/Alchemy/AlembicCatalyst.as:75.1": "<b>你已有「蒸馏催化剂套装」。这颗水晶也用掉了，套装的效果不变。</b>",
