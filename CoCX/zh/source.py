@@ -1097,6 +1097,7 @@ patch('coc/xxc/stmts/OutputStmt.as', ('EngineCore.outputText(""+ value);',
 # Both editions use the same translation tables. Only the extras edition
 # adds new choices, changes game state or replaces the portrait renderer.
 geography.apply(c, patch, addhan, extras=extras)
+discovery_text.common(c, patch)
 if extras:
  discovery_text.apply(c, patch, addhan)
 settings_ui.apply(c, patch, addhan, extras=extras)
