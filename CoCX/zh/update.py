@@ -116,6 +116,12 @@ def checks(t):
   else:attrs.append((len(frames),key))
  return frames,sorted(attrs)
 def scene_checks(t):
+ # Two v3 AS3 strings contain story-XML markup. The scene parser accepts
+ # bracket conditions; the isolated closing tag in Celess has no opener.
+ if t=='surprises you.</if>':
+  t='surprises you.'
+ if t.startswith('You shrug and just help her carry the heavy thing back to camp <if test="player.str lt 40">'):
+  t=t.replace('<if test="player.str lt 40">','[if (strength < 40)').replace('</if>',']')
  # A tag may be split around a runtime number. A leading ++ appends a hint.
  # In v3 this exact phrase contains a typo, not a parser tag.
  t=t.replace('your [ock with ease.', 'your cock with ease.')
