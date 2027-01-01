@@ -879,9 +879,13 @@ patch('classes/Scenes/Places/Ingnam.as',
       ('"Next", sellAtTradingPost', '"下一页", sellAtTradingPost'))
 patch('classes/Scenes/Places/Ingnam/ThiefScene.as', ('outputText(".");', 'outputText("。");'))
 patch('classes/Scenes/NPCs/AlvinaFollower.as', (r'outputText("\"");', 'outputText("”");'))
+# rand() excludes the upper bound. Include the last description in the
+# selection while keeping the same one draw per phrase.
 patch('classes/Scenes/Monsters/Imp.as',
       ('return (Appearance.vaginaDescript(player,rand(player.vaginas.length - 1)) + "s");',
-       'return (Appearance.vaginaDescript(player,rand(player.vaginas.length - 1)) + (Han.chineseText ? "" : "s"));'))
+       'return (Appearance.vaginaDescript(player,rand(player.vaginas.length - 1)) + (Han.chineseText ? "" : "s"));'),
+      ('Appearance.vaginaDescript(player,rand(player.vaginas.length - 1))',
+       'Appearance.vaginaDescript(player,rand(player.vaginas.length))'))
 patch('classes/Scenes/NPCs/DianaFollower.as',
       ('+slot.itype.longName+" ("+cost+', '+Han.tr(slot.itype.longName,"item")+"（"+cost+'),
       ('+item.longName+" ("+cost+', '+Han.tr(item.longName,"item")+"（"+cost+'),

@@ -210,10 +210,88 @@ def _recovery_panel(s):
         ''' + s[end:]
 
 
+def _body_panel(s):
+    # Display the threshold in the same units as the player's remaining
+    # cohesion. Camp and combat compare the *lost* portion with >=.
+    s = s.replace('(101 - player.demonificationCorruptionThreshold())',
+                  '(100 - player.demonificationCorruptionThreshold())')
+    s = s.replace('Math.round(player.virilityQ() * 100)', 'StatUtils.percentText(player.virilityQ())')
+    start = s.index('if (flags[kFLAGS.HUNGER_ENABLED] >= 1) bodyStats +=')
+    end = s.index('if (player.lactationQ() > 0)', start)
+    s = s[:start] + r'''if (player.hasCock()) {
+            var volume:Number = player.cumQ();
+            var capacity:Number = player.cumCapacity();
+            bodyStats += Han.tr("<b>Cum Production:</b> ") + formatNumber(Math.round(volume));
+            if (flags[kFLAGS.HUNGER_ENABLED] >= 1 && capacity > 0)
+                bodyStats += " / " + formatNumber(capacity) + Han.tr("mL (") + StatUtils.percentText(volume / capacity) + "）\n";
+            else bodyStats += Han.tr("mL\n");
+        }
+        ''' + s[end:]
+
+    # PlayerEvents updates this counter hourly; the penalty is checked at
+    # 14:00, except when equipped with the LactoBlaster.
+    start = s.index('if (player.statusEffectv2(StatusEffects.Feeder) >= 72)')
+    end = s.index('bodyStats += Han.tr("<b>Pregnancy Speed Multiplier:', start)
+    s = s[:start] + r'''bodyStats += " 小时";
+            if (player.cor <= 20 - player.corruptionTolerance)
+                bodyStats += "（腐化已降低，下个整点失去「喂食者」）";
+            else if (player.statusEffectv2(StatusEffects.Feeder) >= 72)
+                bodyStats += player.weaponRange == weaponsrange.LBLASTR ? "（已装备喷乳枪，免受敏感度惩罚）" :
+                    Han.tr(" (Too long! Sensitivity increasing!)");
+            bodyStats += "\n";
+        }
+        ''' + s[end:]
+    # EventParser.pregnancyProgress: after spending one unit of nutrition,
+    # Diapause adds two advances to the usual base and perk advances.
+    start = s.index('if (player.hasPerk(PerkLib.Diapause))', start)
+    end = s.index('if (player.cocks.length > 0)', start)
+    bonuses = s[s.index('if (player.hasPerk(PerkLib.MaraesGiftFertility))', start):
+                s.index('bodyStats += preg +', start)]
+    s = s[:start] + re.sub(r'\n\s*', '\n        ', bonuses) + r'''if (player.hasPerk(PerkLib.Diapause)) {
+            var supply:Number = flags[kFLAGS.DIAPAUSE_FLUID_STORE];
+            if (!player.isPregnant() && !player.isButtPregnant())
+                bodyStats += "未受孕（有营养储备时 ×" + (preg + 2) + "）";
+            else if (supply <= 0)
+                bodyStats += Han.tr("? (Variable due to Diapause)");
+            else bodyStats += "×" + (preg + 2);
+            bodyStats += "　营养储备：" + supply + "（孕期每小时消耗 1 点）";
+        } else bodyStats += "×" + preg;
+        if (sceneHunter.shortPreg) bodyStats += "　「缩短孕期」已开启，单独缩短孕期，不计入倍率。";
+        bodyStats += "\n";
+        ''' + s[end:]
+
+    # Slime Craving has a longer threshold with metabolic perks, not a
+    # slower counter. A slime gains only half a point on each hour change.
+    s = s.replace('import classes.BodyParts.Tail;', '''import classes.BodyParts.Tail;
+import classes.BodyParts.Arms;
+import classes.BodyParts.LowerBody;
+import classes.BodyParts.RearBody;''')
+    start = s.index('if (player.statusEffectv1(StatusEffects.SlimeCraving) >= 18)')
+    end = s.index('if (bodyStats != "")', start)
+    s = s[:start] + r'''var remaining:Number = delay * 18 - player.statusEffectv1(StatusEffects.SlimeCraving);
+            if (player.rearBody.type != RearBody.METAMORPHIC_GOO || player.arms.type != Arms.GOO || !LowerBody.isGoo(player))
+                bodyStats += "<b>黏液渴求：</b>形态已改变，下个整点解除。\n";
+            else if (remaining <= 0)
+                bodyStats += Han.tr("<b>Slime Craving:</b> Active! You are currently losing strength and speed.  You should find fluids.\n");
+            else {
+                var ticks:int = Math.ceil(remaining * (player.isSlime() ? 2 : 1));
+                var minutesLeft:int = ticks * 60 - time.minutes;
+                bodyStats += Han.tr("<b>Slime Stored:</b> ");
+                if (minutesLeft >= 60) bodyStats += int(minutesLeft / 60) + " 小时";
+                if (minutesLeft % 60) bodyStats += (minutesLeft % 60) + " 分钟";
+                bodyStats += Han.tr(" hours until you start losing strength.\n");
+            }
+        }
+        ''' + s[end:]
+    return s.replace(r'RuinedTownRebuilt.MousetownPopulation + " (" + RuinedTownRebuilt.MouseTownPopCap + Han.tr(")\n")',
+                     r'RuinedTownRebuilt.MousetownPopulation + " / " + RuinedTownRebuilt.MouseTownPopCap + "\n"')
+
+
 def _stats(s):
     s = _perk_names(s)
     s = _super_perks(s)
     s = _recovery_panel(s)
+    s = _body_panel(s)
     # The two "General" buttons open different views. "Clear" also names a
     # lotion; here it reselects every filter instead of turning filtering off.
     s = s.replace('addButton(5, "General", displayStats);', 'addButton(5, "属性总览", displayStats);')
@@ -251,7 +329,7 @@ def _stats(s):
                 note = "（返祖期间智力固定为 1）";
             outputText(base + " × " + StatUtils.percentText(stat.mult.value) + " + " + stat.train.value +
                 " × " + StatUtils.percentText(stat.trainMultValue) + (bonus < 0 ? " − " : " + ") + Math.abs(bonus) +
-                " → " + total + note + (core >= stat.core.max ? "（基础值已满）" : "") + "\n");
+                " → " + (note ? "账面值 " : "") + total + note + (core >= stat.core.max ? "（基础值已满）" : "") + "\n");
         }
         ''' + s[last:]
     s = s.replace('addButton(13, "Reset", resetAttributes);',

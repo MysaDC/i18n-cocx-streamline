@@ -724,8 +724,8 @@
  "Siegweird Training": "Siegweird训练",
  "@v3:classes/classes/StatusEffects.as:699.1": "Siegweird训练2",
  "@v3:classes/classes/StatusEffects.as:700.1": "简化非玩家回合",
- "Slime Craving Feed": "黏液渴求·进食",
- "@v3:classes/classes/StatusEffects.as:703.1": "黏液渴求·分泌",
+ "Slime Craving Feed": "黏液渴求·已补充体液",
+ "@v3:classes/classes/StatusEffects.as:703.1": "黏液渴求·已提示缺水",
  "Slow TFing Items 1": "缓慢变异物品1",
  "Slow TFing Items 2": "缓慢变异物品2",
  "@v3:classes/classes/StatusEffects.as:706.1": "灵魂竞技场连战1",
@@ -1489,5 +1489,7 @@
  "Rage": "狂怒（暴击加成计数）",
  "Sleep": "沉睡（回合计数）",
  "Wound Poison": "致伤毒药（增伤百分比）",
- "Shielding": "护符·护盾术已生效"
+ "Shielding": "护符·护盾术已生效",
+ "Feeder": "喂食者（第 2 项为距上次哺乳的小时数）",
+ "Slime Craving": "黏液渴求（渴求值／力量损失记录／速度损失记录）"
 }
