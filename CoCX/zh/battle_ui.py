@@ -645,6 +645,170 @@ def _foxflame(text):
     return re.sub(r'(, extinguishFoxflamePelt\)\.hint\()[^\n;]+?\);', r'\1foxPeltHint(true));', text)
 
 
+def _mech_stealth(text):
+    # PhysicalSpecials takes one payment from either pool on activation.
+    # Monster's InvisibleOrStealth tick ends if either pool is short;
+    # otherwise it can only reach the branch that spends mech reserves.
+    text = re.sub(r'buttons\.add\("(?:Invisibility|Camouflage)", StealthModeActivate\)\.hint\([^\n;]+;',
+                  'buttons.add("机甲隐形", StealthModeActivate).hint(mechStealthHint());', text)
+    text = text.replace('buttons.add("Visibility", StealthModeDeactivate)',
+                        'buttons.add("机甲显形", StealthModeDeactivate)')
+    anchor = 'public function StealthModeActivate():void {'
+    return text.replace(anchor, r'''private function mechStealthHint():String {
+        var cost:int = combat.StealthModeMechCost();
+        var stored:Number = flags[kFLAGS.SOULFORCE_STORED_IN_AYO_ARMOR];
+        var text:String = "启动消耗 " + cost + " 点魂力，" +
+            (stored >= cost ? "从机甲储备中扣除。" : "机甲储备不足，全部从自身扣除。");
+        if (player.keyItemvX("HB Stealth System", 1) < 1) return text + "隐形 1 回合。";
+        return text + "\n维持隐形时，机甲储备和自身魂力都须至少有 " + cost +
+            " 点。每回合只扣机甲储备，任一不足就会显形。隐形时，机甲偷袭的伤害倍率翻倍。";
+    }
+
+    ''' + anchor)
+
+
+def _physical_cost_hints(text):
+    # The button checks the unmodified threshold. Most callbacks then pass
+    # that value through USEFATG_PHYSICAL, which applies a second discount.
+    # Orca Play checks 30 but charges for 10. Neither egg throw spends
+    # fatigue; Multi Slash applies both discounts after the menu check.
+    def gate(m):
+        label, cost = m['action'], m['gate']
+        if label == 'orcaPlay':
+            charge = 'physicalCost(physicalSpecialsCost(10))'
+        elif label in ('EggthrowAttack', 'OmniEggthrowAttack'):
+            charge = '0'
+        else:  # terrifyingHowl
+            charge = 'monster is EncapsulationPod || monster.inte == 0 || monster is LivingStatue ? 10 : physicalCost(' + cost + ')'
+        return m['button'] + f'physicalGate(bd, {cost}, {charge});'
+
+    text = re.sub(r'(?P<button>bd = buttons\.add\("[^"]+", (?P<action>orcaPlay|(?:Omni)?EggthrowAttack|terrifyingHowl)\)'
+                  r'\.hint\([^\n]+;\s*)bd\.requireFatigue\((?P<gate>physicalSpecialsCost\(\d+\))\);', gate, text)
+    # Ink Spray replaces its description after calling requireFatigue.
+    # Display the cost only after both versions of the hint are in place.
+    text = re.sub(r'(bd = buttons\.add\("Ink Spray", inkSpray\);)\s*bd\.requireFatigue\(physicalSpecialsCost\(30\)\);'
+                  r'([\s\S]+?bd\.toolTipText \+= impactHint\("inkSpray", 0\);)',
+                  r'\1\2\n            bd.requireFatigue(physicalSpecialsCost(30));', text)
+    text = re.sub(r'bd\.requireFatigue\((physicalSpecialsCost\([^;\n]+\))\);',
+                  r'physicalGate(bd, \1);', text)
+    text = re.sub(r'bd\.requireFatigue\((mMSC(?:\*3)?)\);',
+                  r'physicalGate(bd, \1, physicalCost(physicalSpecialsCost(\1)));', text)
+    # The two mech callbacks use a single reserve, never a mixture of the
+    # two. On foot both checks happen after the player clicks the skill.
+    for method, style in [('sneakAttack', '近战'), ('sneakAttackRange', '远程')]:
+        text = re.sub(r'(, ' + method + r'Mech\)\.hint\()[^\n;]+;',
+                      r'\1"驾驶机甲发动' + style + '偷袭，隐形时伤害倍率翻倍。消耗 100 点魂力，" + '
+                      '(flags[kFLAGS.SOULFORCE_STORED_IN_AYO_ARMOR] >= 100 ? '
+                      '"从机甲储备中扣除。" : "机甲储备不足，全部从自身扣除。"));', text)
+        cost = 'player.hasPerk(PerkLib.PhantomStrike) ? 40 : 20' if method == 'sneakAttack' else '20'
+        text = re.sub(r'(, ' + method + r'\)\.hint\([^\n;]+)\);',
+                      r'\1 + sneakCost(physicalSpecialsCost(' + cost + ')));', text)
+    text = re.sub(r'(, archerBarrage\)\.hint\()[^\n;]+;',
+                  r'\1"每轮齐射 6 支箭，造成范围伤害，疲劳 +" + bowCost(200) + "。剩余耐力不足时停止齐射。");', text)
+    anchor = 'private function physicalSpecialsCost(mod:Number):Number {'
+    return text.replace(anchor, r'''private function sneakCost(gate:Number):String {
+        return "\n需有 " + gate + " 点剩余耐力，疲劳 +" + Math.round(physicalCost(gate) * 100) / 100 +
+            "。" + (player.fatigueLeft() < gate ? "当前耐力不足。" : "");
+    }
+
+    private function physicalGate(bd:ButtonData, gate:Number, charge:Number = NaN):void {
+        var hint:String = bd.toolTipText;
+        bd.requireFatigue(gate);
+        if (isNaN(charge)) charge = physicalCost(gate);
+        if (charge == gate) return;
+        bd.toolTipText = hint + "\n需有 " + Math.round(gate * 100) / 100 + " 点剩余耐力，" +
+            (charge ? "通常增加 " + Math.round(charge * 100) / 100 + " 点疲劳。" : "使用时不增加疲劳。") +
+            (player.fatigueLeft() < gate ? "当前耐力不足。" : "");
+    }
+
+    ''' + anchor)
+
+
+def _phasing_hints(text):
+    # Natural Instincts tries to create the active effect again, not its
+    # cooldown. StatusEffectManager ignores a second instance of the same
+    # status, so recasting does not refresh the timer.
+    for method in ('EverywhereAndNowhere', 'ShadowTeleport'):
+        text = re.sub(r'(, ' + method + r'\)\.hint\()[^\n;]+;',
+                      r'\1phaseHint(StatusEffects.' + method + '));', text)
+    anchor = 'public function EverywhereAndNowhere():void {'
+    return text.replace(anchor, '''private function phaseHint(effect:StatusEffectType):String {
+        var turns:int = 6;
+        var rank:int = player.perkv1(IMutationsLib.DiagonalMindIM);
+        if (effect == StatusEffects.EverywhereAndNowhere && rank >= 2) turns += 2 * (rank - 1);
+        var text:String = "种族闪避权重从 30 提高到 80，持续 " + turns + " 回合。" +
+            "使用合适的武器即可发动近战或远程偷袭，无须先让敌人眩晕、失明或分心。";
+        if (player.hasPerk(PerkLib.NaturalInstincts))
+            return text + "「自然本能」使此技能没有冷却，但效果持续期间重用不会刷新时间。";
+        return text + "初始冷却 10 回合。";
+    }
+
+    ''' + anchor)
+
+
+def _special_gates(text):
+    # These casts only test the resource on the button. Keep the original
+    # require* check but replace its generic "cost" line after the check.
+    for method, resource, threshold, hint in (
+            ('CursedRiddle', 'Fatigue', 'spellCost(50)', 'riddleHint'),
+            ('greenCovenant', 'Mana', 'spellCostWhite(1250)', 'covenantHint'),
+            ('winterFlash', 'Fatigue', 'spellCost(200)', 'winterFlashHint'),
+            ('Fascinate', 'Fatigue', 'spellCost(30)', 'fascinateHint')):
+        text = re.sub(r'(bd = buttons\.add\("[^"]+",\s*' + method + r')(?:, |\)\.hint\()'
+                      r'(Han\.tr\("[^\n]+?","combat"\))\);(\s*bd\.require' +
+                      resource + r'\(' + re.escape(threshold) + r'(?:, true)?\));',
+                      r'\1);\3.hint(\2 + ' + hint + '(' + threshold + '));', text)
+    text = re.sub(r'(, paralyzingTouch\)\.hint\([^\n]+?\));',
+                  r'\1;\n            if (player.hasStatusEffect(StatusEffects.DarkRitual)) bd.toolTipText += '
+                  r'"\\n黑暗仪式额外消耗 " + Math.round(player.maxHP() * 0.1) + " 点生命值。";', text)
+    text = re.sub(r'(,fireballuuuuu\)\.hint\([^\n]+?\));',
+                  r'\1;\n            bd.toolTipText += "\\n反噬几率 " + (player.hasStatusEffect(StatusEffects.WebSilence) ? 100 : 20) + '
+                  r'"%。反噬时额外增加 10 点疲劳，并承受 10～29 点基础火焰伤害。";', text)
+    anchor = 'public function CursedRiddle():void {'
+    return text.replace(anchor, r'''private function riddleHint(gate:Number):String {
+        var turns:int = Math.max(0, 8 - combat.breathSpecialsCooldown(0) -
+            (player.hasPerk(PerkLib.NaturalInstincts) ? 1 : 0));
+        return "\n需有 " + gate + " 点剩余耐力，施放不增加疲劳。" +
+            (player.fatigueLeft() < gate ? "当前耐力不足。" : "") + "初始冷却 " + turns + " 回合。";
+    }
+
+    private function specialThreshold(gate:Number):String {
+        if (player.hasPerk(PerkLib.BloodMage)) return "\n血法师不受剩余耐力限制。";
+        return "\n需有 " + gate + " 点剩余耐力。" + (player.fatigueLeft() < gate ? "当前耐力不足。" : "");
+    }
+
+    private function winterFlashHint(gate:Number):String {
+        return (monster.cor > 0 ? "当前会攻击对手。" : "注意：当前会治疗对手！") +
+            specialThreshold(gate) + "施放不增加疲劳，扣除 " + Math.min(player.mana, gate) + " 点法力。" +
+            (player.hasStatusEffect(StatusEffects.DarkRitual) ?
+                "黑暗仪式额外消耗 " + Math.round(player.maxHP() * 0.1) + " 点生命值。" : "");
+    }
+
+    private function fascinateHint(gate:Number):String {
+        var text:String = specialThreshold(gate);
+        if (monster.hasStatusEffect(StatusEffects.Shell)) return text + "对手躲在壳中，无法生效。";
+        if (monster is EncapsulationPod || monster.inte == 0) return text + "对手不受影响，疲劳 +1。";
+        var rank:int = player.perkv1(IMutationsLib.BlackHeartIM);
+        var turns:int = 4 - (rank >= 2 ? 1 : 0) - (rank >= 4 ? 1 : 0) -
+            (player.hasPerk(PerkLib.NaturalInstincts) ? 1 : 0);
+        return text + "疲劳 +" + physicalCost(30) + "，初始冷却 " + turns + " 回合。" +
+            (monster.lustVuln == 0 ? "对手免疫欲望伤害，无法生效。" :
+            monster.hasStatusEffect(StatusEffects.Stunned) ? "不会刷新已有的眩晕。" :
+            "使对手眩晕 " + (rank >= 3 ? 2 : 1) + " 回合。");
+    }
+
+    private function covenantHint(gate:Number):String {
+        var rank:int = player.perkv1(IMutationsLib.ElvenSharpEyesIM);
+        var rate:Number = rank >= 4 ? 17.5 : rank >= 3 ? 18.75 : 25;
+        var lust:Number = Math.round(player.maxLust() * 0.05 * (1 + 0.25 * Math.max(0, rank - 2)));
+        return "所受伤害降至 " + rate + "%，每回合承受 " + lust + " 点基础欲望伤害。" +
+            "\n需有 " + gate + " 点法力，施放不扣法力。" + (player.mana < gate ? "当前法力不足。" : "") +
+            "初始冷却 " + (rank >= 4 ? 11 : 12) + " 回合。可在法术菜单解除。";
+    }
+
+    ''' + anchor)
+
+
 def _cooldown_hints(name, text, timers):
     # Only describe the uniform v3 tick path, not hourly timers, separate
     # spell systems, or combat statuses for which v3 never decrements v1.
@@ -660,6 +824,21 @@ def _cooldown_hints(name, text, timers):
                   r'(?: && !player\.hasPerk\(PerkLib\.ChallengingShout\w+\))*\)\s*(?:\{\s*)?bd\.disable\()'
                   r'Han\.tr\([^\n;]+\);', wait, text)
     if name == 'PhysicalSpecials':
+        text = _physical_cost_hints(text)
+        text = _mech_stealth(text)
+        text = re.sub(r'buttons\.add\("Tazer", automataTazer\)\.hint\([^\n;]+;',
+                      '''buttons.add("尾缆电击", automataTazer).hint("用尾部电缆释放电流，造成雷电伤害。" +
+                (monster.monsterIsStunned() ? "不会延长已有的眩晕。" :
+                "使对手眩晕 " + (player.perkv1(IMutationsLib.LivingWeaponIM) >= 4 ? 2 : 1) + " 回合。"));''', text)
+        # Both Sonido buttons reuse Pacisci's English barrier tooltip.
+        # Their cooldowns tick down, but the combat statuses which also
+        # block reuse stay until combat ends. Only EVASION_EVADE counters.
+        for method, attack in [('sonidoPelea', '近战'), ('sonidoPistola', '远程')]:
+            text = re.sub(r'(buttons\.add\("[^"]+", ' + method + r', )[^\n]+;',
+                          r'\1"每场限用一次。普通闪避权重 +45，持续至战斗结束。以普通闪避躲过敌人的攻击时，发动' +
+                          attack + '反击。飞行闪避不触发反击。疲劳 +" + spellCost(40) + "。");', text)
+            old = 'combat.remainingCooldown(StatusEffects.Cooldown' + method[0].upper() + method[1:] + ', bd.text)'
+            text = text.replace(old, 'Han.button(bd.text) + "已生效，本场不能再次使用。"')
         text = re.sub(r'(, archerSidewinder\)\.hint\()[^\n;]+;',
                       r'\1sidewinderHint());', text)
         anchor = 'public function archerSidewinder():void {'
@@ -672,6 +851,7 @@ def _cooldown_hints(name, text, timers):
 
     ''' + anchor)
     elif name == 'MagicSpecials':
+        text = _special_gates(_phasing_hints(text))
         text = re.sub(r'(, Displacement\)\.hint\()[^\n;]+;',
                       r'\1"高速瞬移，闪避额外 +50，持续 6 回合。每场战斗限用一次。");', text)
         text = re.sub(r'(, arigeanFinalityBarrage\)\.hint\()[^\n;]+;',
@@ -692,15 +872,17 @@ def _mindbreaker_hints(text):
     anchor = 'public function mindThrust():void {'
     text = text.replace(anchor, r'''private function mindSkillHint(move:String, gate:Number):String {
         var info:String = "所需剩余耐力：" + gate + " 点。";
-        if (player.fatigueLeft() < gate) return info + "当前耐力不足。";
+        if (player.fatigueLeft() < gate) info += "当前耐力不足。";
         var charge:Number = combat.finalSpellCost(gate, USEFATG_MAGIC_NOBM);
         info += "施放时不增加疲劳，扣除法力 " + Math.min(charge, player.mana) + " 点。";
+        var hasBrain:Boolean = player.hasPerk(PerkLib.MindbreakerBrain1toX);
+        var rank:int = hasBrain ? player.perkv1(PerkLib.MindbreakerBrain1toX) : 0;
         if (move == "mindThrust") {
             if (player.hasStatusEffect(StatusEffects.DarkRitual))
                 info += "黑暗仪式还会消耗 " + Math.round(player.maxHP() * 0.1) + " 点生命。";
-            return "以念力刺穿对手的心智，造成精神伤害。\n" + info;
+            return "以念力刺穿对手的心智，造成精神伤害。" +
+                (hasBrain ? "「摧心魔之脑」使伤害提高 " + (rank + 1) * 50 + "%。" : "") + "\n" + info;
         }
-        var rank:int = player.hasPerk(PerkLib.MindbreakerBrain1toX) ? player.perkv1(PerkLib.MindbreakerBrain1toX) : 0;
         var bonus:int = (rank + 1) / 2;
         if (move == "mindBlast") {
             var turns:int = 2 + (player.hasPerk(PerkLib.PsionicEmpowerment) ? Math.min(5, bonus) : 0);
@@ -1094,6 +1276,22 @@ def _resource_labels(patch):
 
 def _ability(text):
     text = re.sub(r'costs\.push\(Han\.tr\(("[^"\n]*"),"combat"\)', r'costs.push(\1', text)
+    text = text.replace('import classes.StatusEffectType;', 'import classes.StatusEffectType;\nimport classes.StatusEffects;')
+    # -1 is the once-per-battle cooldown used by elemental aspects.
+    # After use the disabled state already explains the limit.
+    text = text.replace('var cd:int = calcCooldown();', '''var cd:int = calcCooldown();
+        if (cd == -1 && currentCooldown != -1) costs.push("每场战斗限用一次");''')
+    # Every AbstractSpell pays for Dark Ritual in useResources. The two
+    # soulskills do so only in doEffect. Toggling off calls neither method
+    # even though createButton still checks the activation requirements.
+    text = text.replace('var costs:/*String*/Array = costDescription();',
+                        r'''var costs:/*String*/Array = costDescription();
+        if (timingType == TIMING_TOGGLE && isActive()) {
+            fullDesc += "\n停用也须满足启用条件，但不会再次消耗资源。";
+        } else if (player.hasStatusEffect(StatusEffects.DarkRitual) &&
+                (this is AbstractSpell || this == CombatAbilities.FingerOfDeath || this == CombatAbilities.SoulDrain)) {
+            costs.push("黑暗仪式额外消耗 " + Math.round(player.maxHP() * 0.1) + " 点生命值");
+        }''')
     text = text.replace('public function fullDescription(target:Monster):String {',
                         _ABILITY_HELPERS + '\n\tpublic function fullDescription(target:Monster):String {')
     text = text.replace('costs.join(", ")', 'costs.map(battleCost).join("，")')
@@ -1682,6 +1880,12 @@ def apply(c, patch, addhan, *, extras=True):
             text = _release_form(text)
         if name == 'Combat':
             text = _tactics(text)
+            text = text.replace('buttons.add("No Limiter", returnToNormalState)',
+                                'buttons.add("恢复限制", returnToNormalState)')
+            text = re.sub(r'(, noLimiterState\)\.hint\([^\n;]+)\);',
+                          r'\1 + "\\n当前可增加 " + Math.round(player.str * 100) / 100 + " 点力量。"'
+                          r' + "徒手命中时，性欲受到 " + Math.max(1, Math.round(player.lib * 0.005))'
+                          r' + " 点基础虚弱。");', text)
         if name == 'PhysicalSpecials':
             text = _impacts(text)
             text = _power_strikes(text)
