@@ -322,6 +322,30 @@ def _travel_hints(c, patch, addhan):
         addhan(path, source)
 
 
+def _scene_descriptions(patch):
+    # These callbacks assemble the text before the parser sees the Chinese
+    # line. Localize the display values, keeping the encounter and body IDs.
+    patch('classes/Scenes/Dungeons/RiverDungeon/MistAngelMR.as',
+          ('+this.short+Han.scene(', '+Han.enemy(this,this.short)+Han.scene('))
+    patch('classes/Scenes/Dungeons/D3/Doppleganger.as',
+          ('+ player.faceDesc() + "."', '+ Han.phrase(player.faceDesc) + "。"'),
+          ('+ Appearance.hipDescription(player) +', '+ Han.phrase(Appearance.hipDescription, player) +'),
+          ('+ player.breastDescript(player.biggestTitRow()) +',
+           '+ Han.phrase(player.breastDescript, player.biggestTitRow()) +'))
+    patch('classes/Scenes/Areas/Bog/LizanRogueScene.as',
+          ('+ player.multiCockDescriptLight() + "."', '+ Han.phrase(player.multiCockDescriptLight) + "插入他的后穴。"'))
+    patch('classes/Scenes/Areas/HighMountains/MinotaurMobScene.as',
+          ('+ Appearance.breastCup(6),', '+ Han.tr(Appearance.breastCup(6)) + "。",'))
+    # Rubi's descriptions are both parser tags and stand-alone responses.
+    patch('classes/Scenes/Places/TelAdre/Rubi.as',
+          ('return Appearance.cockDescription(rubiGetCockType(),',
+           'return Han.phrase(Appearance.cockDescription, rubiGetCockType(),'),
+          ('ret += Appearance.breastCup(flags[kFLAGS.RUBI_BREAST_SIZE]);',
+           'ret += Han.tr(Appearance.breastCup(flags[kFLAGS.RUBI_BREAST_SIZE]));'),
+          ('ret += BreastStore.breastDescript(flags[kFLAGS.RUBI_BREAST_SIZE]);',
+           'ret += Han.phrase(BreastStore.breastDescript, flags[kFLAGS.RUBI_BREAST_SIZE]);'))
+
+
 def _field_items(c, patch):
     # Read the price and key from each purchase, not the merchant's pitch.
     for trader, offers in (
@@ -784,6 +808,9 @@ def _quest_journal(c, patch, addhan):
             for check in ('checkDemonLaboratoryClear', 'checkLethiceStrongholdClear', 'checkSandCaveClear',
                           'checkPhoenixTowerClear', 'checkBeeHiveClear', 'checkTwilightGroveClear',
                           'checkHiddenCaveClear', 'checkHiddenCaveHiddenStageClear', 'checkDenOfDesireClear')),
+          # Each cleared river floor has its own unclaimed branch.
+          ('else outputText(Han.scene("Completed","Questlog"));',
+           'else outputText(Han.scene("Completed","Questlog") + "（待领奖）");'),
           ('flags[kFLAGS.DISCOVERED_BEE_HIVE_DUNGEON] < 3) outputText(Han.scene("In Progress","Questlog"));',
            'flags[kFLAGS.DISCOVERED_BEE_HIVE_DUNGEON] < 3) outputText(Han.scene("In Progress","Questlog") + hiveObjectives());'),
           (r'outputText(Han.scene("\n\n<u><b>River Dungeon Exploration</b></u>","Questlog"));',
@@ -798,7 +825,19 @@ def _quest_journal(c, patch, addhan):
            '''if (flags[kFLAGS.D3_DISCOVERED] == 0 && player.hasKeyItem("Map to the Lethice’s Fortress") >= 0)
                 outputText("。带着「魔后要塞地图」探索「高山」，找到入口后就能从「地点」前往魔后要塞。");
             outputText(Han.scene("\\n\\n<u><b>Side Quests</b></u>\\n","Questlog"));'''),
+          (r'outputText(Han.scene("\n<i><b>Feral Tentacle Beasts Capture:',
+           'if (flags[kFLAGS.GALIA_LVL_UP] < 0.5) outputText(captureObjectives());\n'
+           r'            outputText(Han.scene("\n<i><b>Feral Tentacle Beasts Capture:'),
           ('if (!quest.isKnown)', 'if (quest.journalStatus <= AbstractQuest.STATUS_UNKNOWN)'))
+    patch('classes/Scenes/Places/HeXinDao/AdventurerGuild.as',
+          (', BoardkeeperYangQuestEzekiel1);',
+           ', BoardkeeperYangQuestEzekiel1).hint(flags[kFLAGS.GALIA_LVL_UP] == 0 ? '
+           '"接取活捉委托。野性小恶魔头骨不能代替活捉。" : flags[kFLAGS.GALIA_AFFECTION] == 10 ? '
+           '"点击交付已捕获的野性小恶魔，领取 2 块灵石。" : "击败野性小恶魔后选「捕捉」，再回来交付。");'),
+          (', BoardkeeperYangQuestEzekiel1a);',
+           ', BoardkeeperYangQuestEzekiel1a).hint("这是最后一只。接下来可以选择交给公会或自己留下。");'),
+          (', BoardkeeperYangQuestEzekiel1NoWant);',
+           ', BoardkeeperYangQuestEzekiel1NoWant).hint("交出最后一只野性小恶魔，领取 22 块灵石。");'))
     anchor = 'override public function get description():String {'
     patch('classes/Scenes/Quests/SimpleGuildQuest.as',
           (anchor, Path(__file__).with_name('GuildJournal.asinc').read_text('utf-8') + '\n\t' + anchor +
@@ -974,7 +1013,11 @@ def apply(c, patch, addhan, *, extras=True):
     patch('classes/Scenes/Areas/GlacialRift.as',
           ('String(gemsFound) + Han.scene(" gems! ","Areas/GlacialRift")',
            'String(gemsFound2) + Han.scene(" gems! ","Areas/GlacialRift")'))
+    # createStorage stops at 16, and the other chests may have been
+    # collected first. Show the final capacity, as in the bog and rift.
     patch('classes/Scenes/Areas/Desert.as',
+          (r'outputText(Han.scene("\n\n<b>You now have six storage item slots at camp.</b>","Areas/Desert"));',
+           r'outputText(Han.scene("\n\n<b>You now have six storage item slots at camp.</b>","Areas/Desert") + inventory.itemStorageDirectGet().length + " / 16 格。");'),
           ('"Areas/Desert") + String(gemsFound) + ")"', '"Areas/Desert") + String(gemsFound) + " 颗宝石。"'))
     patch('classes/Scenes/Quests/UrtaQuest.as',
           ('"Quests/UrtaQuest") + damage + ")"', '"Quests/UrtaQuest") + damage + " 点伤害。"'))
@@ -984,6 +1027,7 @@ def apply(c, patch, addhan, *, extras=True):
           ('if (player.hasKeyItem("Key Of Darkness") < 0 || flags[kFLAGS.RIVER_DUNGEON_FLOORS_PROGRESS] <= 7) outputText(',
            'if (player.hasKeyItem("Key Of Darkness") < 0 && flags[kFLAGS.RIVER_DUNGEON_FLOORS_PROGRESS] <= 7) outputText('))
     _labyrinth(patch)
+    _scene_descriptions(patch)
     _field_items(c, patch)
     patch('classes/Scenes/Areas/Forest/WorldTree.as',
           (', AcceptTransform);', ', AcceptTransform).hint("聆听世界树的歌声，身体将向世界树形态转变。可重复选择，实际变化取决于当前形态。");'),
