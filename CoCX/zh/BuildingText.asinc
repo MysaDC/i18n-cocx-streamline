@@ -3,9 +3,19 @@
         return (kept < amount ? "容量不足，实际入库 " : "入库 ") + kept;
     }
 
-    private function constructionStock(name:String, need:int, have:Number):String {
+    public function constructionStock(name:String, need:int, have:Number):String {
         if (need == 0) return "";
-        return name + " " + need + (have < need ? "（缺 " + (need-have) + "）" : "") + "　";
+        return name + " " + need + "（现有 " + Math.floor(have) +
+            (have < need ? "，缺 " + Math.ceil(need - have) : "") + "）　";
+    }
+
+    public function carpentryHint(title:String, nails:int, wood:int, hours:int, required:int):String {
+        var text:String = title + "\n" + constructionStock("钉子", nails, CampStatsAndResources.NailsResc)
+            + constructionStock("木材", wood, CampStatsAndResources.WoodResc);
+        text += "\n" + (hours > 0 ? "耗时 " + hours + " 小时。" : "完工后直接进屋，不推进时间。");
+        if (player.hasKeyItem("Carpenter's Toolbox") < 0)
+            text += "还需木匠工具箱。";
+        return text + fatigueGate(required);
     }
 
     public function constructionShortfall(nails:int, wood:int, stone:int, hp:int = 0, mana:int = 0, shards:int = 0):void {
@@ -33,13 +43,15 @@
     // final fatigue charged by useFatigue after all adjustments.
     private function siteHint(title:String, award:int, nails:int, wood:int, stone:int,
                               base:int, solo:int, pair:int, team:int):String {
-        var count:int = getHelpers().count;
+        var helpers:Object = getHelpers();
+        var count:int = helpers.count;
         var time:int = count >= 2 ? team : count == 1 ? pair : solo;
         var required:int = usedFatigue(base, true);
         var cost:String = constructionStock("钉子", nails, CampStatsAndResources.NailsResc) +
             constructionStock("木材", wood, CampStatsAndResources.WoodResc) +
             constructionStock("石料", stone, CampStatsAndResources.StonesResc);
-        return title + "\n" + cost + "\n耗时 " + time + " 小时，" + fatigueGate(required) +
+        return title + "\n" + cost + "\n" + (count ? helpers.names + "帮忙，" : "独自施工，")
+            + "耗时 " + time + " 小时。" + fatigueGate(required) +
             (award ? "\n完工后计入 " + award + " 点飞升特质点。" : "");
     }
 
