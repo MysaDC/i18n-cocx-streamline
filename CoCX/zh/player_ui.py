@@ -210,10 +210,95 @@ def _recovery_panel(s):
         ''' + s[end:]
 
 
+def _body_panel(s):
+    # Display the threshold in the same units as the player's remaining
+    # cohesion. Camp and combat compare the *lost* portion with >=.
+    s = s.replace('(101 - player.demonificationCorruptionThreshold())',
+                  '(100 - player.demonificationCorruptionThreshold())')
+    s = s.replace('Math.round(player.virilityQ() * 100)', 'StatUtils.percentText(player.virilityQ())')
+    start = s.index('if (flags[kFLAGS.HUNGER_ENABLED] >= 1) bodyStats +=')
+    end = s.index('if (player.lactationQ() > 0)', start)
+    s = s[:start] + r'''if (player.hasCock()) {
+            var volume:Number = player.cumQ();
+            var capacity:Number = player.cumCapacity();
+            bodyStats += Han.tr("<b>Cum Production:</b> ") + formatNumber(Math.round(volume));
+            if (flags[kFLAGS.HUNGER_ENABLED] >= 1 && capacity > 0)
+                bodyStats += " / " + formatNumber(capacity) + Han.tr("mL (") + StatUtils.percentText(volume / capacity) + "）\n";
+            else bodyStats += Han.tr("mL\n");
+        }
+        ''' + s[end:]
+
+    # PlayerEvents updates this counter hourly; the penalty is checked at
+    # 14:00, except when equipped with the LactoBlaster.
+    start = s.index('if (player.statusEffectv2(StatusEffects.Feeder) >= 72)')
+    end = s.index('bodyStats += Han.tr("<b>Pregnancy Speed Multiplier:', start)
+    s = s[:start] + r'''bodyStats += " 小时";
+            if (player.cor <= 20 - player.corruptionTolerance)
+                bodyStats += "（腐化已降低，下个整点失去「喂食者」）";
+            else if (player.statusEffectv2(StatusEffects.Feeder) >= 72)
+                bodyStats += player.weaponRange == weaponsrange.LBLASTR ? "（已装备喷乳枪，免受敏感度惩罚）" :
+                    Han.tr(" (Too long! Sensitivity increasing!)");
+            bodyStats += "\n";
+        }
+        ''' + s[end:]
+    # EventParser.pregnancyProgress: after spending one unit of nutrition,
+    # Diapause adds two advances to the usual base and perk advances.
+    start = s.index('if (player.hasPerk(PerkLib.Diapause))', start)
+    end = s.index('if (player.cocks.length > 0)', start)
+    bonuses = s[s.index('if (player.hasPerk(PerkLib.MaraesGiftFertility))', start):
+                s.index('bodyStats += preg +', start)]
+    s = s[:start] + re.sub(r'\n\s*', '\n        ', bonuses) + r'''if (player.hasPerk(PerkLib.Diapause)) {
+            var supply:Number = flags[kFLAGS.DIAPAUSE_FLUID_STORE];
+            if (!player.isPregnant() && !player.isButtPregnant())
+                bodyStats += "未受孕（有营养储备时 ×" + (preg + 2) + "）";
+            else if (supply <= 0)
+                bodyStats += Han.tr("? (Variable due to Diapause)");
+            else bodyStats += "×" + (preg + 2);
+            bodyStats += "　营养储备：" + supply + "（孕期每小时消耗 1 点）";
+        } else bodyStats += "×" + preg;
+        if (sceneHunter.shortPreg) bodyStats += "　「缩短孕期」已开启，单独缩短孕期，不计入倍率。";
+        bodyStats += "\n";
+        ''' + s[end:]
+
+    # Slime Craving has a longer threshold with metabolic perks, not a
+    # slower counter. A slime gains only half a point on each hour change.
+    s = s.replace('import classes.BodyParts.Tail;', '''import classes.BodyParts.Tail;
+import classes.BodyParts.Arms;
+import classes.BodyParts.LowerBody;
+import classes.BodyParts.RearBody;''')
+    start = s.index('if (player.statusEffectv1(StatusEffects.SlimeCraving) >= 18)')
+    end = s.index('if (bodyStats != "")', start)
+    s = s[:start] + r'''var remaining:Number = delay * 18 - player.statusEffectv1(StatusEffects.SlimeCraving);
+            if (player.rearBody.type != RearBody.METAMORPHIC_GOO || player.arms.type != Arms.GOO || !LowerBody.isGoo(player))
+                bodyStats += "<b>黏液渴求：</b>形态已改变，下个整点解除。\n";
+            else if (remaining <= 0)
+                bodyStats += Han.tr("<b>Slime Craving:</b> Active! You are currently losing strength and speed.  You should find fluids.\n");
+            else {
+                var ticks:int = Math.ceil(remaining * (player.isSlime() ? 2 : 1));
+                var minutesLeft:int = ticks * 60 - time.minutes;
+                bodyStats += Han.tr("<b>Slime Stored:</b> ");
+                if (minutesLeft >= 60) bodyStats += int(minutesLeft / 60) + " 小时";
+                if (minutesLeft % 60) bodyStats += (minutesLeft % 60) + " 分钟";
+                bodyStats += Han.tr(" hours until you start losing strength.\n");
+            }
+        }
+        ''' + s[end:]
+    return s.replace(r'RuinedTownRebuilt.MousetownPopulation + " (" + RuinedTownRebuilt.MouseTownPopCap + Han.tr(")\n")',
+                     r'RuinedTownRebuilt.MousetownPopulation + " / " + RuinedTownRebuilt.MouseTownPopCap + "\n"')
+
+
 def _stats(s):
     s = _perk_names(s)
     s = _super_perks(s)
     s = _recovery_panel(s)
+    s = _body_panel(s)
+    # The cave counts recruitment and completed transformations separately.
+    # Only the latter contributes to Psionic Empowerment.
+    target = r'Mindbreaker.MindBreakerConvertGoal + Han.tr("\n");'
+    s = s.replace(target, target + r'''
+                if (player.hasPerk(PerkLib.PsionicEmpowerment))
+                    campStats += "<b>完成转化：</b>" + Mindbreaker.MindBreakerFullConvert +
+                        " 名（灵能强化：智力倍率 +" + (5 * Mindbreaker.MindBreakerFullConvert) + "%）\n";''')
     # The two "General" buttons open different views. "Clear" also names a
     # lotion; here it reselects every filter instead of turning filtering off.
     s = s.replace('addButton(5, "General", displayStats);', 'addButton(5, "属性总览", displayStats);')
@@ -231,9 +316,29 @@ def _stats(s):
             perks = perks.filter(filterPerks);
             if (!perks.length) outputText("没有符合筛选条件的特质。请更换筛选项，或选择「全部选中」。\n");
         }''')
-    s = s.replace('var primaryStats:Array = [player.strStat,player.touStat,player.speStat,player.intStat,player.wisStat,player.libStat];',
-                  r'''outputText("括号内为基础值加点前后的变化。总值还计入属性倍率、训练和额外加成。\n\n");
-        var primaryStats:Array = [player.strStat,player.touStat,player.speStat,player.intStat,player.wisStat,player.libStat];''')
+    # Match PrimaryStat.value before rounding the result for the sidebar.
+    # The core cap does not cap training; a curse can make the last term negative.
+    first = s.index('var primaryStats:Array', s.index('private function attributeMenu()'))
+    s = s[:first] + r'''outputText("基础值 × 属性倍率 ＋ 训练值 × 训练倍率 ＋ 额外加成。粗体为本次分配的点数。\n\n");
+        ''' + s[first:]
+    first = s.index('if (stat.core.value < stat.core.max)', first)
+    last = s.index('menu();', first)
+    s = s[:first] + r'''var core:Number = Math.min(stat.core.max, stat.core.value + tempStats[i]);
+            var base:String = String(stat.core.value);
+            if (tempStats[i] > 0) base = "(" + base + " + <b>" + tempStats[i] + "</b> → " + core + ")";
+            var bonus:Number = stat.bonus.value;
+            var value:Number = core * stat.mult.value + stat.train.value * stat.trainMultValue + bonus;
+            var total:Number = Math.round(Math.max(stat.min, value));
+            var note:String = "";
+            if (stat == player.touStat && (player.hasPerk(PerkLib.IcyFlesh) || player.hasPerk(PerkLib.HaltedVitals)))
+                note = "（不死状态下体质固定为 1）";
+            if (stat == player.intStat && player.statStore.hasBuff("Atavism"))
+                note = "（返祖期间智力固定为 1）";
+            outputText(base + " × " + StatUtils.percentText(stat.mult.value) + " + " + stat.train.value +
+                " × " + StatUtils.percentText(stat.trainMultValue) + (bonus < 0 ? " − " : " + ") + Math.abs(bonus) +
+                " → " + (note ? "账面值 " : "") + total + note + (core >= stat.core.max ? "（基础值已满）" : "") + "\n");
+        }
+        ''' + s[last:]
     s = s.replace('addButton(13, "Reset", resetAttributes);',
                   'addButton(13, "重置", resetAttributes).hint("撤销本次分配，退回尚未确认的全部属性点。");')
     s = s.replace('addButton(14, "Done", finishAttributes);',
@@ -469,6 +574,19 @@ def _perks(s):
     s = s.replace('addButton(1,"Next",perkDatabase,', 'addButton(1,"下一页",perkDatabase,')
     s = s.replace('addButtonDisabled(0,"Prev");', 'addButtonDisabled(0,"上一页");')
     s = s.replace('addButtonDisabled(1,"Next");', 'addButtonDisabled(1,"下一页");')
+    # The last page can lead to an empty slice. Give it an end-of-list
+    # caption rather than a backwards range (e.g. 151–150 / 150).
+    s = s.replace('displayHeader(Han.tr("All Perks (","perk")',
+                  'displayHeader(!perks.length ? "特质列表已结束（共 " + allPerks.length + " 项）" : Han.tr("All Perks (","perk")')
+    s = s.replace(r'perkName+Han.tr(": \n","perk")+desc+reqs', r'perkName+"：\n"+desc+reqs')
+    s = s.replace('Han.tr(ptype.name(),"perk")+Han.tr("</b>[/font]: ","perk")',
+                  '(pclass ? pclass.displayPerkName : Han.tr(ptype.name(),"perk"))+"</b>[/font]："')
+    # Condensed view previously discarded the rank but kept its effect.
+    title = 'outputText(Han.tr("<b>","perk") + Han.tr(pPerk.name(),"perk") + Han.tr(":</b> ","perk"));'
+    selected = 'var pclass:PerkClass = player.getPerk(pPerk);'
+    s = re.sub(re.escape(title) + r'(\s*try\s*\{\s*)' + re.escape(selected),
+               lambda m: selected + '\n                outputText("<b>" + '
+               '(pclass ? pclass.displayPerkName : Han.tr(pPerk.name(),"perk")) + "：</b>");' + m[1], s)
     s = s.replace('addButton(4, "Soul Fist", toggleSoulFist);',
                   '''addButton(4, "Soul Fist", toggleSoulFist)
                 .hint("开启后，战斗中每回合消耗 " + Math.round(Math.sqrt(player.maxSoulforce() * 0.01)) +
@@ -577,12 +695,8 @@ def _perks(s):
                r'Han.tr(\g<0>,"playerui")', s)
     s = s.replace('"You don\'t possess the knowledge of the required spell ("', '"你还没学会所需法术（"')
     s = s.replace('Han.tr(scItem[1],"playerui") + ")."', 'Han.tr(scItem[1],"playerui") + "）。"')
-    # source.py processes the first line of an output expression, but
-    # continued conditionals and multi-line hints contain untranslated arms.
-    s = re.sub(r'(?m)(^\s*flags\[kFLAGS\.\w+\] == [01] \? .*)',
-               lambda m: lexer.sub(lambda t: 'Han.tr('+t[0]+',"playerui")'
-                                   if t[0].startswith('"') and re.match('"[A-Za-z]', t[0])
-                                   else t[0], m[0]), s)
+    # joined_output has already covered the continued flag conditionals.
+    # Re-wrapping those literals would also translate the "perk" scope key.
     s = re.sub(r'("Sort by [^"]+")', r'Han.tr(\1,"playerui")', s)
     return s
 
@@ -623,6 +737,30 @@ def _descriptions(c, addhan):
                 "。可在妖狐神社供奉宝石升阶。";''' + projected[b:]
             if projected != source:
                 addhan(path, projected)
+
+
+def _ranked_descriptions(patch):
+    # These four classes share the same English placeholder when a menu
+    # requests the description before it has a PerkClass. Keep the actual
+    # IDs and names intact, including those used to load older saves.
+    for name, summary in (
+        ('ELFElvenSpearDancingFlurry', '精灵持矛时能发动额外攻击，习得「精灵战法」还可提高伤害。'),
+        ('SoulDrinkerPerk', '以「吸血之咬」吸血，目标未被咬倒时，六项主要属性的倍率各增加 1 个百分点。'),
+        ('MindBreakerBrain', '强化「心灵穿刺」和「镜像」，提高「熔解心智」可积累的智力加成上限。'),
+        ('OneWithTheForest', '木精灵的集体灵魂越强，你的六项主要属性和绿魔法也就越强。'),
+    ):
+        patch('classes/Perks/' + name + '.as', ('"NOT RELEVANT TEXT"', '"' + summary + '"'))
+    # ElfSistersBonus updates the six buffs in five-point steps. Green
+    # magic uses the separately stored second value, not half of (rank-5).
+    patch('classes/Perks/OneWithTheForest.as',
+          ('import classes.PerkLib;', 'import classes.PerkLib;\nimport classes.Scenes.Places.WoodElves;'),
+          ('+(params.value1 >= 10?', ''' + Math.round(100 * player.buff("Elf Sisters").getValueOfStatBuff("int.mult")) + "%。" +
+                (params.value2 > 0 ? '''),
+          ('Math.round((params.value1-5)*0.5)', '(5 * params.value2)'),
+          ('+params.value1+"";', '+ (WoodElves.ConvertedSisters + WoodElves.ConvertedHerms) + " 名。";'))
+    # MagicSpecials.mindThrust applies a base half-step as well as rank.
+    patch('classes/Perks/MindBreakerBrain.as',
+          (' + params.value1 * 50 + ', ' + (params.value1 + 1) * 50 + '))
 
 
 def _jojo_descriptions(patch):
@@ -731,6 +869,10 @@ def _sidebar(c, addhan):
                   r'''var current:Number = statname == "int" ? player.inte : statname == "tou" ? player.tou : primStat.value;
                     var s:String = "当前：" + Utils.formatNumber(Math.round(current)) + "\n基础：" + ''')
     s = s.replace('s += "Training: "+', 's += "训练："+')
+    s = s.replace('if (statname == "tou" && (player.hasPerk(PerkLib.IcyFlesh)',
+                  r'''if (statname == "int" && player.statStore.hasBuff("Atavism")) {
+                        s += "\n返祖期间智力固定为 1。";
+                    } else if (statname == "tou" && (player.hasPerk(PerkLib.IcyFlesh)''')
     s = s.replace('primStat.core.max+". ";', r'primStat.core.max+"\n";')
     s = s.replace('primStat.train.max+". ";', 'primStat.train.max;')
     s = s.replace('? "Lust: " +', '? "欲望：" +')
@@ -813,6 +955,7 @@ def apply(c, patch, addhan):
            'if (!SuccubusIncubusFeastNotWrongEnemyType()) btnSet.push(false, "无法对大型敌群、构装体、元素或幽魂使用。");'))
     _sidebar(c, addhan)
     _descriptions(c, addhan)
+    _ranked_descriptions(patch)
     _jojo_descriptions(patch)
     _item_tooltips(c, addhan)
     for family, pool in _TRAINING.items():
@@ -882,6 +1025,19 @@ def apply(c, patch, addhan):
           *[('output += game.player.'+v+'.longName;', 'output += Han.tr(game.player.'+v+'.longName,"item");')
             for v in ('upperGarment','lowerGarment')])
     patch("classes/Stats/StatUtils.as",
+          # Fractional bonuses such as Manticore's 0.75% must survive both
+          # the score sheet and the temporary buff list. Round for display
+          # only; never alter the values being applied to a stat.
+          ('public static function explainBuff(stat:String,value:Number):String {',
+           '''public static function percentText(value:Number):String {
+            return Utils.round(value * 100, 4) + "%";
+        }
+        public static function explainBuff(stat:String,value:Number):String {'''),
+          ("if (value > 0) value += 0.001;\n\t\tvar percent:String = signum + Math.floor(value * 100) + '%';",
+           "var percent:String = signum + percentText(value);"),
+          ('if (value >= 0.0 && value < 0.01) continue;', 'if (value == 0) continue;'),
+          *((f"Utils.floor({name} * 100) + '%'", f"percentText({name})") for name in ('value', 'PerkBuff')),
+          *((f"Utils.floor({name}, 1)", f"Utils.round({name}, 4)") for name in ('value', 'PerkBuff')),
           ("return Han.tr(PlainNumberStats[stat])+' '+x;",
            '''if (stat == "def") return "物防 "+x;
             if (stat == "mdef") return "魔防 "+x;

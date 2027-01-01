@@ -24,6 +24,25 @@ def _switch_labels(s):
     return re.sub(r'(Han\.tr\("[^"]+","settings"\))(?=, toggle(?:Flag)?, kFLAGS\.(\w+))', label, s)
 
 
+def _interface_help(s):
+    # These settings share the same ON/OFF literals. Scope each explanation
+    # to its own row; icon/animation switches use 1 for Off, not On.
+    notes = {
+        'buttonIconsDisabled': ('隐藏按钮上的图标。', '按钮有对应图标时，会在文字旁显示。'),
+        'statbarAnimations': ('属性条直接跳到新数值。', '属性条随数值变化平滑增减。'),
+        'hpStatbarPercentage': ('直接显示生命值。', '显示当前生命值占上限的百分比。悬停可查看数值。'),
+        'lustStatbarPercentage': ('直接显示欲望值。', '显示当前欲望值占上限的百分比，不扣除欲望下限。悬停可查看数值。'),
+        'wrathStatbarPercentage': ('直接显示怒气值。', '显示当前怒气值占上限的百分比。查看敌人的怒气仍需「感知怒气」。'),
+    }
+    for key, (off, on) in notes.items():
+        start = s.index(f'settings, "{key}"')
+        end = s.index('\n\n', start)
+        row = s[start:end].replace('<b>OFF</b>', '<b>关</b>　' + off)
+        row = row.replace('<b>ON</b>', '<b>开</b>　' + on)
+        s = s[:start] + row + s[end:]
+    return s
+
+
 def _gameplay(s, *, extras):
     # Pure keeps the original input field. Only extras accepts centimetres
     # at creation time; both editions convert measurements during play.
@@ -35,7 +54,15 @@ def _gameplay(s, *, extras):
     rules = ("读取栏位时，主难度、次要属性和强敌生命以该存档为准。" if extras else
              "读取栏位时，主难度、次要属性和强敌生命会套用全局设置。")
     s = s.replace('player.displayFinalGameDifficulty();',
-                  'player.displayFinalGameDifficulty();\n\t\t\toutputText("\\n' + rules + '\\n\\n");')
+                  'player.displayFinalGameDifficulty();\n\t\t\toutputText("\\n' + rules + '");')
+    # Show thresholds including perks and equipment only under the actual
+    # setting, not in the hover preview of a different difficulty.
+    anchor = 'if (flags[kFLAGS.HUNGER_ENABLED] < 0.5) {'
+    s = s.replace(anchor,
+                  r'''outputText("本角色的安全怒气上限：施法 " + player.maxSafeWrathSpellcasting() +
+                "，魔法魂技 " + player.maxSafeWrathMagicalAbilities() +
+                "。超过对应上限时，该类技能暂时不可用。\n\n");
+            ''' + anchor)
     # Holidays bypasses date checks in perpetual mode. Nieve still checks
     # the month directly; a shortened year does not remove every day test.
     date_check = r'outputText(Han.tr("\nDay of the month event requirements'
@@ -65,6 +92,10 @@ def _gameplay(s, *, extras):
                                     f'Han.tr("Primary:{index}","settings")')
             action = f', chooseDifficulty{tier}, {index})'
             page = page.replace(action + ';', action + '.hint(' + effects[index] + '.replace(/^\\s+/, ""));')
+        # Disabled options still receive hover events. Keep the active
+        # bracket comparable with the other choices without enabling it.
+        page = re.sub(r'(addButtonDisabled\((\d+), [^\n]+?, )"Currently choosen option\."\);',
+                      lambda m: m[1] + r'"当前选项。\n" + ' + effects[int(m[2])] + r'.replace(/^\s+/, ""));', page)
         s = s[:start] + page + s[end:]
     s = s.replace('toggleXPBankingOn : toggleXPBankingOff);',
                   '''toggleXPBankingOn : toggleXPBankingOff).hint(flags[kFLAGS.EXP_BANKING] > 0 ?
@@ -82,9 +113,19 @@ def _gameplay(s, *, extras):
     s = s.replace('addButton(5, Han.tr("Gameplay(2)","settings"), settingsScreenGameSettings2);',
                   '''addButton(5, Han.tr("Gameplay(2)","settings"), settingsScreenGameSettings2)
                 .hint("切换调试、恶搞、降低择偶标准、只增不减和永久节日模式，也可以分别选择力量、速度、智慧和智力的攻击加成算法。");''')
+    s = s.replace(', settingsScreenInterfaceSettings);',
+                  ', settingsScreenInterfaceSettings).hint("调整字号、背景、角色预览、立绘、计量单位和双方属性条。天使阵营的开关也在这里。");')
+    s = s.replace(', sceneHunter_inst.settingsPage);',
+                  ', sceneHunter_inst.settingsPage).hint("选择场景分支，查看判定条件，或调整模拟战、孕期和婚姻选项。");')
+    s = s.replace(', resetControls);', ', resetControls).hint("确认后将所有操作恢复为默认键位。");')
+    s = s.replace(', clearControls);', ', clearControls).hint("确认后解除全部绑定，包括快速存读档。可用鼠标重新设置。");')
     s = s.replace('addButton(4, Han.tr("Controls","settings"), displayControls);',
                   '''addButton(4, Han.tr("Controls","settings"), displayControls)
                 .hint("每项操作可设两个快捷键，任选其一即可。主菜单的「游戏指南」列出当前键位。");''')
+    s = s.replace(', kFLAGS.LOW_STANDARDS_FOR_ALL, settingsScreenGameSettings2);',
+                  ', kFLAGS.LOW_STANDARDS_FOR_ALL, settingsScreenGameSettings2).hint("只放宽对体型的要求，不改变性别偏好和身体部位要求。");')
+    s = s.replace(', kFLAGS.HYPER_HAPPY, settingsScreenGameSettings2);',
+                  ', kFLAGS.HYPER_HAPPY, settingsScreenGameSettings2).hint("减少变异引起的性征缩小。主动使用缩小膏或鹰嘴豆泥仍然有效。");')
     s = s.replace('Han.tr("Toggle Debug","settings"), toggleDebug)',
                   'Han.tr("Toggle Debug","settings") + (debug ? "·开" : "·关"), toggleDebug)')
     s = s.replace('addButtonDisabled(10, Han.tr("Easier Mode","settings"), "Diffulty setting is too high to allow toggle easy mode.");',
@@ -94,6 +135,11 @@ def _gameplay(s, *, extras):
     s = s.replace('Han.tr("Worms","settings"), toggleWormsMenu)',
                   '''Han.tr("Worms","settings") + (player.hasStatusEffect(StatusEffects.WormsOff) ?
                 "·关" : player.hasStatusEffect(StatusEffects.WormsHalf) ? "·减半" : "·开"), toggleWormsMenu)''')
+    for args, note in [('true, false', '恢复山地蠕虫群和寄生地狱犬的正常遭遇权重。'),
+                       ('true, true', '蠕虫群和寄生地狱犬的遭遇权重各减半，仍有被寄生的风险。'),
+                       ('false, false', '不再随机遇到山地蠕虫群和寄生地狱犬。已有的寄生不会消失。')]:
+        action = f', setWorms, {args})'
+        s = s.replace(action + ';', action + f'.hint("{note}");')
     s = s.replace('Han.tr("Mindbreaker","settings"), toggleMindbreaker,',
                   '''Han.tr("Mindbreaker","settings") + (Mindbreaker.MindBreakerQuest ==
                 Mindbreaker.QUEST_STAGE_MBOFF ? "·关" : "·开"), toggleMindbreaker,''')
@@ -159,7 +205,7 @@ def apply(c, patch, addhan, *, extras=True):
     s = re.sub(r'\.hint\(("[^"\\\n]+")\)', r'.hint(Han.tr(\1,"settings"))', s)
     s = s.replace('flags[kFLAGS.EXP_BANKING] > 0 ? "Exp Banking (On)" : "Exp Banking (Off)"',
                   'flags[kFLAGS.EXP_BANKING] > 0 ? "开启经验储存" : "关闭经验储存"')
-    addhan(p, _gameplay(s, extras=extras))
+    addhan(p, _gameplay(_interface_help(s), extras=extras))
 
     p = c / 'classes/SceneHunter.as'
     s = p.read_text(encoding='utf-8-sig')
@@ -232,6 +278,6 @@ def apply(c, patch, addhan, *, extras=True):
     addhan(p, s)
     p = c / 'classes/InputManager.as'
     s = re.sub(r'(?m)^(\s*)_mainText\.htmlText = .*Hit the key that you want to bind.*?;$',
-               r'\1_mainText.htmlText = "<b>正在设置「" + BindingPane.actionTitle(funcName) + "」的" + (isPrimary ? "主键" : "备用键") + "。请按一个键。</b>\\n只记录第一个按键。Esc 也会被绑定，不能用来取消。";',
+               r'\1_mainText.htmlText = BindingPane.bindingPrompt(_controlMethods[funcName], isPrimary);',
                p.read_text(encoding='utf-8-sig'))
     addhan(p, s)

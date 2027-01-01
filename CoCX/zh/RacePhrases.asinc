@@ -67,6 +67,13 @@
     }
 
     private static function scoreValue(slot:int, value:*):String {
+        // These tests compare the whole BodyMaterial.color string, not
+        // either channel. "white and black" does not match "black and white".
+        if (slot == SLOT_FUR_COLORS || slot == SLOT_CHITIN_COLORS || slot == SLOT_SCALE_COLORS) {
+            var pair:Array = String(value).split(" and ");
+            if (pair.length == 2) return "主色" + Han.swatch(pair[0]) + "、副色" + Han.swatch(pair[1]);
+            return Han.swatch(pair[0]) + "（单色）";
+        }
         if (slot >= 0 && Slots[slot].id.indexOf("_COLOR") >= 0) return Han.swatch(String(value));
         var part:EnumValue = scorePart(slot, value);
         if (part) return part.id == "NONE" ? "无" : bodyPartTitle(part);

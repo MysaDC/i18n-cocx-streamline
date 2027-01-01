@@ -468,6 +468,19 @@ def apply(c, patch, addhan, *, extras=True):
     _cabin_supplies(c, addhan)
     _garden_services(c, addhan)
     _wedding_choices(patch)
+    # Clara inherits the same method from Creature. The unqualified
+    # reference prints a Function object; the attack describes the player.
+    patch('classes/Scenes/NPCs/Clara.as',
+          (' + multiCockDescriptLight + ', ' + Han.phrase(player.multiCockDescriptLight) + '))
+    # Each has a hit printed separately and others whose opening
+    # parenthesis is part of the preceding sentence in the scene table.
+    for scene, opening in (('Sophie', '('), ('Alvina', ' (')):
+        patch(f'classes/Scenes/NPCs/{scene}.as',
+              (f'outputText("{opening}" + damage', 'outputText("（伤害：" + damage'),
+              (r'+ damage + ")\n', r'+ damage + "）\n'))
+    patch('classes/Scenes/NPCs/Zenji.as',
+          ('"<b>([font-damage]" + damage + "[/font])</b>"',
+           '"<b>[font-damage]" + damage + "[/font]</b> 点"'))
     patch('classes/Scenes/FollowerInteractions.as',
           ('simpleChoices("Fix Him",',
            r'''outputText("\n\n答应帮忙：腐化值 −5。交出纯净蜂蜜后，Jojo 会离开营地。\n赶走 Amily：腐化值 +10。");
@@ -551,7 +564,7 @@ def apply(c, patch, addhan, *, extras=True):
            'if (x >= 0 && player.cocks[x].cockLength >= 7) outputText(" She soon reaches'),
           (r'outputText(".\n\n");', r'outputText("\n\n");'),
           ('if (player.cocks.length > 1) outputText("s");', ''),
-          ('(player.inRut ? "and your " : "")', '(player.inRut ? "，也平息了你自己" : "")'),
+          ('(player.inRut ? "and your " : "")', '(player.inRut ? "和你自己" : "")'),
           (r'(mooning ? "night" : "day") + ".\n\n"', r'(mooning ? "night" : "day") + "的第一道命令。\n\n"'),
           ('enclosure. "+ LunaTotalKidsNum +" little heads perk up,',
            r'''enclosure. ");
@@ -646,6 +659,17 @@ def apply(c, patch, addhan, *, extras=True):
     end = text.index('addButton(3, "LustyFuck",', start)
     text = text[:start] + '''var lustyReject:String = "需要尺寸值至少为 40、低于 200 的阴茎。还需满足一项：性欲至少 80、最低欲望至少 50，或持有催情饮剂。";
             ''' + text[end:]
+    # The original x1 repeats the first match for all four rewards. Only
+    # the narrative needs the second, third and fourth eligible indices.
+    # findCockWithType returns -1 for missing ranks; parser tags start at 1.
+    scene = text.index('private function fuckKihaWithATentacle():void')
+    first = text.index('if (x1[4] <= 0) sceneHunter.print(', scene)
+    last = text.index('//{conclusion}', first)
+    narrative = text[first:last].replace('x1[', 'shownTentacles[')
+    text = text[:first] + '''var shownTentacles:Array = [0, x1[1]];
+        for (var rank:int = 2; rank <= 4; ++rank)
+            shownTentacles[rank] = player.findCockWithType(CockTypesEnum.TENTACLE, rank, 18, -1, "length") + 1;
+        ''' + narrative + text[last:]
     addhan(p, text)
     patch('classes/Scenes/NPCs/KihaFollower.as',
           # The gift stores 1 for panties and 2 for the loincloth.
@@ -829,6 +853,10 @@ public function jojoFollowerMeditate(doClear:Boolean = true):void {'''),
     # Below four, timeChange increments the same counter twice per hour
     # for purified Marble. Nursing and the milking stall reset it together.
     patch('classes/Scenes/NPCs/MarbleScene.as',
+          # Both versions of the make-believe adventure are text only.
+          # The same story can also roll when all the children are boys.
+          ('if(flags[kFLAGS.MARBLE_KIDS] == 1 && flags[kFLAGS.MARBLE_BOYS] == 1)',
+           'if(flags[kFLAGS.MARBLE_BOYS] > 0 && flags[kFLAGS.MARBLE_BOYS] == flags[kFLAGS.MARBLE_KIDS])'),
           (', marblePurification.marbleFamilyGo);', ', marblePurification.marbleFamilyGo)' + trip + ';'),
           (', marblePurification.nursingFromPureMarble);',
            ''', marblePurification.nursingFromPureMarble)

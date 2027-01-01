@@ -75,6 +75,7 @@ _V3_TAGS = {
  '[cock1 head]':'[cockhead 1]', '[cock2 head]':'[cockhead 2]',
  '[enemy]':'[themonster]', '[enemy his]':'[monster his]', '[enemy him]':'[monster him]',
  '[hip]':'[hips]', '[breast]':'[breasts]', '[tits]':'[breasts]', '[sir]':'[master]',
+ '[pussydesc]':'[vagina]',
  '[player armor]':'[armor]', '[player.feet]':'[feet]', '[furcolor]':'[fur color]',
  '[skincolor]':'[skin.color]', '[player.skin.coat.color]':'[color]',
  '[body]':'身体', '[fingers]':'手指', '[hand]':'手', '[puppy]':'小狗', '[beak]':'鸟喙',
@@ -116,6 +117,21 @@ def checks(t):
   else:attrs.append((len(frames),key))
  return frames,sorted(attrs)
 def scene_checks(t):
+ # Sand Trap already checks the condition in AS3. Drop only the extra
+ # closing bracket, not the one finishing the previous numbered tag.
+ if t.startswith('It grins up at you shyly and, with its final hand, cups your [balls]. ]'):
+  t=t.replace('[balls]. ]', '[balls]. ', 1)
+ if t.startswith('], picking up a warm smooth rhythm as it gently cups your [balls] with its free hand.]'):
+  t=t.replace('free hand.]', 'free hand.', 1)
+ # The parser splits alternatives only at a bar. Kiha's second branch
+ # continues on the other side of an interpolated description.
+ if (t.startswith('[if (isTaur = true) "throwing your hooves onto the rock,') or
+     '[if (hasCock = true) "across your pre-greased prostate.' in t):
+  t=t.replace('" else "', '|', 1)
+ if t.startswith('"<i>Really? Well I guess I should congratulate you on your new family,'):
+  t=t.replace('not really a new family,<i>"', 'not really a new family,</i>"')
+ if t.startswith('"<i>Huh? Just \'okay\'?</i>" she asks. "</i>You don\'t care?'):
+  t=t.replace('she asks. "</i>', 'she asks. "<i>', 1)
  # Two v3 AS3 strings contain story-XML markup. The scene parser accepts
  # bracket conditions; the isolated closing tag in Celess has no opener.
  if t=='surprises you.</if>':
@@ -308,6 +324,10 @@ def scene_checks(t):
   t=t.replace("[arian ey]'ll] react.", "[arian ey]'ll react.")
  if t.startswith('"<i>Not like that, [player].</i>" [arian ey]'):
   t=t.replace('[player]', '[name]')
+ # [arian eir] follows Arian's gender, not Boon's. The Chinese uses it
+ # for Arian's face in the narration immediately after the quotation.
+ if t.startswith('Arian shudders at your touch.') and 'ask Boon for one of [arian eir].' in t:
+  t=t.replace('ask Boon for one of [arian eir].', 'borrow one from Boon.').replace('Arian blushes.', '[arian eir] face reddens.')
  if t.startswith('Yesssss…Right there.</i>" Arian wriggles,'):
   t='<i>'+t
  if t.startswith('You flick her clit, running a finger along her lower lips. Arian flinches,'):
@@ -402,9 +422,11 @@ def scene_checks(t):
   t=t[:-4]
  if t.startswith('"We need someplace quiet and private.') and "doctor's...</i>" in t:
   t='<i>'+t
- # Isabella passes y = x + 1, an ordinal, not a capacity.
+ # Isabella and Sheila pass x + 1, an ordinal, not a capacity.
  if t=='pulls your small [cockFit' or t.endswith('around your prick, obviously enjoying the [cockFit'):
   t=t.replace('[cockFit','[cock')
+ if t.endswith('oozing back against your [cockheadFit'):
+  t=t.removesuffix('Fit')
  if t=='"<i>Bad <SMACK>' or t.startswith('! <CRACK> Learn <SLAP> your <SWAT> lesson!'):
   t=re.sub(r'<(?:SMACK|SLAP|CRACK|SWAT)>','',t)
  if t.startswith('<i>"EXACTLY!"</i> she screams. Behind you, the bill-hook'):

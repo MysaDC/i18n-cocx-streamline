@@ -1,3 +1,17 @@
+    private function captureObjectives():String {
+        var progress:Number = flags[kFLAGS.GALIA_LVL_UP];
+        if (progress == 0) {
+            if (player.statusEffectv2(StatusEffects.AdventureGuildQuests2) < 2)
+                return "。先完成冒险者公会的第一阶「野性小恶魔」猎杀委托。";
+            return "。找 Yang 选择「委托 → 活捉野性小恶魔」。";
+        }
+        if (flags[kFLAGS.GALIA_AFFECTION] == 10) {
+            if (progress >= 0.44) return "。最后一只已捕获。回公会找 Yang，决定是否交出它。";
+            return "。已捕获一只。回公会找 Yang 交付，可得 2 块灵石。";
+        }
+        return "。在野外击败野性小恶魔，战后选择「捕捉」。每次只能带回一只。";
+    }
+
     private function sandCaveObjectives():String {
         var goals:Array = [];
         if (flags[kFLAGS.SAND_WITCHES_FRIENDLY] <= 0 && flags[kFLAGS.SAND_WITCHES_COWED] <= 0)

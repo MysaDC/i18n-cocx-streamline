@@ -8,8 +8,105 @@ def tamed_names(s):
                   r'\1Han.enemy(this, \2)', s)
 
 
+def _tamed_slots(s):
+    # Occupied slots control admission. Working Together counts individuals,
+    # including reserves and the extra members of groups 1–12.
+    menu = 'public function accessTamedWinionsMainMenu(page:int = 1):void {'
+    summary = r'''private function tamedHeadcount():String {
+            var text:String = "主力栏 " + currentTamedMonstersCount() + " / " + currentTamingCap()
+                + "　后备栏 " + currentTamedMonstersCount2() + " / " + currentTamingCap2()
+                + "　合计 " + currentTamedMonstersIncludingGroupsCount() + " 只";
+            if (player.hasStatusEffect(StatusEffects.TamedMonster19) || player.hasStatusEffect(StatusEffects.TamedMonster20))
+                text += "\n旧存档中的 19、20 号位计入总数，但不能手动指挥。";
+            return text;
+        }
+
+        '''
+    s = s.replace(menu, summary + menu)
+    opening = r'outputText("Check on your tamed monsters.\n\n");'
+    s = s.replace(opening, opening + r'''
+            outputText(tamedHeadcount() + "\n放生按钮：" + (page == 1 ? "主力 1～10 号" : page == 2 ? "主力 11～18 号" : "后备 A1～A9") + "\n");
+            if (player.hasStatusEffect(StatusEffects.TamedMonster17) || player.hasStatusEffect(StatusEffects.TamedMonster18))
+                outputText("17、18 号可以出战，但伤害计算不计入它们的力量和智力。\n");''')
+    # Combat reads the weapon value directly, then scales strength and
+    # intelligence. Only groups 1–10 receive the extra 1.5 multiplier.
+    s = re.sub(r'Math\.round\((player\.statusEffectv1\(StatusEffects\.TamedMonster\d\d\))\*monsterBaseStatsMultiplier\(\d*\)\)',
+               r'\1', s)
+    s = re.sub(r'(player\.statusEffectv[123]\(StatusEffects\.TamedMonster(0[789]|10)[ab]\)\*monsterBaseStatsMultiplier)\(\)',
+               lambda m: m[1] + '(' + str(int(m[2])) + ')', s)
+    for slot in range(8, 13):
+        name = f'Han.enemy(this, flags[kFLAGS.TAMED_{slot:02}_NAME])'
+        count = f'player.statusEffectv4(StatusEffects.TamedMonster{slot:02})'
+        s = s.replace(name + r' + "\n(Atk: "',
+                      name + f' + ({count} > 0 ? "（" + ({count}+1) + "只）" : "")' + r' + "\n(Atk: "')
+
+    s = s.replace('if (playerAlreadyHaveAnyTamedMonster()) tamingAttempt2(1);',
+                  r'''if (playerAlreadyHaveAnyTamedMonster()) {
+                outputText(tamedHeadcount() + "\n\n驯服[themonster]？你的智慧判定值必须高于对方。优先填入主力空栏，满后转入后备。");
+                if (retrycount > 0) outputText("\n重试加成：随机提高你的判定值、降低对方的判定值各 " + retrycount + " 次。");
+                outputText("\n选择「放生」会先清空整栏，再立即尝试驯服。即使失败，放走的驯兽也不会回来。");
+                if (player.hasPerk(PerkLib.ThatsEnoughApes)) outputText("\n后备页没有「放弃驯服」按钮。要取消，请先切回主力页。");
+                tamingAttempt2(1);
+            }''')
+    # Each successful branch sets the saved name before marking the slot.
+
+    def assigned(m):
+        label = '后备 A' + m[1][1] if m[1].startswith('A') else '主力 ' + str(int(m[1]))
+        return m[0] + f'\n\t\t\t\t\toutputText("已编入{label} 号位。");'
+    s = re.sub(r'flags\[kFLAGS\.TAMED_(\d\d|A\d)_NAME\] = monster\.short;[^{}]*?onlyOneTamingAtTime = true;',
+               assigned, s)
+
+    # A transfer retains just the name, so it cannot be undone. Show the
+    # actual source, destination and group leader before committing a slot.
+    s = s.replace('public function moveTamedMonsters2(page:Number, tameMonA:Number):void {',
+                  r'''public function moveTamedMonsters2(page:Number, tameMonA:Number):void {
+            outputText("\n主力 " + tameMonA + " 号 → 请选择空的后备栏位。");
+            if (!player.hasPerk(PerkLib.MoreApes))
+                outputText("\n尚未解锁后备容量。移入 A1、A2 仍占用驯服名额，且无法从放生菜单选中。");''')
+    s = s.replace('outputText("You succeed to move monster to selected reserve roster slot.");',
+                  'outputText("主力 " + tameMonB + " 号 → 后备 A" + tameMonA + "：" + "You succeed to move monster to selected reserve roster slot.");')
+    s = s.replace('outputText("You succeed to add monster to form/expand group of monsters.");',
+                  'outputText("第 " + tameMonA + " 组：" + "You succeed to add monster to form/expand group of monsters.");')
+    s = s.replace(r'outputText("Which one tamed monsters you decide to group up?\n\n");',
+                  r'''outputText("Which one tamed monsters you decide to group up?\n\n");
+            outputText("可编 " + Math.min(12, currentGroupCountCap()) + " 组，每组最多 " + currentGroupSizeCap() + " 只（含领队）。\n");
+            if (currentGroupCountCap() > 10) outputText("第 11、12 组可追加攻击，但没有前 10 组的属性倍率加成。\n");''')
+
+    def slot_hint(m):
+        key = m['slot']
+        name = f'Han.enemy(this, flags[kFLAGS.TAMED_{key}_NAME])'
+        leader = f'flags[kFLAGS.TAMED_{m["leader"]}_NAME]'
+        return m['before'] + name + f' + "：" + ({leader} == flags[kFLAGS.TAMED_{key}_NAME] ? ' + m['hint'] + ' : "与领队不同种，无法合并。")'
+    s = re.sub(r'(?P<before>curry\(groupUpTamedMonsters3, \d+, \d+, flags\[kFLAGS\.TAMED_(?P<leader>\d\d)_NAME\], '
+               r'flags\[kFLAGS\.TAMED_(?P<slot>\d\d|A\d)_NAME\]\)[^;\n]+, )(?P<hint>"Add to Group [^"]+")',
+               slot_hint, s)
+
+    def destination(m):
+        slot = m[1]
+        return (f'(player.hasStatusEffect(StatusEffects.TamedMonster5{slot}) ? '
+                f'"后备 A{slot} 已有" + Han.enemy(this, flags[kFLAGS.TAMED_A{slot}_NAME]) + "，无法移入。" : ' + m[0] + ')')
+    s = re.sub(r'"Move monster to slot A(\d)\."', destination, s)
+    s = re.sub(r'"-(\d+)-"(?=,\s*curry\((?:moveTamedMonsters2|groupUpTamedMonsters3),)', r'"\1号"', s)
+
+    def named(m):
+        slot = m['slot']
+        key = slot if slot.startswith('A') else slot.zfill(2)
+        name = f'Han.enemy(this, flags[kFLAGS.TAMED_{key}_NAME])'
+        return name + ' + "：" + ' + m[0]
+    s = re.sub(r'"(?:Release Monster No\.|Move monster from slot |Add monster to No\.)(?P<slot>A?\d+)(?:\.| tamed group\.)?"',
+               named, s)
+    return s
+
+
 def winion_text(s):
-    s = tamed_names(s)
+    s = _tamed_slots(tamed_names(s))
+    # Old saves can still switch the poison setting. The dispatch cost
+    # checks it even though the upgrade is no longer sold in this menu.
+    s = s.replace('var poison:String = "Inactive (not yet upgraded)";', 'var poison:String = "";')
+    s = s.replace('poison = "Active";', 'poison = "已开启，派遣时额外消耗法力，本版不附加毒伤";')
+    s = s.replace('poison = "Inactive";', 'poison = "已关闭";')
+    s = s.replace(r'//outputText("\n-Poisoned Weaponry ("+poison+")");',
+                  r'if (poison) outputText("\n·淬毒武装（" + poison + "）");')
     roster, separator, rest = s.partition('public function tamingAttempt():void')
     roster = roster.replace('" ("', '"（"').replace('", "', '"，"')
     roster = roster.replace(r'")\n"', r'"）\n"').replace('+ ")");', '+ "）");')
@@ -24,8 +121,14 @@ def winion_text(s):
                group_page, s)
     s = re.sub(r'(addButton\(\d+, )"Next"(?=, (?:groupUpTamedMonsters|tamingAttempt2|moveTamedMonsters|accessTamedWinionsMainMenu),)',
                r'\1"下一页"', s)
-    s = re.sub(r'("Group \d+: "\+)\(player.statusEffectv4\((StatusEffects\.TamedMonster\d+)\)\+1\)',
-               r'\1(player.hasStatusEffect(\2) ? player.statusEffectv4(\2)+1 : 0)', s)
+
+    def group_size(m):
+        effect = m[2]
+        name = f'Han.enemy(this, flags[kFLAGS.TAMED_{m[3]}_NAME])'
+        return (m[1] + f'(player.hasStatusEffect({effect}) ? {name} + "　" + '
+                f'(player.statusEffectv4({effect}) + 1) : "空　0")')
+    s = re.sub(r'("Group \d+: "\+)\(player\.statusEffectv4\((StatusEffects\.TamedMonster(\d+))\)\+1\)',
+               group_size, s)
     s = s.replace('addButtonIfTrue(0, "None", curry(selectGigachadElement, 0)',
                   'addButtonIfTrue(0, "无属性", curry(selectGigachadElement, 0)')
     # The fallback for a shortfall in soulforce is mana, even without Soulless.

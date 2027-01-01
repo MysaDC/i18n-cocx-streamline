@@ -99,6 +99,22 @@ def _changes(c, addhan):
         text = text.replace('Utils.num2Text(tailCount) + "!"', 'tailCount + " 条！"')
         text = re.sub(r'\b(?:Utils\.)?num2Text\((newTails|tailCount|player\.tailCount|player\.balls|player\.bRows\(\) \+ 1|player\.totalNipples\(\))\)',
                       r'String(\1)', text)
+        if path.stem == 'CockTransformations':
+            # Barometz builds a five-part description but never outputs it.
+            # The item clears the old parts first; metamorphosis may instead
+            # run into createCock's limit. Only report what actually grew.
+            place = text.index('player.createCock(12, 1.6, CockTypesEnum.BAROMETZ);')
+            end = text.index('transformations.UnlockCocks();', place)
+            text = (text[:place] + 'var before:int = player.cockTotal();\n                    ' +
+                    text[place:end] + r'''if (doOutput) {
+                        var added:int = player.cockTotal() - before;
+                        if (added == 5) outputText(desc);
+                        else if (added == 0) outputText("[pg]已达到 10 根的上限，这次化形没能长出新的部位。");
+                        else outputText("[pg]你长出了 1 根植物羊阴茎" +
+                            (added > 1 ? "和 " + (added - 1) + " 根触手" : "") +
+                            "。数量已达到 10 根的上限。");
+                    }
+                    ''' + text[end:])
         if path.stem == 'TailTransformations':
             # Fox, cinder fox and world tree share the same split/merge
             # phrases. The standalone dictionary entry for "both" is 两者.

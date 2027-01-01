@@ -109,6 +109,17 @@ public final class Han {
    if (!details && raw.indexOf(monsterPrefix)==0)
        return "敌人数据不完整：" + monsterIssues(raw.substr(monsterPrefix.length));
    var first:String = raw.split("\n")[0].replace(/^\s+|\s+$/g, "");
+   // EvalCompiler puts the expression on line one and its diagnosis
+   // on line two. The part after ": " is the unparsed input, not a key.
+   if (first.indexOf("In expr:") == 0) {
+     var cause:String = raw.substring(raw.indexOf("\n") + 1).split(": ")[0];
+     var expected:Array = /^Operator or (.+?)\s*expected$/.exec(cause);
+     var issue:* = lookup("~@alerts:" + (expected ? "Operator or" : cause));
+     if (issue is String) {
+       var explanation:String = expected ? String(issue) + "「" + literal(expected[1]) + "」。" : String(issue);
+       return explanation + "\n原文：" + literal(raw);
+     }
+   }
    var state:Array = /^Error (saving|loading) (ss\.[^:\s]+):/.exec(first);
    if (state) {
      var title:* = lookup("~@alerts:" + state[2]);
@@ -407,6 +418,16 @@ public final class Han {
    return text.replace(/(湿润|滑腻|干涩|紧致|松弛|宽松)的(?=(湿润|滑腻|干涩|紧致|松弛|宽松)的)/g,"$1")
               .replace(/的(?=(?:湿润|滑腻|干涩|紧致|松弛|十分松弛|敞开|大张|宽松|被撑开|流着黏液|淌着黏液|穿了孔)的)/g,"、");
  }
+ // faceDesc supplies a sentence on the appearance sheet, but a modifier
+ // inside a story. Its first two variants assemble beard clauses at runtime.
+ public static function storyFace(p:Player,withNoun:Boolean=true):String {
+   var adj:String;
+   if (p.femininity < 20) {
+     adj = p.femininity < 10 ? "下巴方正、棱角分明" : "粗犷英俊";
+     if (p.facePart.hasBeard()) adj += "、蓄着胡须";
+   } else adj = tr(p.faceDesc(),"body");
+   return adj + (withNoun ? "的脸庞" : "");
+ }
  // On the sheet the description precedes a predicate, rather than a noun.
  public static function profilePart(text:String,part:String):String {
    if (text.substr(-part.length)!=part) return text;
@@ -448,9 +469,11 @@ public final class Han {
  }
  // Some scenes append a plural ending or final punctuation in a separate call.
  public static function ending(s:String,previous:String):String {
-   if(!s || s.length>10 || !/^(?:s|es|ren|[.!?])\s*$/.test(s))return s;
+   if(!s || s.length>10 || !/^(?:s|es|ren|\.{3,}|[.!?,;])\s*$/.test(s))return s;
    if(!previous || !/[\u3400-\u9fff]/.test(previous.substr(-56)))return s;
-   return s.replace(/^(?:ren|es|s)/,"").replace(".","。").replace("!","！").replace("?","？");
+   return s.replace(/^(?:ren|es|s)/,"").replace(/\.{3,}/,"……")
+           .replace(".","。").replace("!","！").replace("?","？")
+           .replace(",","，").replace(";","；").replace(/[ \t]+$/,"");
  }
  public static function enemy(who:Object,s:String):String {
     if(!s)return s;
@@ -508,6 +531,10 @@ public final class Han {
  }
  public static function person(s:String,poss:Boolean=false):String {
     if(!s)return s;
+    // The mirror and RNGod copy the player's pronouns as tags. The
+    // parser does not expand tags returned by a second tag lookup.
+    if (s=="[he]" || s=="[him]" || s=="[his]")
+        return CoC.instance.player.mf("他","她") + (poss ? "的" : "");
     var a:Object={he:"他",him:"他",his:"他",she:"她",her:"她",hers:"她",they:"他们",them:"他们",their:"他们",it:"它",its:"它",you:"你",your:"你"};
     var v:*=a[s.toLowerCase()];
     return (v is String)?v+(poss?"的":""):s;

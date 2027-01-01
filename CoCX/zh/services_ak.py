@@ -493,7 +493,20 @@ def minx_shop(patch):
 
 
 def apply(c, patch, addhan, *, extras=True):
+    # Mining reports the amount that fits. Camp stone uses a different
+    # store; only the five workshop materials share Forgefather.matCap.
+    stocks = []
+    for material in ('granite', 'ebony', 'alabaster', 'marble', 'sandstone'):
+        stocks.extend((
+            (f'"<b>(+" + amount + " {material}!"',
+             f'"<b>(+" + Math.min(amount, matCap - {material}) + " {material}!"'),
+            (fr'"{material.title()}: " + {material} +"\n"',
+             fr'"{material.title()}: " + {material} + " / " + matCap + "\n"'),
+        ))
+    patch('classes/Scenes/NPCs/Forgefather.as', *stocks)
     patch('classes/Scenes/NPCs/HelFollower.as',
+          (r'"\n\nYou lost " + gems + " gems in the game!"',
+           r'"\n\nYou lost " + (-gems) + " gems in the game!"'),
           ('"Swim in stream with Helia.")',
            '''"Swim in stream with Helia." + (flags[kFLAGS.HEL_CAN_SWIM] == 0
             ? "她还不会游泳，可以先问问她在怕什么。" : "耗时 1 小时。"))'''),

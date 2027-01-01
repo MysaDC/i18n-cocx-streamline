@@ -75,6 +75,10 @@ def apply(c, patch, addhan):
     quest_hints(patch)
     holiday_choices(patch)
     nieve_hints(patch)
+    # Nieve's local selector calls either of two English description
+    # builders before outputText sets the language of the surrounding line.
+    patch('classes/Scenes/Holidays.as',
+          ('+ cockClit(x) +', '+ Han.phrase(cockClit, x) +'))
     # The original reuses Jojo's button text for Amily's fireside embrace.
     patch('classes/Scenes/Holidays.as',
           ('addButton(1, Han.scene("Ride Cock","Holidays"), makeOutWithPureMouseWaifu);',

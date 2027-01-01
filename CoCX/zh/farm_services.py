@@ -31,6 +31,8 @@ private function sendToFishery():void"""),
 
 def apply(c, patch, addhan, *, extras=True):
     work_assignments(patch)
+    patch('classes/Scenes/Places/Farm/FarmCorruption.as',
+          ('+ nippleDescript(0) +', '+ Han.phrase(nippleDescript, 0) +'))
     patch('classes/Scenes/NPCs/MarbleScene.as',
           ('return addButton(num, item.shortName, fun)',
            'return addButton(num, Han.tr(item.shortName, "item"), fun)'))

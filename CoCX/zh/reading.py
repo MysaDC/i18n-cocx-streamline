@@ -19,14 +19,14 @@ Enki Erlking Erma Essrayle Essy Fera Fido Flitzy Frida Frosty Furxia Gabriel
 Giacomo Gobbles Godiva Greta Gul Gwynn Hakon Halkano Harriet Harry Hati Heckel
 Hel=Helia Helena Hemos Hen Hyou Ifris Ignis Isabeau Isabella=Izzy Jabala Jabba Jasun
 Jean-Claude Jean Joey Joyjoy Kami Kaiba Kaerb-Dnim Kal'ji Kath=Katherine Kelly
-Kelt Kinarial Kiri Krystal=Onyx Kuru Laika Lailah Lianna Loppe Lottie Lucia
-Lumi Lutien Lynnette Maddie Magnar Mai Mali Marcus Meila Mephi Merisiel Miko
-Minerva Minx Moga Nadia Nancy Nein Nemus Niamh Nieve Ninurta Nolan Olivia
+Kelt Kinarial Kiri Krystal=Onyx Kuru Laika Lailah Lianna Lildea=Lidea Loppe Lottie Lucia
+Lumi Lutien Lynnette Maddie Magnar Mai Mali Marcus Meila Melania Mephi Merisiel Miko
+Minerva Minx Moga Nadia Nancy Nemus Niamh Nieve Ninurta Nolan Olivia
 Ophelia Oswald Pablo Pastie Pete Phylla Pierre Pinchou Priscilla Puff Rubi
 Quinn Rafflesia Rebecc Rocksteady Roswell Roxanne=Roxy Ro'gar Rum-Runner
 RyuBi Sam Sanura Sapphire Scylla Sean Shaytan Shigure Sidonie Sirius Skoll
 Syrena Tamani Taoth Thflthkh'ngha Tripxi Uma Uriel Usagi Usa-chan Vala
-Venus Victoria Vicky Waiz'abi William Whitney Xenora Yang Yara Yenza Yu Yubi
+Venus Victoria=Vicky Waiz'abi William Whitney Xenora Yang Yara Yenza Yu Yubi
 Yvonne Zetaz Zetsuko Zinny Zug Lethice Marae Forgefather Faravinn Mori=莫里 Merlin=梅林 Titania=蒂塔妮娅
 Abylon Annuna Charybdis=Chary Chelsea Fenrir=芬里尔 Holli=Hollicynthea=Hollicynthia=Hollicyntia
 Izumi Laybans Lilium Mathis Poisontail Puffy Raphael=Raph Rathazul=Rath Valeria=Val Xuviel
@@ -55,7 +55,7 @@ PLACES = """
 营地 营地外围 营地边缘 玛蕾湖 森林 沙漠 战场腹地 深海 冰川裂隙 冰川裂隙腹地 火山峭壁
 魔王要塞 恶魔要塞 蛛人镇 奥卡 奥卡村酒馆 东游客栈 冒险者公会 灵魂竞技场
 黑公鸡酒馆 滑溜溜按摩馆 自慰擂台 奇珍旧货铺 药园 法师塔 试炼场 魔法塔 竞技场 腐化之泉 献祭坑
-腐化林地 渔场 潘神迷宫 魔像师商店 护甲店 武器店 神殿 宝石金库
+腐化林地 渔场 潘神迷宫 魔像师商店 护甲店 武器店 神殿 宝石金库 巴罗城 梅卡尼亚
 Camp Forest Desert Mountain Lake Plains Swamp Battlefield Tundra Beach Caves Glacial_Rift
 High_Mountains Blight_Ridge Defiled_Ravine Ashlands Volcanic_Crag Lightless_Reach Eldritch_Caves
 Deep_Sea Deep_Cave Sand_Cave River_Dungeon Troll_Village Mouse_Town Soul_Arena Adventurer_Guild

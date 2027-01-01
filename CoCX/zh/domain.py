@@ -98,6 +98,11 @@ def domain_text(s, *, extras=True):
     s = s.replace('"TF_ME"', '"身体变异"').replace('"No_Rearbody"', '"去除背饰"')
     s = s.replace('"DP_StrpOn"', '"双人双插"')
     s = s.replace('addButton(3, "Ceraph", MeilaTalkNolan)', 'addButton(3, "Nolan", MeilaTalkNolan)')
+    # Both routes open a fixed two-part description, even on a character
+    # with fewer parts. Warn at the choice without gating the original route.
+    s = s.replace('addButton(2, "HeadnAss", MeilaDPHeadAss);',
+                  'addButton(2, "HeadnAss", MeilaDPHeadAss).hint(player.cockTotal() < 2 ? '
+                  '"这段剧情预设角色有两根阴茎。当前形态不符，部分描述会缺失。" : "");')
     if extras:
         s = s.replace('addButton(14, "NextPage", DDullahanTFMenu2);',
                       'addButton(13, "Back", MeilaBusiness);\n            addButton(14, "NextPage", DDullahanTFMenu2);')
