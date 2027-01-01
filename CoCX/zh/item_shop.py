@@ -285,21 +285,13 @@ import classes.Scenes.Quests.SimpleGuildQuest;''')
     board = 'public function BoardkeeperYangQuest():void {'
     text = text.replace(board, r'''private function commissionHint(job:SimpleGuildQuest, note:String):String {
             var report:String = job.description;
-            // The first imp turn-in checks for the entire shared status.
-            // Starting another hunt may already have created it at v1 = 0.
-            if (job == questLib.AGQ_Imps && player.hasStatusEffect(StatusEffects.AdventureGuildQuests1)
-                    && player.statusEffectv1(StatusEffects.AdventureGuildQuests1) == 0) {
-                var count:int = player.itemCount(job.item, true);
-                report = report.replace("找 Yang 接取本阶委托。", "");
-                return report + "\n已有 " + count + " 颗头骨。" +
-                    (count >= job.tierQuantity(1) ? "点击会直接交付。" : "这一项无需接取，凑齐后直接交付。");
-            }
-            if (job.journalStatus == AbstractQuest.STATUS_COMPLETED) return report;
-            if (job.journalStatus == AbstractQuest.STATUS_IN_PROGRESS) {
+            var status:int = job.journalStatus;
+            if (status == AbstractQuest.STATUS_COMPLETED) return report;
+            if (status == AbstractQuest.STATUS_IN_PROGRESS) {
                 var material:Array = job.objectives()[0];
                 report += "\n" + material[1] + (material[0] == AbstractQuest.STATUS_COMPLETED ?
-                    "　点击即交付。" : "　材料不足。");
-            } else if (job.journalStatus == AbstractQuest.STATUS_UNKNOWN) {
+                    "　点击即交付。" : "　凑齐后可直接交付。");
+            } else if (status == AbstractQuest.STATUS_UNKNOWN) {
                 report += "点击接取。";
             }
             return report + "\n" + note;
