@@ -2,6 +2,10 @@
     // 5 for "turned in today". The ordinary three-stage hunts use 6/7.
     // Project that distinction only in the journal, not in quest state.
     override public function get journalStatus():int {
+        // The imp-skull handler accepts deliveries as soon as another hunt
+        // has created the shared quest status, even at v1 == 0.
+        if (item == useables.IMPSKLL && status == STATUS_NOT_STARTED && statusValue == SE_T1_NOT_STARTED)
+            return STATUS_IN_PROGRESS;
         if (_numbers.length == 2 && status != STATUS_UNKNOWN) {
             if (statusValue == 4) return STATUS_IN_PROGRESS;
             if (statusValue == 5) return STATUS_COMPLETED;
