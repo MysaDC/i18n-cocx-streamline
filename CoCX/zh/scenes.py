@@ -567,7 +567,8 @@ DESCRIPTOR = re.compile(
     r'\w*MultiCockDesc(?:Light)?|cockNoun|cockHead|foot|feet|legs|hipDescription|breastCup|'
     r'chestDesc|allChestDesc|skinFurScales|hairOrFur|face|faceDesc(?:Article)?|assholeOrPussy|bodyType|'
     r'assholeOrDP|vaginaOrDicksOrCrotch))'
-    r'\((?P<args>(?:[\w\[\]., +\-]|\([\w\[\]., +\-]*\))*)\)(?=\s*[+:),])')
+    # Some scenes select the next body part with a modulo or a ternary.
+    r'[ \t]*\((?P<args>(?:[\w\[\]., +%\-?:]|==|\([\w\[\]., +\-]*\))*)\)(?=\s*[+:),])')
 ITEM = re.compile(r'(\+\s*|outputText\(\s*)((?:\w+(?:\[\w+\])?\.)+(?:longName(?:Base)?|shortName)|'
                   r'player\.(?:itemSlot\(\w+\)\.itype\.longName|weaponName|weaponRangeName|shieldName|bodyColor|hairColor|skinColor[12]?)|monster\.hairColor)(?=\s*[+)])')
 DISPLAY_VALUES = {
@@ -609,6 +610,8 @@ def interpolate(s, scope):
         # A clothing description can contain several items. Leave comparisons
         # with the "gear" sentinel untouched.
         code = re.sub(r'\bplayer\.armorDescript\(\)(?=\s*[+,)])', 'Han.phrase(player.armorDescript)', code)
+        code = code.replace('player.clothedOrNaked(Han.phrase(player.armorDescript), player.skinDescript())',
+                            'player.clothedOrNaked(Han.phrase(player.armorDescript), Han.phrase(player.skinDescript))')
         code = re.sub(r'(\+\s*|outputText\(\s*)(camp\.(?:home|bed)Desc\(\))(?=\s*[+)])',
                       r'\1Han.tr(\2,"p0")', code)
         code = re.sub(r'(\+\s*|outputText\(\s*)(?:monster\.(?:a|capitalA)\s*\+\s*)?monster\.short(?=\s*[+)])',

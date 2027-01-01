@@ -656,6 +656,15 @@ for name in ('Monster', 'Player', 'PlayerEvents', 'EventParser', 'CharCreation',
  s=p.read_text()
  localized=interpolate(s,None)
  if localized!=s:addhan(p,localized)
+# Bad-ending captions are chosen from an array, then wrapped in bold.
+# Resolve the fragments before the player's name is inserted. Keep the
+# original selection (four ordinary lines, ten in silly mode) intact.
+p=c/'classes/EventParser.as'
+s=p.read_text(encoding='utf-8-sig')
+start=s.index('var textChoices:Array = [',s.index('public static function gameOver('))
+end=s.index('];',start)
+choices=lexer.sub(lambda m:'Han.tr('+m[0]+')' if m[0][0]=='"' else m[0],s[start:end])
+addhan(p,s[:start]+choices+s[end:])
 # Materials are stored as English stats. Reuse the gemcutter's material
 # names for the appearance sheet, the parser tag and the second statue.
 patch('classes/Parser/ParserTags.as',

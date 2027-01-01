@@ -117,6 +117,20 @@ public final class Han {
                                  : "未能读取「" + section + "」，这部分进度可能不完整。")
          + "\n原文：" + literal(raw);
    }
+   // Player's equipment setters identify the slot and property in one
+   // field name. Keep the exact diagnostic below the localized message.
+   var gear:Array = /^attempt to directly set player\.(armor|weapon|weaponOffhand|weaponRange|shield|necklace|headjewelry|jewelry|miscjewelry|upperGarment|lowerGarment|vehicles)(Name|Verb|Attack|Value|Def|MDef|Perk|Block|EffectId|EffectMagnitude)(2?)\.$/.exec(first);
+   if (gear) {
+     var slots:Object = {armor:"护甲", weapon:"主手武器", weaponOffhand:"副手武器", weaponRange:"远程武器",
+         shield:"盾牌", necklace:"项链", headjewelry:"头饰", jewelry:"戒指", miscjewelry:"配饰",
+         upperGarment:"上身内衣", lowerGarment:"下身内衣", vehicles:"载具"};
+     var fields:Object = {Name:"名称", Verb:"攻击动作", Attack:"攻击力", Value:"价值",
+         Def:"物防", MDef:"魔防", Perk:"特质", Block:"格挡值", EffectId:"效果编号", EffectMagnitude:"效果强度"};
+     var slot:String = slots[gear[1]];
+     if (gear[1] == "jewelry" || gear[1] == "miscjewelry") slot += gear[3] ? "②" : "①";
+     return slot + " · " + fields[gear[2]] + "：" + lookup("~@alerts:attempt to directly set") +
+         "\n原文：" + literal(raw);
+   }
    var key:String = alertKey(first);
    while (key) {
      var hint:* = lookup("~@alerts:" + key);
