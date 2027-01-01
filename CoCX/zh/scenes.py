@@ -1337,6 +1337,9 @@ def apply_scenes(home, classes, save, *, extras=True):
             s = re.sub(r'(, satchelTakeItem, (consumables\.\w+), \d\));', r'\1.itemHints(\2);', s)
         if scope == 'Areas/VolcanicCrag/SalamanderOreMerchants':
             s = s.replace('+item.shortName+', '+Han.tr(item.shortName,"item")+')
+        if scope == 'Areas/VolcanicCrag/BehemothScene':
+            s = s.replace('(flags[kFLAGS.BEHEMOTH_CHILDREN] == 1 ? "" : "s") + "."',
+                          '(flags[kFLAGS.BEHEMOTH_CHILDREN] == 1 ? "。" : "们。")')
         if scope == 'Areas/VolcanicCrag/LavaHotspring':
             s = s.replace('(tempstr == "" ? "" : "&")', '(tempstr == "" ? "" : "和")')
         if scope == 'Areas/GlacialRift/WendigoScene':

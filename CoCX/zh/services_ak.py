@@ -680,11 +680,31 @@ def apply(c, patch, addhan, *, extras=True):
 
     private function eggMenu():void {'''))
 
-    # Only the text next to the barrel is localized; the weapon flag is
-    # an inventory ID and is also used when taking the item back.
+    # The weapon flag stores an inventory ID. The gift resets on a new
+    # game day, not after 16 hours as suggested by the old source comment.
     patch('classes/Scenes/NPCs/KidAScene.as',
           ('weaponT:String = "Give Weapon"', 'weaponT:String = "交给武器"'),
           ('weaponT = "Take Weapon"', 'weaponT = "取回武器"'),
+          ('addButton(0, "Item", item);',
+           'addButton(0, "Item", item).hint("每天可取 1 件。礼物随武器熟练度而变，当前熟练度：" + kidAXP() + " / 100。");'),
+          ('addButton(1, weaponT, weaponB);',
+           '''addButton(1, weaponT, weaponB).hint(flags[kFLAGS.ANEMONE_WEAPON_ID] == 0
+                ? "从背包交给她 1 件武器、黑皮书、白皮书或翼旋镖。"
+                : flags[kFLAGS.ANEMONE_WATCH] > 0 ? "取回后她会停止守夜。重新交给她武器后，须再次安排守夜。"
+                : "取回她正在保管的物品。");'''),
+          ('"Tutor", tutorAnemoneKid);',
+           r'''"Tutor", tutorAnemoneKid).hint(player.lust >= player.maxOverLust()
+                ? "欲望太高，无法专心教学。仍会耗时 1 小时。"
+                : "熟练度：" + kidAXP() + " / 100。武器不合手时可能倒退。"
+                    + (flags[kFLAGS.ANEMONE_WEAPON_ID] == consumables.W_STICK.id ? "翼旋镖会在练习中用掉。" : "")
+                    + "\n通常耗时 1 小时，基础疲劳 +25。对练中昏倒则要休息 8 小时。");'''),
+          ('"Watch", anemoneWatchToggle);',
+           '''flags[kFLAGS.ANEMONE_WATCH] > 0 ? "停止守夜" : "Watch", anemoneWatchToggle)
+                .hint(flags[kFLAGS.ANEMONE_WATCH] > 0 ? "让 Kid A 今后不再守夜。"
+                    : flags[kFLAGS.ANEMONE_WEAPON_ID] == 0 ? "要先交给她一件武器。" : "请 Kid A 每晚留意来犯之敌。");'''),
+          ('"Next", giveAnemoneWeapon,', '"下一页", giveAnemoneWeapon,'),
+          ('"Prev", giveAnemoneWeapon,', '"上一页", giveAnemoneWeapon,'),
+          ('outputText(", " + player.mf("studly", "gorgeous")', 'outputText("、" + player.mf("studly", "gorgeous")'),
           ('ItemType.lookupItem(flags[kFLAGS.ANEMONE_WEAPON_ID]).longName',
            'Han.tr(ItemType.lookupItem(flags[kFLAGS.ANEMONE_WEAPON_ID]).longName,"item")'),
           ('outputText(itype.longName + ".");', 'outputText(Han.tr(itype.longName,"item") + "。");'))
