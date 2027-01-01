@@ -25,9 +25,9 @@ _PROSE = {
     '几英里': '几公里', '数英里': '数公里', '一两英里': '两三公里',
     '几百英里': '数百公里',
     '几码': '几米', '几十码': '几十米', '五十多码': '五十米左右',
-    '几百码': '几百米', '数百码': '数百米',
+    '几百码': '几百米', '数百码': '数百米', '百码外': '近百米外',
     '好几磅': '几公斤', '几磅': '一两公斤', '一磅又一磅': '半公斤又半公斤',
-    '几百磅': '上百公斤', '好几百磅': '一两百公斤',
+    '几百磅': '上百公斤', '好几百磅': '一两百公斤', '数百磅': '上百公斤',
     '一加仑又一加仑': '一升又一升', '几加仑': '十来升', '好几加仑': '十几升',
     '不知多少加仑': '不知多少升', '成千上万加仑': '成千上万升',
     '以加仑计': '以升计', '按加仑': '一升一升地',
@@ -45,7 +45,7 @@ _TOKEN = re.compile(
     r'https?://[^\s<]+|<[^>]*>|\[if\s*\((?:[^()]|\([^()]*\))*\)|\[(?!if\s*\()[^\[\]]*\]|\{[^{}]*\}|'
     r'(?P<phrase>' + '|'.join(sorted(_PROSE, key=len, reverse=True)) + r')|'
     rf'(?P<amount>{_NUM})\s*(?P<measure>码(?!事)|磅(?!蛋糕|礴)|加仑|品脱)|'
-    rf'(?:(?P<low>{_NUM})\s*[至～]\s*)?(?P<num>{_NUM})(?P<close></i>)?\s*英'
+    rf'(?:(?P<low>{_NUM})\s*[至到～]\s*)?(?P<num>{_NUM})(?P<close></i>)?\s*英'
     rf'(?:(?P<ft>尺)(?:\s*零?(?P<inches>{_NUM})(?P<end></i>)?\s*英寸)?|(?P<unit>寸|里))'
     r'(?P<half>半)?(?:（约 [\d.]+ 厘米）)?')
 _LIMIT = re.compile('身高(?:达到|至少|不足|低于|不超过)|需要|(?:长度|最长一根|睾丸大小)(?:超过|至少|不足)|至少为|还不到|身高要求|建议身高|罩杯，或|长度调整为')
@@ -117,8 +117,10 @@ def display_rows(entries):
 
 # These are numeric expressions immediately followed by a separate, translated
 # unit in outputText. Never replace a property read in a condition or assignment.
+_RANDOM_FEET = 'String(int(((Math.random() * player.str / 12) + player.str / 6) * 10) / 10)'
 _VALUE = re.compile(
     r'(?:\+\s*|outputText\(\s*)(?P<expr>'
+    + re.escape(_RANDOM_FEET) + '|'
     r'(?:String|int|Math\.round)\((?:[^()"\n]|\((?:[^()"\n]|\([^()"\n]*\))*\))*\)(?:\s*/\s*10)?|'
     r'flags\[kFLAGS\.[A-Z_]+\]|\(Math\.round\(dinahNippleSize\(\)\*10\)/10\)|'
     r'(?:joyScene\.)?joyCock(?:Length|Girth)\(\)|cockWidth\(\)|(?:katherine\.)?cockLength|'
@@ -129,9 +131,8 @@ _VALUE = re.compile(
 def _scene_sizes(source, scope, units):
     if scope == 'Masturbation':
         # One random distance is split across two output calls. Evaluate it once.
-        amount = 'String(int(((Math.random() * player.str / 12) + player.str / 6) * 10) / 10)'
-        source = re.sub(re.escape('outputText(' + amount + ');') + r'\s*outputText\((?=Han\.scene\(" feet away)',
-                        'outputText(' + amount + ' + ', source)
+        source = re.sub(re.escape('outputText(' + _RANDOM_FEET + ');') + r'\s*outputText\((?=Han\.scene\(" feet away)',
+                        'outputText(' + _RANDOM_FEET + ' + ', source)
     out = []
     pos = 0
     for key, i, end in read(source):
@@ -159,6 +160,11 @@ def apply(c, patch, addhan):
         if projected != text:
             addhan(p, projected)
 
+    # The alternative branch spells out "six" and shares the next sentence.
+    # Its translation includes the unit, so supply one on the numeric branch too.
+    patch('classes/Scenes/NPCs/CeraphScene.as',
+          ('outputText(String(int(player.cocks[x].cockLength / 12)));',
+           'outputText(Han.dimension(int(player.cocks[x].cockLength / 12), "英尺"));'))
     patch('classes/PlayerInfo.as', *[
         (r'Math.round(' + var + r') + Han.tr(" inches\n")', 'Han.dimension(' + var + r') + "\n"')
         for var in ('totalCockLength', 'totalCockGirth')])
