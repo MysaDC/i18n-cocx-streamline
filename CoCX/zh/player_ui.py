@@ -292,6 +292,13 @@ def _stats(s):
     s = _super_perks(s)
     s = _recovery_panel(s)
     s = _body_panel(s)
+    # The cave counts recruitment and completed transformations separately.
+    # Only the latter contributes to Psionic Empowerment.
+    target = r'Mindbreaker.MindBreakerConvertGoal + Han.tr("\n");'
+    s = s.replace(target, target + r'''
+                if (player.hasPerk(PerkLib.PsionicEmpowerment))
+                    campStats += "<b>完成转化：</b>" + Mindbreaker.MindBreakerFullConvert +
+                        " 名（灵能强化：智力倍率 +" + (5 * Mindbreaker.MindBreakerFullConvert) + "%）\n";''')
     # The two "General" buttons open different views. "Clear" also names a
     # lotion; here it reselects every filter instead of turning filtering off.
     s = s.replace('addButton(5, "General", displayStats);', 'addButton(5, "属性总览", displayStats);')
@@ -567,6 +574,19 @@ def _perks(s):
     s = s.replace('addButton(1,"Next",perkDatabase,', 'addButton(1,"下一页",perkDatabase,')
     s = s.replace('addButtonDisabled(0,"Prev");', 'addButtonDisabled(0,"上一页");')
     s = s.replace('addButtonDisabled(1,"Next");', 'addButtonDisabled(1,"下一页");')
+    # The last page can lead to an empty slice. Give it an end-of-list
+    # caption rather than a backwards range (e.g. 151–150 / 150).
+    s = s.replace('displayHeader(Han.tr("All Perks (","perk")',
+                  'displayHeader(!perks.length ? "特质列表已结束（共 " + allPerks.length + " 项）" : Han.tr("All Perks (","perk")')
+    s = s.replace(r'perkName+Han.tr(": \n","perk")+desc+reqs', r'perkName+"：\n"+desc+reqs')
+    s = s.replace('Han.tr(ptype.name(),"perk")+Han.tr("</b>[/font]: ","perk")',
+                  '(pclass ? pclass.displayPerkName : Han.tr(ptype.name(),"perk"))+"</b>[/font]："')
+    # Condensed view previously discarded the rank but kept its effect.
+    title = 'outputText(Han.tr("<b>","perk") + Han.tr(pPerk.name(),"perk") + Han.tr(":</b> ","perk"));'
+    selected = 'var pclass:PerkClass = player.getPerk(pPerk);'
+    s = re.sub(re.escape(title) + r'(\s*try\s*\{\s*)' + re.escape(selected),
+               lambda m: selected + '\n                outputText("<b>" + '
+               '(pclass ? pclass.displayPerkName : Han.tr(pPerk.name(),"perk")) + "：</b>");' + m[1], s)
     s = s.replace('addButton(4, "Soul Fist", toggleSoulFist);',
                   '''addButton(4, "Soul Fist", toggleSoulFist)
                 .hint("开启后，战斗中每回合消耗 " + Math.round(Math.sqrt(player.maxSoulforce() * 0.01)) +
@@ -717,6 +737,30 @@ def _descriptions(c, addhan):
                 "。可在妖狐神社供奉宝石升阶。";''' + projected[b:]
             if projected != source:
                 addhan(path, projected)
+
+
+def _ranked_descriptions(patch):
+    # These four classes share the same English placeholder when a menu
+    # requests the description before it has a PerkClass. Keep the actual
+    # IDs and names intact, including those used to load older saves.
+    for name, summary in (
+        ('ELFElvenSpearDancingFlurry', '精灵持矛时能发动额外攻击，习得「精灵战法」还可提高伤害。'),
+        ('SoulDrinkerPerk', '以「吸血之咬」吸血，目标未被咬倒时，六项主要属性的倍率各增加 1 个百分点。'),
+        ('MindBreakerBrain', '强化「心灵穿刺」和「镜像」，提高「熔解心智」可积累的智力加成上限。'),
+        ('OneWithTheForest', '木精灵的集体灵魂越强，你的六项主要属性和绿魔法也就越强。'),
+    ):
+        patch('classes/Perks/' + name + '.as', ('"NOT RELEVANT TEXT"', '"' + summary + '"'))
+    # ElfSistersBonus updates the six buffs in five-point steps. Green
+    # magic uses the separately stored second value, not half of (rank-5).
+    patch('classes/Perks/OneWithTheForest.as',
+          ('import classes.PerkLib;', 'import classes.PerkLib;\nimport classes.Scenes.Places.WoodElves;'),
+          ('+(params.value1 >= 10?', ''' + Math.round(100 * player.buff("Elf Sisters").getValueOfStatBuff("int.mult")) + "%。" +
+                (params.value2 > 0 ? '''),
+          ('Math.round((params.value1-5)*0.5)', '(5 * params.value2)'),
+          ('+params.value1+"";', '+ (WoodElves.ConvertedSisters + WoodElves.ConvertedHerms) + " 名。";'))
+    # MagicSpecials.mindThrust applies a base half-step as well as rank.
+    patch('classes/Perks/MindBreakerBrain.as',
+          (' + params.value1 * 50 + ', ' + (params.value1 + 1) * 50 + '))
 
 
 def _jojo_descriptions(patch):
@@ -911,6 +955,7 @@ def apply(c, patch, addhan):
            'if (!SuccubusIncubusFeastNotWrongEnemyType()) btnSet.push(false, "无法对大型敌群、构装体、元素或幽魂使用。");'))
     _sidebar(c, addhan)
     _descriptions(c, addhan)
+    _ranked_descriptions(patch)
     _jojo_descriptions(patch)
     _item_tooltips(c, addhan)
     for family, pool in _TRAINING.items():
