@@ -51,6 +51,28 @@ def _inventory(patch, extras):
 
 
 def _equipment_menu(patch):
+    # Inventory prints Player totals, while the item in the next slot or
+    # on a shop shelf shows just its own stats. Keep the two distinguishable
+    # without equipping anything. The extra gauntlet line repeats the main
+    # weapon, not the contents of the independent off-hand slot.
+    patch('classes/Scenes/Inventory.as',
+          ('public function inventoryMenu(page:int = 1):void {',
+           '''private function gearRating(label:String, value:Number, total:Number):String {
+            return "（" + label + "：" + total + (value == total ? "" : "，装备自身 " + value);
+        }
+
+        public function inventoryMenu(page:int = 1):void {'''),
+          ('Han.tr("<b>Weapon (Melee off hand):</b> ","item")+mkLink(player.weapon.name, player.weapon.id)',
+           '"<b>配对拳套（同主手）：</b>"+mkLink(player.weapon.name, player.weapon.id)'),
+          *((f'Han.tr(" (Attack: ","item") + player.{stat}',
+             f'gearRating("当前攻击", player.{item}.attack, player.{stat})')
+            for item, stat in [('weapon', 'weaponAttack'), ('weaponOff', 'weaponOffhandAttack'),
+                               ('weaponRange', 'weaponRangeAttack')]),
+          ('Han.tr(" (Block Rating: ","item") + player.shieldBlock',
+           'gearRating("当前格挡", player.shield.block, player.shieldBlock)'),
+          ('Han.tr(" (Physical / Magical Defense: ","item") + player.armorDef + " / " + player.armorMDef',
+           '"（总物防／魔防：" + player.armorDef + " / " + player.armorMDef + '
+           '"，护甲自身 " + player.armor.def + " / " + player.armor.mdef'))
     # v3 uses one disabled message for both an empty slot and Rigidity.
     # Preserve the button's condition and the equipped item's own tooltip.
     reasons = []
@@ -399,12 +421,22 @@ def _item_labels(patch):
           *((f'Han.tr({x}.longName,"item")', f'Han.itemLabel({x})')
             for x in ('item', 'itype', 'player.itemSlots[slotNum].itype')),
           ('Han.tr(item.shortName,"item")', 'Han.tr(Han.itemLabel(item,true),"item")'),
+          # Urta's armor and its ordinary unequip result share a name.
+          ('mkLink(player.armor.name, player.armor.id)',
+           'mkLink(player.armor == armors.URTALTA || player.armor == armors.LEATHRA ? '
+           'player.armor.shortName : player.armor.name, player.armor.id)'),
           ('mkLink(itype.longName, itype.id)', 'mkLink(Han.itemLabel(itype), itype.id)'),
           ('(player.itemSlots[x].itype.shortName + " x"', '(Han.itemLabel(player.itemSlots[x].itype,true) + " x"'))
     for shop in ('Ingnam', 'TelAdre', 'Bazaar/Benoit'):
         patch(f'classes/Scenes/Places/{shop}.as',
               ('Han.tr(player.itemSlots[slot].itype.longName,"item")', 'Han.itemLabel(player.itemSlots[slot].itype)'),
               ('(player.itemSlots[slot].itype.shortName + " x"', '(Han.itemLabel(player.itemSlots[slot].itype,true) + " x"'))
+    patch('classes/Scenes/Places/TelAdre.as',
+          ('Han.tr(player.itemSlots[slot].itype.shortName,"item")',
+           'Han.tr(Han.itemLabel(player.itemSlots[slot].itype, true), "item")'))
+    patch('classes/Scenes/NPCs/KidAScene.as',
+          ('player.itemSlots[x].itype.shortName + " x" + player.itemSlots[x].quantity',
+           'Han.itemLabel(player.itemSlots[x].itype, true) + " x" + player.itemSlots[x].quantity'))
     patch('classes/Scenes/Areas/BattlefieldBoundary.as',
           ('outputText(item.longName);', 'outputText(Han.itemLabel(item));'))
 

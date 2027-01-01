@@ -102,7 +102,8 @@ def _ring_effects(c, addhan):
                         break;
                     """ + report[b:]
     report = report.replace('list.push([50, desc]);', 'if (desc) list.push([50, desc]);')
-    report = report.replace('case RINGEFF_PURITY:', 'case RINGEFF_PURITY:\n                        desc += "仅第 1 格生效。";')
+    report = report.replace('case RINGEFF_PURITY:', '''case RINGEFF_PURITY:
+                        desc += "仅第 1 格生效。受到的欲望增量降低 " + effectMagnitude + "%。";''')
     for effect, label in [('ATTACK_POWER', '近战伤害'), ('R_ATTACK_POWER', '远程伤害'),
                           ('SPELL_POWER', '法术威力'), ('SOUL_POWER', '魂技威力')]:
         pos = report.index('case RINGEFF_' + effect + ':')
@@ -118,6 +119,46 @@ def _ring_effects(c, addhan):
         """
     anchor = 'override public function effectDescriptionParts():Array {'
     addhan(path, (text[:start] + report + text[end:]).replace(anchor, helper + anchor))
+
+
+# Player.itemEffectPower sums only each item's first matching effect. The
+# maximum-femininity enchantments supply a negative power, but Player.maxFem
+# subtracts it from 100 before taking the lower of the two caps.
+# Weapon.attack uses the shifted corruption scale. Combat's off-hand hit
+# instead uses raw corruption, so the two lust procs can differ by 100*rate.
+_EFFECT_VALUES = '''private function modifierText(ie:ItemEffect):String {
+        switch (ie.type) {
+            case IELib.MinFem:
+                if (ie != findEffect(ie.type)) return "同一件装备上，只有第一条女性化下限附魔生效。";
+                break;
+            case IELib.SelfCorr:
+            case IELib.SelfLust:
+                return "腐化值低于 90 时，普攻命中使自身" +
+                    (ie.type == IELib.SelfCorr ? "腐化值" : "欲望") + "增加 " + ie.power + " 点（基础值）。";
+            case IELib.LustDamage:
+                var main:Number = ie.power + game.player.playerCorruption() * ie.value1;
+                var off:Number = ie.power + game.player.cor * ie.value1;
+                return "按当前腐化值，普攻命中时的基础欲望伤害：主手 " + Math.round(main * 100) / 100 +
+                    "，副手 " + Math.round(off * 100) / 100 + "。";
+            case IELib.AttackBonus_Cor:
+            case IELib.AttackBonus_Purity:
+                if (id == "Failnau")
+                    return "攻击力为 41 −（腐化值 + 100）÷ 12，舍去小数，最低为 1。";
+                var purity:Boolean = ie.type == IELib.AttackBonus_Purity;
+                var points:Number = game.player.playerCorruption();
+                if (purity) points = game.player.playerCorruption2() - points;
+                var basis:String = purity ? "100 − 腐化值" : "100 + 腐化值";
+                if (game.player.hasPerk(PerkLib.MentalBastion)) {
+                    points = 200;
+                    basis = "心灵堡垒：按 200 点计算";
+                }
+                return ie.description(this) + "（" + basis + "，当前基础攻击加成 " +
+                    Math.round(ie.power * points * 100) / 100 + "）。";
+        }
+        return gearEffectText(ie);
+    }
+
+    '''
 
 
 def _weapon_fit(c, patch):
@@ -137,9 +178,9 @@ def _weapon_fit(c, patch):
     racial = Path(__file__).with_name('GearRaceText.asinc').read_text('utf-8')
     patch('classes/Items/Equipable.as',
           ('import classes.ItemType;', 'import classes.ItemType;\nimport classes.Race;'),
-          ('var ipdesc:String = ie.description(this);', 'var ipdesc:String = gearEffectText(ie);'),
+          ('var ipdesc:String = ie.description(this);', 'var ipdesc:String = modifierText(ie);'),
           ('public function effectDescription():String {',
-           racial + '\n    public function effectDescription():String {'))
+           _EFFECT_VALUES + racial + '\n    public function effectDescription():String {'))
     patch('classes/Items/Weapon.as',
           ('override public function effectDescriptionParts():Array {',
            hints + '\n    override public function effectDescriptionParts():Array {'),
@@ -171,6 +212,9 @@ def _clothing(patch):
         override public function effectDescriptionParts():Array {'''),
           ('var list:Array = super.effectDescriptionParts();',
            '''var list:Array = super.effectDescriptionParts();
+            if (id == "UrtaLta")
+                list.push([54, "卸下 Urta 皮甲后，只会收回普通皮甲（物防 " + game.armors.LEATHRA.def +
+                    "，魔防 " + game.armors.LEATHRA.mdef + "）。"]);
             if (!isNothing && !supportsUndergarment) list.push([54, underlayerHint()]);
             if (!isNothing && game.player.hasPerk(PerkLib.Ethereal) &&
                 (perk == "Medium" || perk == "Heavy" || perk == "Light Ayo" || perk == "Heavy Ayo" || perk == "Ultra Heavy Ayo"))
@@ -334,9 +378,9 @@ def _aether(c, addhan):
         s = s[:pos] + f'outputText("<b>喂食·{title}　　第 " + page + " / {count} 页</b>\\n");\n\t' + s[pos:]
     s = re.sub(r'(AetherTwinsFoodMenu\w+Cap\+)"\)"', r'\1"）"', s)
     s = re.sub(r'(addButton\(\d+, [^\n;]+?, aethertwinsFollowersFeed(?:Material|Equipment), (\w+\.\w+), \d+\));',
-               r'\1.hint(feedHint(\2), Han.tr(\2.shortName,"item"));', s)
-    s = re.sub(r'(addButton(?:Disabled)?\(\d+, )((?:weapons|shields|useables)\.\w+\.shortName),',
-               r'\1Han.tr(\2,"item"),', s)
+               r'\1.hint(feedHint(\2), Han.tr(Han.itemLabel(\2, true), "item"));', s)
+    s = re.sub(r'(addButton(?:Disabled)?\(\d+, )((?:weapons|shields|useables)\.\w+)\.shortName,',
+               r'\1Han.tr(Han.itemLabel(\2, true), "item"),', s)
     s = s.replace(', aethertwinsFollowersEvolutionsMain);',
                   ', aethertwinsFollowersEvolutionsMain).hint("查看五次进化所需的装备和材料。悬停在灰色选项上，可查看还缺什么。");')
     addhan(path, s)
@@ -414,8 +458,13 @@ import classes.StatusEffects;'''),
                     list.push([10, Han.tr("Type: Jewelry (Tiara)","item")]);
                     break;
                 case HJT_CROWN:'''),
+          # As with the matching necklaces, Player subtracts these eight
+          # resistance values from a multiplier measured in points.
+          ('+ effectMagnitude + "%。"', '+ effectMagnitude + " 个百分点。"'),
           ('list.push([70,_effectDescription]);',
            'list.push([70,Han.tr(_effectDescription,"item").replace(/^\\s+/,"")]);'))
+    patch('classes/Items/HeadJewelries/GoldenHornOrnament.as',
+          ('outputText("!");', 'outputText("！");'))
     patch('classes/Items/Jewelry.as',
           ('list.push([60, _extraEffectDesc]);',
            'list.push([60, Han.tr(_extraEffectDesc,"item").replace(/^\\s+/,"")]);'))
