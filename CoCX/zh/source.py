@@ -116,7 +116,6 @@ patch('coc/model/TimeModel.as',('''var monthDayYear:Array = d.toDateString().spl
 			if (settings.useMetrics) return monthDayYear[1] + " " + monthDayYear[0] + " " + monthDayYear[2];
 			else return monthDayYear[1] + " " + monthDayYear[0] + " " + monthDayYear[2];''',
       'return d.fullYear + "年" + (d.month+1) + "月" + d.date + "日";'))
-patch('coc/view/NewStatsView.as',('+player.race();','+Han.tr(player.race(),"raceui");'))
 for f in ['NewStatsView','StatBar','StatsView','ToolTipView','MainView','MonsterStatsView']:
  p=c/f'coc/view/{f}.as'
  s=re.sub(r"""['"](?:Georgia|Lucida Sans Typewriter|Times New Roman|Arial)['"]""","'CoCXHan'",p.read_text())
@@ -124,10 +123,7 @@ for f in ['NewStatsView','StatBar','StatsView','ToolTipView','MainView','Monster
  if f=='MonsterStatsView':s=s.replace('Utils.capitalizeFirstLetter(monster.short);','Utils.capitalizeFirstLetter(Han.enemy(monster,monster.short));')
  addhan(p,s)
 patch('classes/EngineCore.as',('output = Parser.recursiveParser(output);',r'''output = Han.tr(Han.ending(output,CoC.instance.currentText));
-        var oldLanguage:Boolean = Han.chineseText;
-        Han.chineseText = Han.usesChineseTags(output);
-        try { output = Parser.recursiveParser(output); }
-        finally { Han.chineseText = oldLanguage; }
+        output = Parser.recursiveParser(output);
         if (Han.onSheet) output=Han.profileText(output);'''))
 # Keep all additional comparisons in the text parser. The original spellings
 # stay in the scene tables, so incremental checks can still validate each tag.
@@ -140,6 +136,13 @@ import classes.Items.WeaponLib;
 import classes.PerkLib;
 import classes.Player;
 import classes.Races;"""),
+      # Buttons, perk sheets and stat tooltips also call the parser directly.
+      # Resolve the language at the shared entry point, before tags expand.
+      ('var ret:String = recParser(contents, 0);', '''var previous:Boolean = Han.chineseText;
+        var ret:String;
+        Han.chineseText = previous || Han.usesChineseTags(contents);
+        try { ret = recParser(contents, 0); }
+        finally { Han.chineseText = previous; }'''),
       ('var isExp:RegExp =', conditions+'\n            var isExp:RegExp ='))
 show=re.compile(r'(?:\b(?:rawOutputText|outputText|outputTextNoParser|displayHeader|outputTextOnly|clearOutput)\s*\(|(?:\b\w*(?:[Ss]tats|[Tt]ext|[Dd]esc|[Dd]escription|[Tt]ip|[Ee]ffects|[Ss]tring|[Ii]nfo)|\b(?:str|msg|output))\s*\+?=\s*(?!=))')
 guard=re.compile(r'(?:\w|\])\s*\(\s*$|(?:\[|[=!<>]=?|\bcase|\bis|\bas)\s*$')
@@ -221,6 +224,7 @@ for p in c.rglob('*.as'):
  ns=joined_output(lexer.sub(wrap,s),scope)
  if s!=ns:addhan(p,ns)
 print(len(cn),sum(cn.values()),cn.most_common(10))
+patch('coc/view/NewStatsView.as',('+player.race();','+Han.tr(player.race(),"raceui");'))
 patch('classes/GameSettings.as',
       ('"EXP Banking (" + (flags[kFLAGS.EXP_BANKING] > 0 ? "On" : "Off") + ")"',
        'flags[kFLAGS.EXP_BANKING] > 0 ? "Exp Banking (On)" : "Exp Banking (Off)"'),
@@ -343,7 +347,7 @@ s=s.replace(' + player.armorDescript() :',' + Han.tr(player.armorDescript(),"ite
 s=s.replace('Utils.capitalizeFirstLetter(rtier?rtier.nameFor(body):race.name)','Han.tr(Utils.capitalizeFirstLetter(rtier?rtier.nameFor(body):race.name))')
 addhan(p,s)
 p=c/'classes/CharCreation.as'
-s=p.read_text().replace('+ choice + Han.tr(', '+ Han.tr(choice,"p0") + Han.tr(').replace('+ player.skinColor + Han.tr(', '+ Han.tr(player.skinColor,"p0") + Han.tr(').replace('+ player.breastCup(0) + Han.tr(', '+ Han.tr(player.breastCup(0)) + Han.tr(').replace('"Light", confirmComplexion','"浅色", confirmComplexion').replace('"Dark", confirmComplexion','"深色", confirmComplexion')
+s=p.read_text().replace('+ choice + Han.tr(', '+ Han.tr(choice,"p0") + Han.tr(').replace('+ player.skinColor + Han.tr(', '+ Han.color(player.skinColor,false) + Han.tr(').replace('+ player.breastCup(0) + Han.tr(', '+ Han.tr(player.breastCup(0)) + Han.tr(').replace('"Light", confirmComplexion','"浅色", confirmComplexion').replace('"Dark", confirmComplexion','"深色", confirmComplexion')
 addhan(p,s)
 p=c/'classes/Scenes/Inventory.as'
 s=re.sub(r'(outputText\([^;\n]*?)(?<![\w.])((?:item|itype|iType)\.(?:longName|shortName))(?=[ +)])',r'\1Han.tr(\2,"item")',p.read_text())
@@ -1087,7 +1091,10 @@ patch('coc/xxc/StoryCompiler.as', ('return new TextStmt(s, trimStyle);',
       r'''if (x.childIndex()==0 && s.replace(/\s/g,"")=='"') return new TextStmt("“",0);
         return new TextStmt(Han.scene(s,"XML/teladreshops",false), trimStyle);'''))
 patch('coc/xxc/stmts/OutputStmt.as', ('EngineCore.outputText(""+ value);',
-      'EngineCore.outputText(Han.tr(Han.scene(value,"XML/teladreshops"),"item"));'))
+      # "crown" can be headgear or an anatomical description. The XML
+      # expression still determines which meaning the player will see.
+      '''var scope:String = content.src.indexOf("player.cockHead(") >= 0 ? "body" : "item";
+        EngineCore.outputText(Han.tr(Han.scene(value,"XML/teladreshops"),scope));'''))
 
 # Both editions use the same translation tables. Only the extras edition
 # adds new choices, changes game state or replaces the portrait renderer.

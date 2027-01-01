@@ -15,11 +15,7 @@ def _tooltips(patch):
            r'''private static function parseHint(value:String):String {
             var append:Boolean = value.indexOf("++") == 0;
             var text:String = Han.block(append ? value.substr(2) : value);
-            var previous:Boolean = Han.chineseText;
-            Han.chineseText = Han.usesChineseTags(text);
-            try { text = Parser.recursiveParser(text); }
-            finally { Han.chineseText = previous; }
-            return (append ? "++" : "") + text;
+            return (append ? "++" : "") + Parser.recursiveParser(text);
         }
 
         public function hint(toolTipText:String = "",toolTipHeader:String=""):CoCButton {'''))

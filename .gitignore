@@ -39,6 +39,9 @@
 !/workstats/
 /workstats/*
 !/workstats/stage.py
+!/workstats/drafts/
+/workstats/drafts/*
+!/workstats/drafts/*.json
 !/MAINTENANCE.md
 CoCX-*.json
 *.sol

@@ -231,9 +231,29 @@ def _stats(s):
             perks = perks.filter(filterPerks);
             if (!perks.length) outputText("没有符合筛选条件的特质。请更换筛选项，或选择「全部选中」。\n");
         }''')
-    s = s.replace('var primaryStats:Array = [player.strStat,player.touStat,player.speStat,player.intStat,player.wisStat,player.libStat];',
-                  r'''outputText("括号内为基础值加点前后的变化。总值还计入属性倍率、训练和额外加成。\n\n");
-        var primaryStats:Array = [player.strStat,player.touStat,player.speStat,player.intStat,player.wisStat,player.libStat];''')
+    # Match PrimaryStat.value before rounding the result for the sidebar.
+    # The core cap does not cap training; a curse can make the last term negative.
+    first = s.index('var primaryStats:Array', s.index('private function attributeMenu()'))
+    s = s[:first] + r'''outputText("基础值 × 属性倍率 ＋ 训练值 × 训练倍率 ＋ 额外加成。粗体为本次分配的点数。\n\n");
+        ''' + s[first:]
+    first = s.index('if (stat.core.value < stat.core.max)', first)
+    last = s.index('menu();', first)
+    s = s[:first] + r'''var core:Number = Math.min(stat.core.max, stat.core.value + tempStats[i]);
+            var base:String = String(stat.core.value);
+            if (tempStats[i] > 0) base = "(" + base + " + <b>" + tempStats[i] + "</b> → " + core + ")";
+            var bonus:Number = stat.bonus.value;
+            var value:Number = core * stat.mult.value + stat.train.value * stat.trainMultValue + bonus;
+            var total:Number = Math.round(Math.max(stat.min, value));
+            var note:String = "";
+            if (stat == player.touStat && (player.hasPerk(PerkLib.IcyFlesh) || player.hasPerk(PerkLib.HaltedVitals)))
+                note = "（不死状态下体质固定为 1）";
+            if (stat == player.intStat && player.statStore.hasBuff("Atavism"))
+                note = "（返祖期间智力固定为 1）";
+            outputText(base + " × " + StatUtils.percentText(stat.mult.value) + " + " + stat.train.value +
+                " × " + StatUtils.percentText(stat.trainMultValue) + (bonus < 0 ? " − " : " + ") + Math.abs(bonus) +
+                " → " + total + note + (core >= stat.core.max ? "（基础值已满）" : "") + "\n");
+        }
+        ''' + s[last:]
     s = s.replace('addButton(13, "Reset", resetAttributes);',
                   'addButton(13, "重置", resetAttributes).hint("撤销本次分配，退回尚未确认的全部属性点。");')
     s = s.replace('addButton(14, "Done", finishAttributes);',
@@ -577,12 +597,8 @@ def _perks(s):
                r'Han.tr(\g<0>,"playerui")', s)
     s = s.replace('"You don\'t possess the knowledge of the required spell ("', '"你还没学会所需法术（"')
     s = s.replace('Han.tr(scItem[1],"playerui") + ")."', 'Han.tr(scItem[1],"playerui") + "）。"')
-    # source.py processes the first line of an output expression, but
-    # continued conditionals and multi-line hints contain untranslated arms.
-    s = re.sub(r'(?m)(^\s*flags\[kFLAGS\.\w+\] == [01] \? .*)',
-               lambda m: lexer.sub(lambda t: 'Han.tr('+t[0]+',"playerui")'
-                                   if t[0].startswith('"') and re.match('"[A-Za-z]', t[0])
-                                   else t[0], m[0]), s)
+    # joined_output has already covered the continued flag conditionals.
+    # Re-wrapping those literals would also translate the "perk" scope key.
     s = re.sub(r'("Sort by [^"]+")', r'Han.tr(\1,"playerui")', s)
     return s
 
@@ -731,6 +747,10 @@ def _sidebar(c, addhan):
                   r'''var current:Number = statname == "int" ? player.inte : statname == "tou" ? player.tou : primStat.value;
                     var s:String = "当前：" + Utils.formatNumber(Math.round(current)) + "\n基础：" + ''')
     s = s.replace('s += "Training: "+', 's += "训练："+')
+    s = s.replace('if (statname == "tou" && (player.hasPerk(PerkLib.IcyFlesh)',
+                  r'''if (statname == "int" && player.statStore.hasBuff("Atavism")) {
+                        s += "\n返祖期间智力固定为 1。";
+                    } else if (statname == "tou" && (player.hasPerk(PerkLib.IcyFlesh)''')
     s = s.replace('primStat.core.max+". ";', r'primStat.core.max+"\n";')
     s = s.replace('primStat.train.max+". ";', 'primStat.train.max;')
     s = s.replace('? "Lust: " +', '? "欲望：" +')
@@ -882,6 +902,19 @@ def apply(c, patch, addhan):
           *[('output += game.player.'+v+'.longName;', 'output += Han.tr(game.player.'+v+'.longName,"item");')
             for v in ('upperGarment','lowerGarment')])
     patch("classes/Stats/StatUtils.as",
+          # Fractional bonuses such as Manticore's 0.75% must survive both
+          # the score sheet and the temporary buff list. Round for display
+          # only; never alter the values being applied to a stat.
+          ('public static function explainBuff(stat:String,value:Number):String {',
+           '''public static function percentText(value:Number):String {
+            return Utils.round(value * 100, 4) + "%";
+        }
+        public static function explainBuff(stat:String,value:Number):String {'''),
+          ("if (value > 0) value += 0.001;\n\t\tvar percent:String = signum + Math.floor(value * 100) + '%';",
+           "var percent:String = signum + percentText(value);"),
+          ('if (value >= 0.0 && value < 0.01) continue;', 'if (value == 0) continue;'),
+          *((f"Utils.floor({name} * 100) + '%'", f"percentText({name})") for name in ('value', 'PerkBuff')),
+          *((f"Utils.floor({name}, 1)", f"Utils.round({name}, 4)") for name in ('value', 'PerkBuff')),
           ("return Han.tr(PlainNumberStats[stat])+' '+x;",
            '''if (stat == "def") return "物防 "+x;
             if (stat == "mdef") return "魔防 "+x;

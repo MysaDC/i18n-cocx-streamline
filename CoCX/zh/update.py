@@ -75,6 +75,7 @@ _V3_TAGS = {
  '[cock1 head]':'[cockhead 1]', '[cock2 head]':'[cockhead 2]',
  '[enemy]':'[themonster]', '[enemy his]':'[monster his]', '[enemy him]':'[monster him]',
  '[hip]':'[hips]', '[breast]':'[breasts]', '[tits]':'[breasts]', '[sir]':'[master]',
+ '[pussydesc]':'[vagina]',
  '[player armor]':'[armor]', '[player.feet]':'[feet]', '[furcolor]':'[fur color]',
  '[skincolor]':'[skin.color]', '[player.skin.coat.color]':'[color]',
  '[body]':'身体', '[fingers]':'手指', '[hand]':'手', '[puppy]':'小狗', '[beak]':'鸟喙',
@@ -116,6 +117,15 @@ def checks(t):
   else:attrs.append((len(frames),key))
  return frames,sorted(attrs)
 def scene_checks(t):
+ # The parser splits alternatives only at a bar. Kiha's second branch
+ # continues on the other side of an interpolated description.
+ if (t.startswith('[if (isTaur = true) "throwing your hooves onto the rock,') or
+     '[if (hasCock = true) "across your pre-greased prostate.' in t):
+  t=t.replace('" else "', '|', 1)
+ if t.startswith('"<i>Really? Well I guess I should congratulate you on your new family,'):
+  t=t.replace('not really a new family,<i>"', 'not really a new family,</i>"')
+ if t.startswith('"<i>Huh? Just \'okay\'?</i>" she asks. "</i>You don\'t care?'):
+  t=t.replace('she asks. "</i>', 'she asks. "<i>', 1)
  # Two v3 AS3 strings contain story-XML markup. The scene parser accepts
  # bracket conditions; the isolated closing tag in Celess has no opener.
  if t=='surprises you.</if>':

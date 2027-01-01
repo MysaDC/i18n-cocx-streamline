@@ -49,6 +49,26 @@ def _tag_warnings(patch):
 def _tags(c, addhan):
     path = c / 'classes/Parser/ParserTags.as'
     s = path.read_text('utf-8-sig')
+    # Amily prints the evasion reason as a standalone tag. Three older
+    # tags echo their English name, and the remaining aliases are missing.
+    for name, label in [('Agility', '敏捷'), ('Evade', '闪避'), ('Misdirection', '误导')]:
+        s = s.replace(f'return "[{name}]";', f'return Han.chineseText ? "【{label}】" : "[{name}]";')
+    # The slash-separated alternatives are editorial placeholders in
+    # Holli and Anzu's scenes. Match Holli's adjacent gender branch.
+    anchor = 'internal static var singleArgConverters:Object = {'
+    s = s.replace(anchor, anchor + '''
+        "dodge"         : function ():* { return "【速度闪避】"; },
+        "misdirect"     : function ():* { return "【误导】"; },
+        "flexibility"   : function ():* { return "【柔韧】"; },
+        "unhindered"    : function ():* { return "【畅行无阻】"; },
+        "error"         : function ():* { return "【错误】"; },
+        "woman/hermaphrodite": function ():* {
+            return Han.scene(CoC.instance.player.gender == 2 ? "woman" : "hermaphrodite", "NPCs/HolliScene");
+        },
+        "nose/snout/beak": function ():* {
+            if (CoC.instance.player.facePart.hasBeak()) return "鸟喙";
+            return CoC.instance.player.facePart.hasMuzzle() ? "兽吻" : "鼻尖";
+        },''')
     s = re.sub(r'\(Attempt to parse cock(?:head)? when none present\.\)', '（角色没有阴茎，无法显示对应描述）', s, flags=re.I)
     s = s.replace('(Attempt to parse vagina when none present.)', '（角色没有阴道，无法显示对应描述）')
     # The original numeric vagina callback uses the same error literal

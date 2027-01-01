@@ -563,14 +563,16 @@ def description_parts(s, owner):
 # Chinese. Project each branch, not the test (armorDescript() != "gear").
 DESCRIPTOR = re.compile(
     r'(?P<start>[+?:]\s*|outputText\(\s*)'
-    r'(?P<fn>(?:(?:Appearance|(?:(?:CoC\.instance|game)\.)?player2?|monster)\.)?(?:\w*Descript(?:ion|Light|Article|Short)?|'
-    r'\w*MultiCockDesc(?:Light)?|cockNoun|cockHead|foot|feet|legs|hipDescription|breastCup|'
+    r'(?P<fn>(?:(?:Appearance|(?:(?:CoC\.instance|game)\.)?player2?|monster)\.)?(?:\w*Descript(?:ion(?:Short)?|Light|Article|Short)?|'
+    r'\w*MultiCockDesc(?:Light)?|cockNoun|cockHead|foot|feet|legs?|hipDescription|breastCup|'
     r'chestDesc|allChestDesc|skinFurScales|hairOrFur|face|faceDesc(?:Article)?|assholeOrPussy|bodyType|'
     r'assholeOrDP|vaginaOrDicksOrCrotch))'
     # Some scenes select the next body part with a modulo or a ternary.
     r'[ \t]*\((?P<args>(?:[\w\[\]., +%\-?:]|==|\([\w\[\]., +\-]*\))*)\)(?=\s*[+:),])')
 ITEM = re.compile(r'(\+\s*|outputText\(\s*)((?:\w+(?:\[\w+\])?\.)+(?:longName(?:Base)?|shortName)|'
-                  r'player\.(?:itemSlot\(\w+\)\.itype\.longName|weaponName|weaponRangeName|shieldName|bodyColor|hairColor|skinColor[12]?)|monster\.hairColor)(?=\s*[+)])')
+                  r'player\.(?:itemSlot\(\w+\)\.itype\.longName|weaponName|weaponRangeName|shieldName))(?=\s*[+)])')
+COLOR = re.compile(r'(\+\s*|outputText\(\s*)(player\.(?:bodyColor|hairColor|skinColor[12]?)|monster\.hairColor)(?=\s*[+,)])')
+PUNCTUATION = str.maketrans('.!?,;', '。！？，；', ' \t')
 DISPLAY_VALUES = {
     'Monsters/GoblinScene': (r'goblinClass\(\)',),
     'Monsters/Werefox': ('type',),
@@ -599,6 +601,9 @@ DISPLAY_VALUES = {
 
 def interpolate(s, scope):
     def descriptor(m):
+        if m['fn'] == 'player.faceDesc' and scope:
+            # Joy's next fragment supplies the cheek itself.
+            return m['start'] + ('Han.storyFace(player,false)' if scope == 'NPCs/JoyScene' else 'Han.storyFace(player)')
         params = ', ' + m['args'] if m['args'] else ''
         return m['start'] + 'Han.phrase(' + m['fn'] + params + ')'
 
@@ -607,6 +612,9 @@ def interpolate(s, scope):
         if scope is None:
             return code  # P0/P1 has its own handling of numbers, items and combat names.
         code = ITEM.sub(r'\1Han.tr(\2,"item")', code)
+        # BodyMaterial joins its two stored colors with " and ". The next
+        # scene fragment supplies any grammatical particle after the color.
+        code = COLOR.sub(r'\1Han.color(\2,false)', code)
         # A clothing description can contain several items. Leave comparisons
         # with the "gear" sentinel untouched.
         code = re.sub(r'\bplayer\.armorDescript\(\)(?=\s*[+,)])', 'Han.phrase(player.armorDescript)', code)
@@ -619,7 +627,7 @@ def interpolate(s, scope):
         code = re.sub(r'(\+\s*|outputText\(\s*)player\.wings\.desc(?=\s*[+)])', r'\1Han.wings(player.wings.desc)', code)
         code = re.sub(r'player\.cockVsClitCockLenght\((player,\s*(?:\w+|player\.\w+\(\d*\)))\)',
                       r'Math.round(player.cockVsClitCockLenghtNumber(\1))',code)
-        code = re.sub(r'(\+\s*|outputText\(\s*)(player2?\.armorName)(?=\s*[+)])', r'\1Han.armor(\2)', code)
+        code = re.sub(r'(\+\s*|outputText\(\s*)(player2?\.armorName)(?=\s*[+,)])', r'\1Han.armor(\2)', code)
         if scope == 'Quests/UrtaQuest':
             weapon = 'ItemType.lookupItem(flags[kFLAGS.ANEMONE_WEAPON_ID]).longName'
             code = code.replace(weapon, 'Han.tr(' + weapon + ',"item")')
@@ -652,11 +660,18 @@ def interpolate(s, scope):
                           r'\1Han.scene(\2,"Places/TelAdre/UmasShop")',code)
         if scope == 'Places/TelAdre/Katherine':
             code = re.sub(r'(\+\s*|outputText\(\s*)(hairColor|dyeColor)(?=\s*[+)])',
-                          r'\1Han.tr(\2,"item")',code)
+                          r'\1Han.color(\2,false)',code)
         if scope in ('Places/TelAdre/Katherine', 'Places/TelAdre/KatherineThreesome'):
             code = code.replace('+ katherine.hairColor +', '+ Han.color(katherine.hairColor) +')
             code = re.sub(r'\b((?:katherine\.)?breasts\.(?:adj|cup)\(\))',r'Han.tr(\1,"body")',code)
         return re.sub(r'(\+\s*|outputText\(\s*)(?:Utils\.)?[Nn]um2Text\(((?:[^(),\n]|\((?:[^()\n]|\([^()\n]*\))*\))*)\)(?=\s*[+)])', r'\1String(\2)', code)
+
+    def isolated_description(line):
+        # Some scenes put only a space or a full stop on either side of a
+        # descriptor. Never switch language for untranslated English prose.
+        return DESCRIPTOR.search(line) and all(
+            m[0][0] == '/' or re.fullmatch(r'(?:[ \t.!?,;]|\\[nrt])*', m[0][1:-1])
+            for m in lexer.finditer(line))
 
     def expression(line):
         if scope is None:
@@ -664,7 +679,7 @@ def interpolate(s, scope):
                 return line
         elif ('Han.scene(' not in line and not (scope == 'Places/TelAdre/UmasShop' and '_PERK_DESC' in line)
               and line != 'outputText(monster.hairColor)' and not DESCRIPTOR.match(line)
-              and not ('?' in line and not lexer.search(line) and DESCRIPTOR.search(line))
+              and not isolated_description(line)
               and not (scope == 'Areas/Bog/PhoukaScene' and 'phoukaName()' in line)
               and not re.match(r'outputText\(\s*(?:Utils\.)?[Nn]um2Text\(',line)
               and not (scope == 'Places/TelAdre/Katherine' and line.startswith('outputText(hairColor +'))):
@@ -683,10 +698,12 @@ def interpolate(s, scope):
             # next English word. Only drop them in translated expressions.
             if scope is not None and re.fullmatch(r'"e?s[ \t]*"', literal) and (
                     line[:m.start()].rstrip().endswith(('+', '?', ':')) or
-                    re.search(r'cockMultiple\(\s*"[ \t]*"\s*,\s*$', line[:m.start()])):
+                    re.search(r'cockMultiple\(\s*(?:"[ \t]*"\s*,\s*)?$', line[:m.start()])):
                 literal = '""'
-            elif scope is not None and re.fullmatch(r'"[.!?](?:\\[rn])*"',literal):
-                literal = '"' + {'.':'。','!':'！','?':'？'}[literal[1]] + literal[2:]
+            elif scope is not None and re.fullmatch(r'"\]?[.!?,;]+[ \t]*(?:\\[rn])*"',literal):
+                # The closing bracket of a numbered tag is part of the
+                # suffix, e.g. "[cock " + n + "].  ". Keep it and line breaks.
+                literal = re.sub(r'\.{3,}', '……', literal).translate(PUNCTUATION)
             out.extend((convert(line[pos:m.start()]), literal))
             pos = m.end()
         return ''.join(out) + convert(line[pos:])
@@ -1317,7 +1334,7 @@ def apply_scenes(home, classes, save, *, extras=True):
         if scope == 'Areas/GlacialRift/YuWinterGearShop':
             s = s.replace('+ itype.longName +', '+ Han.tr(itype.longName,"item") +')
         if scope == 'Areas/Mountain/Minotaur':
-            s = s.replace('+ hairColor +', '+ Han.tr(hairColor,"item") +')
+            s = s.replace('+ hairColor +', '+ Han.color(hairColor,false) +')
             s = s.replace('Appearance.ballsDescription(true, true, this)', 'Han.phrase(Appearance.ballsDescription, true, true, this)')
         if scope == 'Areas/HighMountains/MinotaurMob':
             s = s.replace('this.long = Num2Text(game.flags[kFLAGS.MINOTAUR_SONS_TRIBE_SIZE])',
@@ -1382,6 +1399,9 @@ def apply_scenes(home, classes, save, *, extras=True):
     # blank. Match the curse tiers used by Creature.addCurse and the temple.
     s = s.replace('public function StatUtils()', 'private static const BUFF_SCOPES:Object = ' + fields + ''';
     private static function buffTitle(buff:Buff):String {
+        // Equipped items share their name with the inventory; the same
+        // English word can also name an unrelated action or status.
+        if (buff.tag.indexOf("item_") == 0) return Han.tr(buff.text, "item");
         switch (buff.tag) {
             case "PregGoblinoid": return "哥布林卵巢·孕期加成";
             case "Weakened": return "虚弱（一级诅咒）";
