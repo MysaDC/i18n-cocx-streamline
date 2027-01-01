@@ -33,7 +33,7 @@
  "@v3:classes/classes/Scenes/Combat/CombatUI.as:376.2": "向敌人射击。武器：",
  "@v3:classes/classes/Scenes/Combat/CombatUI.as:376.3": "。伤害受武器、智慧、智力、速度和枪械精通影响。\n<b>剩余弹药：",
  "@v3:classes/classes/Scenes/Camp.as:1188.2": "打开背包使用物品。战斗中使用会给敌人反击的机会。",
- "@v3:classes/classes/Scenes/Combat/Combat.as:983.2": "本回合不采取行动。现在发呆可不是好主意。",
+ "@v3:classes/classes/Scenes/Combat/Combat.as:983.2": "跳过本次行动，通常会让对手先出手。本回合疲劳、法力和魂力的常规恢复量翻倍。有「法力之井」时，法力恢复量再翻一倍。",
  "@v3:classes/classes/Scenes/Combat/CombatUI.as:472.2": "尝试逃跑。对手比你快时很难甩掉；一旦失败，对手就会多一次攻击机会。",
  "@v3:classes/classes/Scenes/Combat/CombatUI.as:380.1": "未装备远程武器，无法发动远程攻击。",
  "@v3:classes/classes/Scenes/Combat/CombatUI.as:351.1": "看不见或无法锁定对手，不能攻击。",
