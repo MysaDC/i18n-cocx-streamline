@@ -8218,5 +8218,7 @@
  "@v3:classes/classes/display/doThatTestingThang.as:181.1": "Rubi 的代词",
  "@v3:classes/classes/display/doThatTestingThang.as:192.1": "Arian 的代词",
  "@v3:classes/classes/display/doThatTestingThang.as:224.1": "撇号示例：It's a herm!（这是个双性人！）",
- "@v3:classes/classes/display/doThatTestingThang.as:227.1": "双引号示例：\"derp a herp\"（示例占位词）"
+ "@v3:classes/classes/display/doThatTestingThang.as:227.1": "双引号示例：\"derp a herp\"（示例占位词）",
+ "@v3:classes/classes/SceneHunter.as:903.1": "小海葵·初次",
+ "@v3:classes/classes/SceneHunter.as:904.1": null
 }
