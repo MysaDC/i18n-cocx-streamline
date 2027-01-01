@@ -4,15 +4,16 @@
 
 - 系统词典、成就和术语：`CoCX/zh/lang/`、`CoCX/zh/terms.txt`。地点、地图和按钮的显示词表分别是 `geography.json`、`map.json` 和 `buttons.json`。人名通常保留原文。
 - `geography.py` 按原版房间标题、通行条件和领奖条件生成地图图例与任务提示。地点菜单和探索地图的提示区分直达、继续探索和返营。主线、支线和公会日志分别在 `MainQuestJournal.asinc`、`SideQuestJournal.asinc` 和 `GuildJournal.asinc`。蜂巢、凤凰塔和河流地下城的下一步提示按当前楼层、同伴进度及关键物品生成。
-- `discovery_text.py` 按当前存档列出成就与图鉴进度。成就计数和缺项取自 `SaveUpdater` 与 `Combat` 的判定条件。「探窟学徒」与 xXx 11–15 的显示按实际颁发的成就 ID 查记录，`checkAll(true)` 仍按原版 ID 统计。
+- `discovery_text.common` 在两版中按实际颁发的 ID 显示「探窟学徒」和 xXx 11～15 的解锁记录，`checkAll(true)` 仍按原版 ID 统计。附加版另用 `discovery_text.apply` 对照 `SaveUpdater` 和 `Combat` 的判定条件，列出当前存档的成就缺项与图鉴进度。
 - `geography.py` 从上游「寻敌Ⅰ」读取解锁等级，将 `CaveHunt.asinc` 接入诡秘洞窟。只有普通战后菜单能进入摧心招揽的敌人才参与抽取。拜物教众先设置原有子类型再创建敌人，招揽与进化仍由战后回调结算。
 - `settings_ui.py` 处理设置选项及其保存，`ControlText.asinc` 让按键设置和游戏指南按玩家的实际绑定显示键名。`navigation.py` 的存档帮助区分播放器单档、游戏内栏位备份和网页启动器 JSON；旧档升级、覆盖警告和补选外观的文本在 `lang/saveupdate.json`。`player_ui.py` 和 `battle_ui.py` 处理玩家及战斗面板的动态文本。
 - `lang/alerts.json` 收录游戏内错误说明。`Han.alertText` 按完整消息或最长的完整词前缀匹配，`alertKey` 处理紧接参数、对象名在前的异常。直接写入装备属性的报错按字段拆出装备栏、序号和属性。存读档报错用 `ss.` 加 `stateObjectName()` 的原值标出受影响的模块。原始信息和可用的调用栈仍保留，播放器自身的报错由播放器处理。
 - `Han.requirement` 按原版条件对象显示特质、突变和种族阶位要求。可替代体质判定的属性按当前角色取值。特质效果和习得说明在 `lang/perk.json`，原版 `withBuffs` 自动列出的数值不必在正文中重复。
 - `player_ui.py` 的 `_super_perks` 处理超级特质的分页、兑换和职业要求。生存、玄秘、魔法训练的阶位显示取自各自的 `PerkClass.value1`，预览和已学特质共用 `Han.trainingBonus`；英文特质名仍供游戏识别。
-- `player_ui.py` 的 `_recovery_panel` 分开显示回合、短时和整小时的基础自然恢复量，后两者在 `EventParser` 中走不同的结算分支。`_jojo_descriptions` 区分调息、净化掌和悟道的腐化条件。
+- `player_ui.py` 的 `_body_panel` 对照 `PlayerEvents` 和 `EventParser` 显示黏液渴求、哺乳和滞育状态。`_recovery_panel` 区分回合、短时和整小时三种自然恢复计算。`_jojo_descriptions` 区分调息、净化掌和悟道的腐化条件。
+- `_ranked_descriptions` 按实际阶位和增益显示特质效果。属性、种族、装备和特质共用 `StatUtils.percentText`，避免把不足 1% 的加成截为 0。`lang/status.json` 按保存的状态 ID 查词；v3 的 `Dovakhiin` 和 `Distracted` 常量使用了彼此的 ID。
 - 突变图鉴和注射菜单共用 `mutation_ui.py`、`MutationText.asinc`。`lang/mutation.json` 用 `MNAME:阶位` 收录 107 种可选突变的 408 条阶位说明。正文列出这一阶的总效果，属性加成按 `buffsForTier` 逐项显示。地狱犬火睾的原版函数只读当前阶位，预览按目标阶位换算。
-- `release_notes.py` 从原版更新日志构建可跳转的版本目录，正文由 `scenes/Changelog.json` 提供，纳入 05 组扫描与构建。
+- `release_notes.py` 按阅读顺序计算更新日志页码和翻页目的地，附加版另有可跳转的版本目录。正文由 `scenes/Changelog.json` 提供，单列为 05 组。
 - `race_ui.py` 与 `RacePhrases.asinc` 负责种族评分、身体条件和阶位加成。两种列表布局使用同一套判定。仅附加版调整肤色、角、翼、皮肤纹样及摧心魔之脑的评分，具体条件见[附加修改清单](CoCX/EXTRAS.txt)。普通恶魔角的 `hornCount` 记录支数，高阶小恶魔角记录英寸数。字段用语在 `lang/raceui.json`。附加版的 `RacePreviewControls.asinc` 负责立绘切换，`RacePortrait.as` 只向模型渲染器提供部件和配色，不调用实际变身逻辑。
 - `portrait_runtime.py` 按需加载内置图集，身体编辑器和种族预览复用同一套图层。新模型缺少高阶小恶魔整身图，显示 `fullbodyBg/imp` 时临时使用旧模型图组；深色主题只在该图层调整过暗的四肢阴影。
 - `body_editor.py` 和 `BodyEditor.asinc` 负责身体编辑器右栏。`lang/bodyedit.json` 用部位类型和枚举 ID 区分同名选项，供身体编辑器、种族评分、化形和敌情详查共用。`appearance_text.py` 处理立绘旁的身体描述和剧情标签中的配色、外形与数量。
@@ -20,7 +21,7 @@
 - 两种场景目录共用 `debugui` 词表。找不到对象名时，按声明类查 `类名.成员名`。`lang/debugui-*.json` 分区维护子场景、字段和继承方法；同名键只能定义一次。链接和参数检查仍用原代码。补丁新增的公共显示函数须列入 `DISPLAY_HELPERS`，避免出现在可执行场景中。
 - `navigation.py` 的 `_body_steps` 按单位设置显示尺寸改变量，`_trial_labels` 按原版回调区分人物名、招式名和实际对手。旧菜单的 `FightTheDummy` 生成牛头人，石像鬼手臂页的 `Human` 实际调用 `BatsWings`。
 - `metamorph_ui.py` 处理变身叙述、化形预览、消耗和飞升时永久保留化形的条件。变异描述中的部位、主副配色和穿着分支在拼句时翻译。皮肤、翅膀和基因记忆沿用英文键，旧版写入的「皮肤」「大型蚁状」「小型蚁状」也能识别。
-- `buildings.py` 与 `BuildingText.asinc` 按施工回调生成材料和工时提示，并处理渔场的实际入库量、训练假人和寻人模式说明。
+- `buildings.py` 与 `BuildingText.asinc` 按施工回调生成建筑和家具的材料、工时及疲劳提示，输出营地防御叙述。药园按地块的实际剩余时间列出成熟进度；渔场显示实际入库量。训练假人和寻人模式的说明也在这里。
 - `services_ak.py`、`services_lz.py`、`services_s.py`、`farm_services.py` 处理同伴与农场服务的动态用语。
 - `companion_events.py` 处理同伴日常和成长提示。`_curse_relief` 按虚弱、耗竭、受损三阶分别计算可解除的惩罚，固定值用点数，倍率用百分点。Urta 的腾跃攻击按实装的基础伤害倍率 ×2 显示。
 - `calendar_ui.py` 处理节日文本中的人数和语法，`selfcare_ui.py` 处理特殊行动及其关键道具提示。
@@ -51,7 +52,8 @@
 - `battle_ui.py` 在原版处理完目标抗性后翻译伤害预览，区分每段和合计伤害。消耗说明在 `costDescription` 筛选完资源后生成，按血法师、最后手段、血修、灵质精华等条件区分扣除的资源。四项可升阶魂技的说明列出已用次数和升阶境界。
 - 战后提示先于奖励发放。`battle_ui.py` 的 `_awards` 从 `Combat.awardPlayer` 读取宝石与经验上限，按本次可入账的数值显示。`enemy_text.py` 处理免疫提示和部分首领战报，用受击前后的生命值之差区分实际损失与招式面板伤害。
 - 汲血疗伤和汲血回魔的按钮在 `lang/combat.json` 中按层数命名。`battle_ui.py` 用各按钮传给技能的层数显示基础回复量。强力攻击和强力射击的怒气消耗上限都取决于「强力攻击（Su）」和「风暴冥想」；「强力射击（Su）」影响伤害倍率。
-- `battle_ui.py` 的 `_focus_hints` 区分念力招式的按钮门槛与实际消耗；`companion_combat.py` 在战斗译文接入后补上队友行动、助战伤害和驯兽名册。v3 可手动指挥 1～18 号驯兽，19、20 号只显示状态。
+- `battle_ui.py` 的 `_focus_hints` 和 `_physical_cost_hints` 区分按钮门槛与实际消耗；`companion_combat.py` 在战斗译文接入后补上队友行动、助战伤害和驯兽名册。v3 可手动指挥 1～18 号驯兽。自动先攻读取 1～20 号中最靠前的主力；后备不出击。
+- 战斗中 `Han.enemy` 优先使用敌人所属场景的译名。写入驯兽名册后只剩英文短名，需在 `lang/monsters.json` 提供通用译名。若不同敌人共用短名，保留场景里的细分称呼，给名册用不含形态推断的通称。
 - `battle_ui.py` 按回调区分同名擒抱和纠缠招式，敌情面板按状态来源显示各类束缚、流血和中毒。常用栏保留原技能 ID。
 - `TacticText.asinc` 处理防御、盾击、狂暴、钻魂锥和飞行提示。`battle_ui.py` 只为回合开始时先检查归零、否则减 1 的冷却计时器显示预计剩余回合。`ImpactText.asinc` 按突变和对手状态显示物理特技的眩晕条件。
 - `CombatFormText.asinc` 供战斗菜单和开战选项共用。战士之怒、战狼形态、阿修罗形态与鬼族暴走的数值预览取自原版发动函数中的计算段，自动施放另按 `applyAutocast2` 的门槛与扣费逻辑说明。技能的收藏键和回调参数仍用英文。
@@ -75,6 +77,10 @@
 
 词典中以 `@v3:` 开头、值为 JSON `null` 的位置表示保留原文。`scenes.read_table` 仍解析坐标并检查重复，再过滤空位。这样不会产生空白正文、空按钮或无效提示，也不会增加 `minimum.json` 的保底数量。`summary.json` 的「预留空位」按位置键统计，不另加到候选总数里。空字符串不是空位。
 
+未启用的 JojoyScene、Preggocolypse 和 MonsterSummons 译稿单独放在 [workstats/drafts](workstats/drafts)，以含路径的 v3 位置键定位。它们不随游戏加载，也不计入进度。若上游启用这些脚本，先比对新的原文和调用点，再把仍适用的条目移入对应场景或系统词典。
+
 全项目词典命中率按 `summary.json` 中当前原文的命中数除以命中与待审之和，分子、分母分别扣除 05 组的命中数和候选数。
+
+拆分 `review.csv` 时，先排除 05 组和预留位置，再单列 `JojoyScene.as`、`Preggocolypse.as`、`AbstractSummonMonster.as` 及 `MonsterSummons/` 下的条目。其余候选用规范化原文精确匹配 `lang/*.json` 所有不同于原文的非空译项，每个候选只计一次。对照实际输出时还要看 `Han.scene`、`Han.tr` 的调用范围和组句顺序，尤其是变量两侧的空格、条件分隔符以及数字标签的编号。
 
 [系统文本分组统计](CoCX/zh/coverage.csv)只汇总 01、02 组，重复原文归入表中最靠前的分组，在该组任一出处查到译文即计为命中。此表跨文件去重，不能与场景报告相加。发布时将新生成的 `coverage.csv` 和构建目录内的 `CoCX/zh/minimum.json` 更新回仓库。

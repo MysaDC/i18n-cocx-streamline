@@ -324,6 +324,10 @@ def scene_checks(t):
   t=t.replace("[arian ey]'ll] react.", "[arian ey]'ll react.")
  if t.startswith('"<i>Not like that, [player].</i>" [arian ey]'):
   t=t.replace('[player]', '[name]')
+ # [arian eir] follows Arian's gender, not Boon's. The Chinese uses it
+ # for Arian's face in the narration immediately after the quotation.
+ if t.startswith('Arian shudders at your touch.') and 'ask Boon for one of [arian eir].' in t:
+  t=t.replace('ask Boon for one of [arian eir].', 'borrow one from Boon.').replace('Arian blushes.', '[arian eir] face reddens.')
  if t.startswith('Yesssss…Right there.</i>" Arian wriggles,'):
   t='<i>'+t
  if t.startswith('You flick her clit, running a finger along her lower lips. Arian flinches,'):

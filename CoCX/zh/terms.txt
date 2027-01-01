@@ -47,6 +47,8 @@ Yara 穿孔工作室：Lethite 仿魂晶，Fertite 孕石，Furrite 兽缘石，
 特质：First Response 现场急救，Controlled Breath 调息，Cleansing Palm 净化掌，Enlightened 悟道，Morphic Weaponry 变形武装。种族评分中的 Sovereign's Dark Slime Core 指 Empress's Dark Essence（女皇的黑暗精华），与黑暗史莱姆核心不同。
 战斗：Entangle 作为绿魔法译「纠缠」，Alraune Entangle 魔花纠缠，Battle Net Entangle 战网投掷。Constrict 作特质名译「缠绕」，作指令按实际部位区分。
 怒气技：Warrior’s Rage 战士之怒，Warrior Shout 战士怒吼，Berserk 狂暴，Lustserk 欲狂，Oni Rampage 鬼族暴走，Crinos Shape 战狼形态，Atavism 返祖，Asura Form 阿修罗形态，Asura’s Howl 修罗咆哮，Fingers of Destruction 毁灭之指，各档为毁灭六指／八指／十指／十二指。
-灵能：Psionic Curing 灵能治疗，Psionic Mending 灵能修复，Psionic Regeneration 灵能再生，Vitakinesis 生命操控，Mind Thrust 心灵穿刺，Mind Blast 心灵爆破，Mirror Image 镜像（产生的分身称幻象）。
+灵能：Psionic Curing 灵能治疗，Psionic Mending 灵能修复，Psionic Regeneration 灵能再生，Vitakinesis 生命操控，Mind Thrust 心灵穿刺，Mind Blast 心灵爆破，Mirror Image 镜像（产生的分身称幻象），Psionic Empowerment 灵能强化，Mindbreaker Brain 摧心魔之脑，Brain melt 熔解心智。
+驯兽：First Attack: Tamed Monsters 先攻·驯兽，Yodh Heh 十加五（主力第 15 栏），Ring of Taming 驯服之戒。Roster 分为主力、后备，Group 指编组。
+角色异名：Chi-Chi、ChiChi 统一作 Chi Chi。Holli 自报全名为 Hollicynthea；Mitzi 叫同伴时用 Lildea；人物名 Zetsuko。代码、存档字段仍保留各自的原拼法。
 同名辨析：Rafflesia 是暮光林地的人名，保留原名。Primarch 原体，Primarch's descendant 原体后裔。火鼠（fire mouse）与火鼠妖（hinezumi）是不同阶位。龙骨（Draconic Bones）是旧版突变，读档后改用亚龙骨骼（Drake Bones）。
 战斗与消耗品：Nosferatu 吸血鬼，Life Siphon 生命虹吸，Soul Drain 灵魂汲取。Lust Draft 催情饮剂，Phouka 普卡妖。营地「仆从」的永久钢魔像和改良钢魔像分别对应 Steel Golem 和 Improved Steel Golem。
